@@ -1400,7 +1400,7 @@
           isEnemy &&
           ENG.getLegalGroundReconTargets(side).some((x) => x.id === c.id);
 
-        const moveHint = c.lastMoveCost > 0 ? `上次按「${c.lastDeclaredName}」行軍耗 ${H.fmtMP(c.lastMoveCost)} 移動力` : "尚未調動";
+        const hiddenHint = c.intel ? "已掛情報（下次偵查 ＋2 且可遠距掃雷）" : "未翻開敵方問號（虛實莫測）";
         return `
           <div class="hex-counter-row${isEnemy ? " enemy" : ""}${c.intel ? " intel" : ""}">
             <div style="display:flex;align-items:center;gap:8px;">
@@ -1412,7 +1412,7 @@
                     ? realU
                       ? `己方透視：真實【${realU.name}（${realU.leaders.join("、") || "無"}・${realU.cubes}塊）】`
                       : "己方透視：空白疑兵"
-                    : moveHint
+                    : hiddenHint
                 }</span>
               </div>
             </div>
@@ -1756,14 +1756,20 @@
           <div class="hex-card">
             <div style="font-weight:800;color:var(--brass-bright);margin-bottom:6px;">${COUNTER_STYLES[col].label}（場上問號 ${cnts} 枚・明牌真身 ${revs} 支）</div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;">
-              ${units
-                .map(
-                  (u) =>
-                    `<button class="btn-outline btn-start-move" data-col="${col}" data-uid="${u.id}">宣告「<b>${u.name}</b>」（移動力 ${ENG.getUnitMP(
-                      u
-                    )}）開始移動</button>`
-                )
-                .join("")}
+              ${
+                cnts > 0
+                  ? units
+                      .map(
+                        (u) =>
+                          `<button class="btn-outline btn-start-move" data-col="${col}" data-uid="${u.id}">宣告「<b>${u.name}</b>」（全部問號獲得移動力 ${ENG.getUnitMP(
+                            u
+                          )}）</button>`
+                      )
+                      .join("")
+                  : units.length > 0
+                  ? `<button class="btn-outline btn-start-move" data-col="${col}" data-uid="${units[0].id}">調動已明牌之${COUNTER_STYLES[col].label}真身（各依自身移動力）</button>`
+                  : ""
+              }
             </div>
           </div>
         `;
@@ -1771,9 +1777,9 @@
       .join("");
 
     openModal(`
-      <div class="modal-hdr"><h2>🥾 2. 行軍移動｜選擇色系與宣告縱隊</h2><button class="btn-outline" id="mClose">取消</button></div>
+      <div class="modal-hdr"><h2>🥾 2. 行軍移動｜選擇色系與宣告編隊</h2><button class="btn-outline" id="mClose">取消</button></div>
       <div class="modal-body">
-        <p style="margin-top:0;">您可以宣告場上任一存活同色縱隊，讓該色問號集體或分頭移動（各真身暗中仍不超過自身真實移動力，速度本身即情報線索；<strong>移動完畢交換主動權</strong>，走進敵格不自動翻牌）。</p>
+        <p style="margin-top:0;">宣告場上任一支<strong>尚未暴露的同色編隊</strong>後，該色全部問號將<strong>統一獲得該編隊的移動力</strong>（無須死背哪張問號是誰，無論底牌真假皆依宣告移動力行軍；已明牌之真身則按自身移動力行動；<strong>移動完畢立即移交主動權</strong>，走進敵格不自動翻牌）。</p>
         ${rows}
       </div>
     `);
@@ -2637,7 +2643,7 @@
         <h3 style="color:var(--brass-bright);">三、四大核心鐵律（無時間軸）</h3>
         <ul>
           <li><strong>同格隱匿佈霧</strong>：奪回主動權後，可將同格同色暴露真身一次全部蓋回問號面，並於<strong>同格</strong>補齊該色問號（<strong>保留主動權</strong>，可緊接行軍分頭散開）。</li>
-          <li><strong>宣告縱隊行軍</strong>：移動時宣告場上任一存活同色縱隊，集體或分路移動同色問號（速度受各自真身木塊移動力約束）；<strong>移動結束直接移交主動權</strong>，走進敵方問號格<strong>不自動翻牌</strong>。</li>
+          <li><strong>宣告編隊統一獲移動力</strong>：移動時宣告場上任一支<strong>尚未暴露的同色編隊</strong>，該色所有問號（無論空白或真身）即<strong>統一獲得該編隊之移動力</strong>，完全無須記憶或偷看問號底牌，亦不靠移動速度洩密！（已明牌真身依自身移動力行軍；一旦輕裝高速縱隊遭對手翻開明牌或殲滅，剩餘問號便無法再宣告借用其高速。）<strong>移動結束直接移交主動權</strong>，走進敵方問號格<strong>不自動翻牌</strong>。</li>
           <li><strong>主動暴露三大時機與分兵爭權</strong>：僅於 <b>① 滿足勝利條件時</b>、<b>② 戰鬥時（限雙方皆為真身）</b>、<b>③ 拆分或合併時</b> 主動暴露真身。拆分受各色固定縱隊上限約束（單方上限 8 支），不限對半、可自由拆出 <b>1 塊</b> 擴增問號；分兵／合併後雙隊暴露並進入<strong>【爭奪主動權（爭權）】</strong>——保權成功可立刻【隱匿佈霧】化霧分流，爭權失利則須承受敵軍乘虛圍殲風險！</li>
           <li><strong>同色全真身暴露清場</strong>：單一真身翻開不撤空白（每支敵縱隊首次遭偵破真身得 ＋1 勝利分）；唯有該色<strong>全部存活真身同時暴露</strong>，才一次清除地圖上全部該色空白問號（異色不受波及，敵方偵破促成首次全揭得 ＋2 勝利分、後續 ＋1 分）。</li>
         </ul>
@@ -2666,7 +2672,12 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂七（主動權三種易手結尾機制與保留機制全面分清）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂八（宣告編隊統一獲得移動力・徹底移除電腦速度推理）</h3>
+        <ul>
+          <li><strong>行軍移動回歸實體暗棋原意</strong>：宣告場上任一支尚未暴露之同色編隊後，該色全部問號（無論底牌是空白或重裝真身）<strong>統一直接獲得所宣告編隊之移動力與山地特性</strong>，完全免去記憶問號歸屬的負擔，亦不使移動步距洩露真假；同時一旦對手掀開或殲滅您的輕裝高速分隊，該色問號便無法再借用其高速！</li>
+          <li><strong>電腦總參謀同步移除所有移動力推理</strong>：全面刪除速度排除推斷與多餘的控速掩護邏輯，並自公開快照撤除移動消耗欄位；雙方電腦現專注於路線布局、問號密度、公開隱匿格與偵查結果展開純粹情報心理博弈！</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第一版修訂七（主動權三種易手結尾機制與保留機制全面分清）</h3>
         <ul>
           <li><strong>規則書與網頁規則速查表新增「主動權四種結尾機制總對照表」</strong>：將 <b>移交主動權（直接交權・不擲骰歸零）</b>、<b>奪取主動權（奪權・對手二選一領迴避或兩骰衝 9）</b>、<b>爭奪主動權（爭權・強制雙方單骰對拚平手原方保權）</b> 與 <b>保留主動權（保權）</b> 之擲骰公式、基礎保權率、失敗計數、迴避規則與全部觸發行動逐一分列清楚，一眼即明！</li>
         </ul>
@@ -2717,7 +2728,7 @@
     openModal(`
       <div class="modal-hdr"><h2>🧠 零作弊心理推理雙腦核心設定</h2><button class="btn-outline" id="mClose">完成</button></div>
       <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
-        <p style="margin:0;color:var(--muted);">雙方電腦嚴格隔離敵方問號底牌（絕不偷看真假），僅憑移動速度、路線目標與偵查結果推理，並於每局隨機抽選戰術派別防範固定開局。</p>
+        <p style="margin:0;color:var(--muted);">雙方電腦嚴格隔離敵方問號底牌（絕不偷看真假，亦不憑移動力反推），僅憑路線目標、問號密度、公開隱匿位置與偵查結果推理，並於每局隨機抽選戰術派別防範固定開局。</p>
         <div class="hex-card">
           <div style="font-weight:800;margin-bottom:6px;">🔴 紅方電腦總參謀（目前派別：${AI.doctrineBySide.red.name}）</div>
           <div style="display:flex;gap:8px;">

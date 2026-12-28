@@ -101,7 +101,7 @@ check("3. 【1. 隱匿佈霧】同格蓋牌補齊問號並保留主動權", () =
   assert.ok(newOnHex.length >= 2, "New hidden real + blank MUST be placed on the EXACT SAME HEX");
 });
 
-check("4. 【2. 行軍移動】宣告同色縱隊、真身受真實移動力限制、進敵格不自動翻牌、結束交換主動權", () => {
+check("4. 【2. 行軍移動】宣告未暴露同色編隊統一賦予全部問號移動力、明牌不可被假冒、進敵格不自動翻牌、結束交權、電腦不依移動力判斷", () => {
   ENG.loadScenario(0, { seed: 11 });
   ENG.actionHideAndFog("TF-R1"); // Now R1(8塊, MP 4) and R4(4塊, MP 6) are both hidden red!
   const st = ENG.state;
@@ -110,11 +110,10 @@ check("4. 【2. 行軍移動】宣告同色縱隊、真身受真實移動力限�
   const blankRed = st.counters.find((c) => c.color === "red" && !c.isReal);
   assert.ok(r1Counter && r4Counter && blankRed);
 
-  // Declare faster TF-R4 (MP 6) to move ALL red counters!
+  // Declare faster TF-R4 (MP 6) -> ALL red `?` counters (including heavy real R1!) MUST uniformly receive declared MP 6!
   const bd = ENG.beginMoveDraft("red", "TF-R4");
   assert.strictEqual(bd.ok, true);
-  // Real R1 inside draft MUST be capped at its true MP (4), while blank gets declared MP (6)!
-  assert.strictEqual(bd.draft.tokens[r1Counter.id].trueMP, 4);
+  assert.strictEqual(bd.draft.tokens[r1Counter.id].trueMP, 6, "Heavy real ? MUST inherit full declared MP (6), NOT keep original 4!");
   assert.strictEqual(bd.draft.tokens[blankRed.id].trueMP, 6);
 
   // Move blankRed onto an enemy counter hex -> MUST NOT auto-flip!
@@ -127,6 +126,20 @@ check("4. 【2. 行軍移動】宣告同色縱隊、真身受真實移動力限�
   assert.strictEqual(cm.ok, true);
   assert.strictEqual(st.initiative, "kmt", "Commit move MUST swap Initiative");
   assert.strictEqual(st.counters.filter((c) => c.side === "kmt").length, kmtHiddenBefore, "Moving into enemy ? MUST NOT auto-flip");
+
+  // Once TF-R4 is revealed face-up, hidden red `?` counters can NO LONGER declare face-up TF-R4 (only hidden TF-R1)!
+  ENG.revealRealUnit("TF-R4");
+  const declAfterRev = ENG.getDeclarableUnitsForColor("red", "red");
+  assert.strictEqual(declAfterRev.length, 1);
+  assert.strictEqual(declAfterRev[0].id, "TF-R1", "Face-up TF-R4 cannot be declared by remaining hidden ? counters!");
+
+  // Verify AI NEVER judges enemy ? probability by movement cost / speed!
+  const kmtPub = ENG.getPublicSnapshot("kmt");
+  const redC = kmtPub.enemyCountersPublic.find((c) => c.color === "red");
+  assert.ok(redC);
+  const p0 = globalThis.IntelAI.estimateEnemyCounterRealProb(kmtPub, { ...redC, lastMoveCost: 0 }, ENG);
+  const p99 = globalThis.IntelAI.estimateEnemyCounterRealProb(kmtPub, { ...redC, lastMoveCost: 99 }, ENG);
+  assert.strictEqual(p0, p99, "AI probability estimation MUST be 100% invariant to movement cost!");
 });
 
 check("5. 【同色全真身暴露清場鐵律】：翻1支不撤空白，全同色翻開才一次清光且絕不波及異色！", () => {

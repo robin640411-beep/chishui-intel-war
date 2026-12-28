@@ -5,8 +5,8 @@
  *  1. 【空白拉網助搜】：不讓真身涉險，刻意調派空白問號壓進敵方高嫌疑格，白賺「同格己方算子 ＋1」撬開敵軍厚霧！
  *  2. 【厚霧護盾】：當己方真身進入敵軍逼近或國軍五機場 3 格空偵半徑時，主動調集空白問號合流同格疊出「單格 −1 至 −3」防偵查護盾！
  *  3. 【金蟬脫殼分頭跑】＆【燈下黑空城計】：剛完成同格隱匿佈霧後，刻意讓空白問號全速衝向敵人最緊張的要點／渡口釣魚，真身反向繞翼或原地按兵不動！
- *  4. 【控速掩護】：同色混編慢速重裝與快速輕裝時，刻意宣告慢速主力等速推進，徹底封鎖敵軍依移動速度反推主力的線索！
- *  5. 【貝葉斯心理推理 ＋ 公開記憶】：僅憑公開盤面與上次隱匿格／移動步數推算真身機率，並識別敵方空白誘餌，同時於觀戰解說完整揭露雙方心理博弈意圖！
+ *  4. 【宣告輕裝高速掩護】：善用「宣告問號為哪支未暴露同色編隊，全色問號即統一獲得該編隊移動力」之規則，借輕裝小隊高速帶動主力隱密穿插！
+ *  5. 【純空間與情報心理推理】：嚴格不憑移動力／速度反推敵方真偽，僅憑公開盤面、上次隱匿格、厚霧聚集度與戰略要點距離推估真身機率！
  */
 (function (root) {
   "use strict";
@@ -113,18 +113,9 @@
 
       let prob = hiddenSameColorUnits.length / sameColorCounters.length;
 
-      // Clue 1: Speed-exclusion deduction (moved faster than ALL unrevealed units of this color -> decoy!)
-      if (c.lastMoveCost > 0) {
-        const compatible = hiddenSameColorUnits.filter((u) => u.mp >= c.lastMoveCost - 0.01);
-        if (compatible.length === 0) {
-          return 0.02;
-        }
-        if (compatible.length < hiddenSameColorUnits.length) {
-          prob *= compatible.length / hiddenSameColorUnits.length;
-        }
-      }
+      // 注意：問號行軍一律統一套用所宣告編隊之移動力，故嚴格不以移動力或移動消耗作為真偽判斷依據！
 
-      // Clue 2: Recent public Hide hex proximity (if enemy just flipped real back to ? nearby!)
+      // Clue 1: Recent public Hide hex proximity (if enemy just flipped real back to ? nearby!)
       const hideMap = this.publicHideHexes[c.side];
       if (hideMap && hideMap.size > 0) {
         for (const [hHex, hStep] of hideMap.entries()) {
@@ -347,7 +338,6 @@
         if (cand.tacticTag === "厚霧護盾") bonus += 4 * (doc.shieldW || 1);
         if (cand.tacticTag === "空白拉網助搜") bonus += 3 * (doc.swarmW || 1);
         if (cand.tacticTag === "金蟬脫殼" || cand.tacticTag === "燈下黑空城計") bonus += 3 * (doc.decoySpread || 1);
-        if (cand.tacticTag === "控速掩護") bonus += 5;
       } else if (cand.kind === "engage") {
         bonus += cand.advantage ? 12 : -8;
       }
@@ -481,11 +471,11 @@
     // ==================== ACTIVE PSYCHOLOGICAL INTERFERENCE MOVE BUILDERS ====================
 
     /**
-     * 為單一顏色生成多套截然不同的心理博弈行軍方案（讓電腦真的會依盤勢在 5 種心理戰術間擇優切換！）：
+     * 為單一顏色生成多套截然不同的心理博弈行軍方案（讓電腦真的會依盤勢在各種心理戰術間擇優切換！）：
      *  A. 【空白拉網助搜】：把空白問號壓進敵方高嫌疑／厚霧格白賺同格己方算子＋1，真身保持安全推進！
      *  B. 【厚霧護盾】：當真身位於空偵區或遭敵逼近時，主動把同色空白問號拉進真身同格（或一起集體移動）壓低敵偵查至 −1～−3！
      *  C. 【金蟬脫殼分頭跑】＆【燈下黑空城計】：當同格有真身＋空白時，派空白全速衝向敵人最緊張的要點／渡口釣魚，真身反向側翼繞行或原地不動！
-     *  D. 【控速掩護】：當同色有慢速重軍與快速輕軍時，刻意宣告慢速重軍步調等速推進，封鎖對手的速度排除推理！
+     *  （問號行軍一律依所宣告之未暴露同色編隊統一獲得該編隊移動力與山地特性！）
      */
     buildPsychologicalMoveCandidates(eng, pub, side, doc, col, colUnits, colCounters, colRevealed) {
       const out = [];
@@ -493,10 +483,16 @@
       const decoyHexes = this.getDecoyTargetsForSide(pub, eng, side);
       const colName = root.INTEL_HELPERS.COLOR_META[col].name;
 
-      const sortedByMP = [...colUnits].sort((a, b) => b.mp - a.mp);
-      const fastestU = sortedByMP[0];
-      const slowestU = sortedByMP[sortedByMP.length - 1];
-      const hasSpeedGap = fastestU.mp > slowestU.mp;
+      // 依正式規則：有未暴露問號時，僅能宣告尚未明牌之同色縱隊；選其中移動力最高者讓全色問號統一取得最高步距！
+      const declarableRaw = eng.getDeclarableUnitsForColor(side, col);
+      const declarableUnits = declarableRaw
+        .map((du) => colUnits.find((u) => u.id === du.id) || { ...du, mp: eng.getUnitMP(du) })
+        .sort((a, b) => {
+          if (b.mp !== a.mp) return b.mp - a.mp;
+          return (b.isSecurityCorps ? 1 : 0) - (a.isSecurityCorps ? 1 : 0);
+        });
+      const fastestU = declarableUnits[0];
+      if (!fastestU) return out;
 
       const blanks = colCounters.filter((c) => !c.isReal);
       const realCounters = colCounters.filter((c) => c.isReal);
@@ -559,7 +555,7 @@
           if (!ru) continue;
           const tgt = this.pickBestTargetForReal(pub, eng, side, ru, goalHexes);
           if (tgt && tgt !== rc.hex) {
-            const path = this.planPathToward(eng, side, col, ru.isSecurityCorps, rc.hex, tgt, Math.min(decl.mp, ru.mp));
+            const path = this.planPathToward(eng, side, col, decl.isSecurityCorps, rc.hex, tgt, decl.mp);
             if (path.length > 0) {
               plans.push({ tokenId: rc.id, path });
               gain += 5;
@@ -615,13 +611,13 @@
 
         if (endangered) {
           const realU = colUnits.find((u) => u.id === endangered.realUnitId);
-          const decl = hasSpeedGap ? slowestU : fastestU; // Mask speed while stacking!
+          const decl = fastestU;
           const plans = [];
-          // Choose rally hex: either advance real unit 1 step toward goal/fog, or hold its hex
+          // Choose rally hex: either advance real unit toward goal/fog using declared MP, or hold its hex
           const goal = this.pickBestTargetForReal(pub, eng, side, realU, goalHexes);
           let rallyHex = endangered.hex;
           if (goal && goal !== endangered.hex) {
-            const rPath = this.planPathToward(eng, side, col, realU.isSecurityCorps, endangered.hex, goal, Math.min(decl.mp, realU.mp));
+            const rPath = this.planPathToward(eng, side, col, decl.isSecurityCorps, endangered.hex, goal, decl.mp);
             if (rPath.length > 0) {
               plans.push({ tokenId: endangered.id, path: rPath });
               rallyHex = rPath[rPath.length - 1];
@@ -705,7 +701,7 @@
             if (!ru) continue;
             const realGoal = this.pickBestTargetForReal(pub, eng, side, ru, goalHexes);
             if (!realGoal || realGoal === rc.hex) continue;
-            const rPath = this.planPathToward(eng, side, col, ru.isSecurityCorps, rc.hex, realGoal, Math.min(decl.mp, ru.mp));
+            const rPath = this.planPathToward(eng, side, col, decl.isSecurityCorps, rc.hex, realGoal, decl.mp);
             if (rPath.length > 0) {
               plans.push({ tokenId: rc.id, path: rPath });
               realMoved = true;
@@ -748,48 +744,6 @@
         }
       }
 
-      // ---- TACTIC D: 【控速掩護】（同色有快慢差時，刻意宣告慢速重軍等速齊進，徹底封鎖敵軍速度排除推理！） ----
-      if (hasSpeedGap && colCounters.length >= 2) {
-        const decl = slowestU;
-        const plans = [];
-        let gain = 0;
-        for (const c of colCounters) {
-          const ru = c.isReal ? colUnits.find((u) => u.id === c.realUnitId) : null;
-          const tgt = ru
-            ? this.pickBestTargetForReal(pub, eng, side, ru, goalHexes)
-            : decoyHexes[Math.floor(eng.rng() * decoyHexes.length)] || (goalHexes[0] && goalHexes[0].hex);
-          if (tgt && tgt !== c.hex) {
-            const path = this.planPathToward(eng, side, col, decl.isSecurityCorps, c.hex, tgt, decl.mp);
-            if (path.length > 0) {
-              plans.push({ tokenId: c.id, path });
-              gain += ru ? 5 : 3;
-            }
-          }
-        }
-        for (const u of colRevealed) {
-          const tgt = this.pickBestTargetForReal(pub, eng, side, u, goalHexes);
-          if (tgt && tgt !== u.hex) {
-            const path = this.planPathToward(eng, side, col, u.isSecurityCorps, u.hex, tgt, u.mp);
-            if (path.length > 0) {
-              plans.push({ tokenId: `U:${u.id}`, path });
-              gain += 4;
-            }
-          }
-        }
-        if (plans.length >= 2) {
-          out.push({
-            kind: "move",
-            tacticTag: "控速掩護",
-            score: Math.min(61, 42 + Math.min(16, gain)),
-            tacticalGain: gain,
-            actionName: "2. 行軍移動",
-            choiceText: `【控速掩護】刻意宣告慢速主力「${decl.name}（移動力 ${decl.mp}）」，令全線 ${plans.length} 枚${colName}問號等速齊進並交換主動權！`,
-            purposeText: `故意壓低輕裝部隊與空白疑兵步調，讓敵軍無法從移動速度反推哪一枚才是重裝主力！`,
-            exec: () => eng.executeMovePlan(col, decl.id, plans),
-          });
-        }
-      }
-
       // ---- Standard fallback move (when color only has revealed units or 1 single `?`) ----
       if (out.length === 0) {
         const decl = fastestU;
@@ -799,7 +753,7 @@
           const ru = c.isReal ? colUnits.find((u) => u.id === c.realUnitId) : null;
           const tgt = this.pickBestTargetForReal(pub, eng, side, ru || decl, goalHexes);
           if (tgt && tgt !== c.hex) {
-            const path = this.planPathToward(eng, side, col, decl.isSecurityCorps, c.hex, tgt, ru ? Math.min(decl.mp, ru.mp) : decl.mp);
+            const path = this.planPathToward(eng, side, col, decl.isSecurityCorps, c.hex, tgt, decl.mp);
             if (path.length > 0) {
               plans.push({ tokenId: c.id, path });
               gain += 5;

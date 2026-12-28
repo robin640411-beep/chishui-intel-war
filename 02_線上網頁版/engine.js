@@ -675,11 +675,7 @@
           color: c.color,
           hex: c.hex,
           intel: c.intel,
-          lastMoveSteps: c.lastMoveSteps,
-          lastMoveCost: c.lastMoveCost,
-          lastDeclaredId: c.lastDeclaredId,
-          lastDeclaredName: c.lastDeclaredName,
-          // INTENTIONALLY NO isReal AND NO realUnitId!
+          // INTENTIONALLY NO isReal, NO realUnitId, AND NO move-cost speed clues!
         }));
 
       return {
@@ -992,13 +988,18 @@
 
     getDeclarableUnitsForColor(side, color) {
       if (!this.state) return [];
-      return this.state.units.filter((u) => u.side === side && u.color === color && !u.eliminated && !u.completed);
+      const living = this.state.units.filter((u) => u.side === side && u.color === color && !u.eliminated && !u.completed);
+      const hidden = living.filter((u) => !u.revealed);
+      // 若場上仍有該色未暴露問號，僅能宣告尚未明牌之同色縱隊（明牌站在地圖上的縱隊無法由問號假冒）；
+      // 若該色全部真身皆已明牌（問號已清場），則回傳存活真身以供調動明牌部隊。
+      return hidden.length > 0 ? hidden : living;
     }
 
     /**
      * 開啟互動式行軍草稿：
-     *  - 玩家選定顏色系（紅／黑／藍／白）與宣告之存活同色縱隊（declaredUnitId）
-     *  - 可逐枚或整批移動該色問號（與同色已暴露真身），移動完畢點「確認完成行軍」立即交換主動權！
+     *  - 玩家選定顏色系（紅／黑／藍／白）與宣告之尚未暴露同色縱隊（declaredUnitId）
+     *  - 該色所有問號無論底牌真假，一律統一獲得所宣告編隊的移動力與山地特性（免記憶底牌、不靠速度洩密）
+     *  - 同色已明牌真身則依各自可見之真實移動力行動；移動完畢點「確認完成行軍」立即移交主動權！
      */
     beginMoveDraft(color, declaredUnitId) {
       const st = this.state;
@@ -1006,33 +1007,34 @@
         return { ok: false, msg: "目前無法開始行軍移動。" };
       }
       const side = st.initiative;
-      const decl = this.getUnit(declaredUnitId);
-      if (!decl || decl.side !== side || decl.color !== color || decl.eliminated || decl.completed) {
-        return { ok: false, msg: "必須宣告一支場上仍存活的同色縱隊！" };
+      const declarable = this.getDeclarableUnitsForColor(side, color);
+      const decl = declarable.find((u) => u.id === declaredUnitId);
+      if (!decl) {
+        return { ok: false, msg: "必須宣告一支場上仍存活且尚未暴露的同色縱隊！" };
       }
       const declMP = this.getUnitMP(decl);
 
-      // Snapshot movable tokens of this color (both hidden counters & revealed units)
+      // Snapshot movable tokens of this color:
+      // 1) All hidden `?` counters UNIFORMLY inherit the declared corps's exact movement allowance & terrain profile!
       const tokens = {};
       for (const c of st.counters.filter((x) => x.side === side && x.color === color)) {
-        const realU = c.isReal ? this.getUnit(c.realUnitId) : null;
-        const trueMP = realU ? Math.min(declMP, this.getUnitMP(realU)) : declMP;
         tokens[c.id] = {
           kind: "counter",
           id: c.id,
           color,
-          isSecurityCorps: realU ? realU.isSecurityCorps : decl.isSecurityCorps,
+          isSecurityCorps: Boolean(decl.isSecurityCorps),
           origHex: c.hex,
           curHex: c.hex,
           path: [c.hex],
           spent: 0,
           declaredMP: declMP,
-          trueMP,
+          trueMP: declMP,
           riverRolled: false,
           riverRollVal: null,
           scoutFlagged: false,
         };
       }
+      // 2) Already face-up revealed units of this color move with their own visible movement allowance
       for (const u of st.units.filter((x) => x.side === side && x.color === color && x.revealed && !x.eliminated && !x.completed)) {
         const uMP = this.getUnitMP(u);
         tokens[`U:${u.id}`] = {

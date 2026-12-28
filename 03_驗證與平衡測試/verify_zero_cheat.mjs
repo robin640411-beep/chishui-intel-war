@@ -28,10 +28,11 @@ for (const scNum of [1, 3, 6, 12]) {
   for (const viewer of ["red", "kmt"]) {
     const pub = ENG.getPublicSnapshot(viewer);
 
-    // 1. Public snapshot must NEVER expose enemy isReal / realUnitId or hidden hex
+    // 1. Public snapshot must NEVER expose enemy isReal / realUnitId / speed move-cost or hidden hex
     for (const ec of pub.enemyCountersPublic) {
       assert.strictEqual("isReal" in ec, false, "Public snapshot leaked enemy isReal!");
       assert.strictEqual("realUnitId" in ec, false, "Public snapshot leaked enemy realUnitId!");
+      assert.strictEqual("lastMoveCost" in ec, false, "Public snapshot must NOT expose enemy lastMoveCost for speed deduction!");
     }
     for (const eu of pub.enemyUnitsPublic) {
       if (!eu.revealed) {
