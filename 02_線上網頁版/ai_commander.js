@@ -398,16 +398,26 @@
       if (!p) return { ok: false };
 
       if (p.kind === "VforI") {
+        const inactiveSide = p.activeSide === "red" ? "kmt" : "red";
+        const inactPub = eng.getPublicSnapshot(inactiveSide);
+        const justSplitOpp = String(p.reason || "").includes("拆分");
+        const oppHasExposed = inactPub.enemyUnitsPublic.some((u) => !u.eliminated && !u.completed && u.revealed);
+        const hasInactEv = inactPub.friendlyUnits.some((u) => !u.eliminated && !u.completed && u.evasive > 0);
+        const spendEvasive = hasInactEv && (justSplitOpp || (oppHasExposed && inactPub.failureCount === 0));
         st.lastCommentary = {
           side: p.activeSide,
           doctrine: this.doctrineBySide[p.activeSide].name,
           core: "主動權爭奪",
-          tacticTag: "",
+          tacticTag: spendEvasive ? "迴避搶權" : "",
           actionName: "爭奪主動權",
-          choiceText: "雙方擲紅藍單骰進行【爭奪主動權】，平手由原主動權方保留。",
-          purposeText: "力爭連續行動主導權，搶佔翻牌或隱匿先機。",
+          choiceText: spendEvasive
+            ? `雙方擲紅藍單骰進行【爭奪主動權】，${inactiveSide === "red" ? "紅方" : "藍方"}消耗迴避標記全力搶權！`
+            : "雙方擲紅藍單骰進行【爭奪主動權】，平手由原主動權方保留。",
+          purposeText: justSplitOpp
+            ? "對手剛分兵雙隊暴露，全力爭權以搶先乘虛痛擊或保權化霧！"
+            : "力爭連續行動主導權，搶佔翻牌或隱匿先機。",
         };
-        eng.resolveVforI();
+        eng.resolveVforI({ spendEvasive });
         return { ok: true, action: "vfori" };
       }
 
@@ -1337,8 +1347,8 @@
         }
       }
 
-      // 6B. 【安全分兵擴霧】：深知分兵會強制暴露雙隊並立即交出主動權（靠敵太近極危險！），
-      //     因此僅於「開局後方安全（遠離敵軍 ≥4 格、無空襲威脅、敵未逼近決勝點）或已暴露縱隊無額外失霧成本」且能暴增 ＋4 枚以上問號時才謹慎出招！
+      // 6B. 【爭權分兵擴霧】：拆分改為觸發【爭奪主動權】（失敗計數 0 時有 58.3% 機率保權連打→立刻同格隱匿佈霧一次補滿 4～5 枚新問號！
+      //     但仍有 41.7% 機率遭對手搶權趁雙隊暴露反擊），因此於失敗計數為 0、無暴露敵軍緊貼且能暴增 ＋4 枚問號時積極評估出招！
       const enemyAllHexes = [
         ...pub.enemyCountersPublic.map((c) => c.hex),
         ...pub.enemyUnitsPublic.filter((e) => e.revealed && !e.eliminated && !e.completed && e.hex).map((e) => e.hex),
@@ -1348,33 +1358,33 @@
         side === "kmt" &&
         enemyAllHexes.some((eh) =>
           [...(scStSplit.breakoutHexes || []), ...(scStSplit.rvHexes || []).filter((h) => !pub.markers.rvClaimed.has(h))].some(
-            (oh) => root.INTEL_HELPERS.hexDistance(eh, oh) <= 2
+            (oh) => root.INTEL_HELPERS.hexDistance(eh, oh) <= 1
           )
         );
-      const maxSplitStep = side === "red" ? 16 : 12;
+      const maxSplitStep = side === "red" ? 26 : 18;
 
-      if (pub.actionCount <= maxSplitStep && !redThreateningWin) {
+      if (pub.actionCount <= maxSplitStep && pub.failureCount === 0 && !redThreateningWin) {
         for (const u of myLiving) {
           const chk = eng.canSplitUnit(u.id);
-          if (!chk.ok || u.cubes < 6) continue;
+          if (!chk.ok || u.cubes < (side === "red" ? 6 : 10)) continue;
 
           let minEnemyDist = 99;
           for (const eh of enemyAllHexes) {
             const d = root.INTEL_HELPERS.hexDistance(u.hex, eh);
             if (d < minEnemyDist) minEnemyDist = d;
           }
-          const nearRevealedEnemy = enRevealed.some((e) => root.INTEL_HELPERS.hexDistance(u.hex, e.hex) <= 3);
+          const nearRevealedEnemy = enRevealed.some((e) => root.INTEL_HELPERS.hexDistance(u.hex, e.hex) <= 2);
           const underAirThreat = side === "red" && HEXES[u.hex] && !HEXES[u.hex].fog && eng.isWithinAirRange(u.hex);
           if (nearRevealedEnemy || underAirThreat) continue;
 
-          // Truly safe rear only: >=4 hexes if still hidden (or >=3 if ALREADY revealed so zero extra fog is lost!)
-          const requiredSafeDist = u.revealed ? 3 : 4;
+          // With VforI (58.3% keep Initiative when failureCount=0): Red safe at >=3 hexes (avoiding fragile near-enemy kills); Blue only splits heavy >=10-cube corps at >=4 hexes!
+          const requiredSafeDist = side === "red" ? 3 : 4;
           if (minEnemyDist < requiredSafeDist) continue;
 
           const sameColUnits = myLiving.filter((x) => x.color === u.color);
           const hiddenSameCol = sameColUnits.filter((x) => !x.revealed).length;
           const activeBlanksSameCol = pub.friendlyCounters.filter((c) => c.color === u.color && !c.isReal).length;
-          if (!u.revealed && hiddenSameCol === 1 && activeBlanksSameCol >= 2) continue;
+          if (!u.revealed && hiddenSameCol === 1 && activeBlanksSameCol >= 3) continue;
 
           const minAmt = side === "red" ? 1 : 2;
           const tryAmts = [1, 2, u.cubes - 5].filter((a) => a >= minAmt && a < u.cubes);
@@ -1390,11 +1400,11 @@
               eng.getUnitQuota({ color: u.color, cubes: keep, isSecurityCorps: u.isSecurityCorps }) +
               eng.getUnitQuota({ color: u.color, cubes: amt, isSecurityCorps: u.isSecurityCorps });
             const qGain = qAfter - qBefore;
-            if (qGain < 4) continue; // Strictly require +4 `?` jump (e.g. 6->5+1, 8->5+3, 12->10+2) to justify handing over Initiative!
+            if (qGain < 4) continue; // Require +4 `?` jump (e.g. 6->5+1, 7->5+2, 8->5+3, 12->10+2)
             const keepMP = eng.getUnitMP({ color: u.color, cubes: keep, hasBaggage: u.hasBaggage });
             const splitMP = eng.getUnitMP({ color: u.color, cubes: amt, hasBaggage: false });
             const mpGain = Math.max(0, keepMP - mpBefore) + Math.max(0, splitMP - mpBefore);
-            const val = qGain * 8 + mpGain * 4 + (u.revealed ? 12 : 0);
+            const val = qGain * 8 + mpGain * 4 + (u.revealed ? 12 : 0) + (minEnemyDist >= 3 ? 6 : 0);
             if (val > bestSplitVal) {
               bestSplitVal = val;
               bestSplit = { amt, keep, qBefore, qAfter, qGain };
@@ -1402,14 +1412,14 @@
           }
 
           if (bestSplit) {
-            const score = u.revealed ? 64 : 60;
+            const score = Math.min(72, (u.revealed ? 66 : 62) + (minEnemyDist >= 3 ? 4 : 0));
             candidates.push({
               kind: "reorg_split",
-              tacticTag: "安全分兵擴霧",
+              tacticTag: "爭權分兵擴霧",
               score,
               actionName: "3. 整編／會合",
-              choiceText: `【安全分兵擴霧】確認敵軍遠在 ${minEnemyDist} 格以外且無急迫威脅，將【${u.name}（${u.cubes}塊）】拆出 ${bestSplit.amt} 塊輕裝分隊（留 ${bestSplit.keep} 塊），問號額度由 ${bestSplit.qBefore} 枚躍升至 ${bestSplit.qAfter} 枚（交出主動權）！`,
-              purposeText: `評估敵距安全後以暫交一次主動權換取 ＋${bestSplit.qGain} 枚問號迷霧與輕裝提速，次輪即可同格隱匿佈霧鋪開大迷陣！`,
+              choiceText: `【爭權分兵擴霧】趁失敗計數歸零（58% 保權機率），將【${u.name}（${u.cubes}塊）】拆出 ${bestSplit.amt} 塊輕裝分隊（留 ${bestSplit.keep} 塊），問號額度由 ${bestSplit.qBefore} 枚暴增至 ${bestSplit.qAfter} 枚並進入爭權！`,
+              purposeText: `搏取 58% 爭權保權連打：若保權成功立刻原地【隱匿佈霧】瞬間鋪開 ＋${bestSplit.qGain} 枚問號迷霧並加速分進！`,
               exec: () => eng.actionSplitUnit(u.id, bestSplit.amt),
             });
           }
@@ -1432,10 +1442,10 @@
           candidates.push({
             kind: "reorg_merge",
             tacticTag: "殘血合併防殲",
-            score: 65,
+            score: 68,
             actionName: "3. 整編／會合",
-            choiceText: `【殘血合併防殲】於 ${root.INTEL_HELPERS.hexLabel(small.hex)} 將脆弱殘部【${small.name}（${small.cubes}塊）】併入【${partner.name}】並交換主動權！`,
-            purposeText: "敵軍逼近在即，主動收編殘部防範遭對手一輪全殲白送 3 勝利分！",
+            choiceText: `【殘血合併防殲】於 ${root.INTEL_HELPERS.hexLabel(small.hex)} 將脆弱殘部【${small.name}（${small.cubes}塊）】併入【${partner.name}】並進入爭權！`,
+            purposeText: "敵軍逼近在即，主動收編殘部防範遭對手一輪全殲白送 3 勝利分，且仍有機會爭權保權立刻蓋霧！",
             exec: () => eng.actionMergeUnits(small.id, partner.id, small.cubes),
           });
         }

@@ -1354,7 +1354,7 @@
       if (amt < 1 || amt >= u.cubes) {
         return { ok: false, msg: "拆分木塊數須介於 1 至現有木塊減 1 之間。" };
       }
-      // Rule: MUST reveal real unit to split, AND handover Initiative right after splitting!
+      // Rule: MUST reveal real unit to split, then enter VforI (爭奪主動權) instead of automatic handover!
       this.revealRealUnit(u.id, "執行【拆分縱隊】主動亮牌：", false);
       u.cubes -= amt;
 
@@ -1387,9 +1387,9 @@
         u.side,
         `✂ <b>${u.name}</b> 於 <b>${hexLabel(u.hex)}</b> 拆出 <b>${newUnit.name}</b>（${amt} 塊・移動力 ${this.getUnitMP(newUnit)}），本隊餘 ${u.cubes} 塊（移動力 ${this.getUnitMP(
           u
-        )}），${COLOR_META[u.color].name}問號上限升至 <b>${newQuotaTotal} 枚</b>！因雙隊暴露整編，<b>交換主動權</b>！`
+        )}），${COLOR_META[u.color].name}問號上限升至 <b>${newQuotaTotal} 枚</b>！雙隊暴露整編，雙方進入<b>爭奪主動權（爭權）</b>！`
       );
-      this.handoverInitiative("完成拆分縱隊（雙隊現形整編），主動權移交對手");
+      this.promptInitiative("VforI", "完成拆分縱隊（雙隊現形整編），雙方爭奪主動權");
       return { ok: true, newUnit };
     }
 
@@ -1406,7 +1406,7 @@
       if (a.eliminated || b.eliminated || a.completed || b.completed || a.hex !== b.hex) {
         return { ok: false, msg: "兩支縱隊必須位於同一六角格內！" };
       }
-      // Rule: MUST reveal BOTH real units to merge/transfer, AND handover Initiative!
+      // Rule: MUST reveal BOTH real units to merge/transfer, then enter VforI (爭奪主動權)!
       this.revealRealUnit(a.id, "執行【合併調撥】主動亮牌：", false);
       this.revealRealUnit(b.id, "執行【合併調撥】主動亮牌：", false);
 
@@ -1430,9 +1430,9 @@
       this.log(
         "整編會合",
         b.side,
-        `🤝 於 <b>${hexLabel(b.hex)}</b> 將 <b>${a.name}</b> ${amt} 塊調撥併入 <b>${b.name}</b>（現 ${b.cubes} 塊・移動力 ${this.getUnitMP(b)}），<b>交換主動權</b>！`
+        `🤝 於 <b>${hexLabel(b.hex)}</b> 將 <b>${a.name}</b> ${amt} 塊調撥併入 <b>${b.name}</b>（現 ${b.cubes} 塊・移動力 ${this.getUnitMP(b)}），雙方進入<b>爭奪主動權（爭權）</b>！`
       );
-      this.handoverInitiative("完成合併整編，主動權移交對手");
+      this.promptInitiative("VforI", "完成合併調撥整編，雙方爭奪主動權");
       return { ok: true };
     }
 
