@@ -1,0 +1,2492 @@
+// -*- coding: utf-8 -*-
+/**
+ * 《赤水情報戰》桌機與手機雙端響應式互動介面 (ui.js v1.0)
+ * 功能亮點：
+ *  - 全圖與頭像預載進度幕、全螢幕首頁劇本與模式大廳（底部集中模式鈕＋開始按鈕）
+ *  - 四色雙面問號算子（紅／黑／藍／白），背面純淨無編號問號，己方半透明透視角標，敵方完全保密
+ *  - 同格多枚算子智慧扇形展開排列、一鍵「整疊集體移動」與逐枚分路移動草稿預覽
+ *  - 單格偵查修正即時試算預覽（單格敵問號 +3 至 -3 ＋ 同格己方算子 +1 ＋ 情報 +2 ＋ 偵察兵 +1）
+ *  - 觀戰解說即時三視角切換（上帝透視／紅方迷霧／藍方迷霧）、同機雙人換手遮牌、三區梯隊野戰彈窗與百局平衡實驗室
+ */
+(function () {
+  "use strict";
+
+  const DATA = window.INTEL_GAME_DATA;
+  const HEXES = DATA.hexes;
+  const ENG = window.IntelEngine;
+  const AI = window.IntelAI;
+  const TUT = window.IntelTutorial;
+  const H = window.INTEL_HELPERS;
+
+  const COUNTER_STYLES = {
+    red: { fill: "#b6251d", hi: "#de4940", edge: "#4a0c09", ink: "#fff8ee", emblem: "★", label: "紅軍正規" },
+    black: { fill: "#272421", hi: "#47413c", edge: "#0c0b0a", ink: "#f7dfa4", emblem: "⚔", label: "黑游擊隊" },
+    blue: { fill: "#1b5096", hi: "#3c77c4", edge: "#0b2242", ink: "#f0f7ff", emblem: "☀", label: "藍中央軍" },
+    white: { fill: "#f4efe1", hi: "#ffffff", edge: "#594c3c", ink: "#241c14", emblem: "🛡", label: "白軍閥保安" },
+  };
+
+  const UI = {
+    selectedUnitId: null,
+    selectedHexId: "1708",
+    actionMode: null, // null | 'recon' | 'air_recon' | 'air_strike' | 'scout' | 'infiltrate'
+    relocateScoutFrom: null,
+    lobbyOpen: true,
+    lobbyScenario: 1,
+    lobbyMode: "solitaire_red", // solitaire_red | solitaire_kmt | hotseat | spectator | fast
+    spectatorView: "god", // 'god' | 'red' | 'kmt'
+    specPlaying: false,
+    specTimer: null,
+    specSpeedMs: 1300,
+    aiTimer: null,
+    mobileTab: "map",
+    seenLogSeq: 0,
+    lastShownAnimSeq: 0,
+    cam: { scale: 0.28, x: 40, y: 20, dragging: false, pinching: false, startX: 0, startY: 0, moved: false },
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function svgEl(tag, attrs = {}) {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+    return el;
+  }
+
+  function hexVerticesStr(cx, cy, r) {
+    const pts = [];
+    for (let i = 0; i < 6; i++) {
+      const ang = (Math.PI / 180) * (60 * i);
+      pts.push(`${(cx + r * Math.cos(ang)).toFixed(1)},${(cy + r * Math.sin(ang)).toFixed(1)}`);
+    }
+    return pts.join(" ");
+  }
+
+  function isMobile() {
+    return window.innerWidth <= 1024;
+  }
+
+  // Determine whose fog-of-war perspective is currently rendered on screen!
+  function getCurrentViewer(st) {
+    if (!st) return "red";
+    if (st.mode === "spectator" || st.mode === "fast") {
+      return UI.spectatorView; // 'god' | 'red' | 'kmt'
+    }
+    if (st.mode === "hotseat") {
+      return st.hotseatViewer || st.initiative;
+    }
+    return st.playerSide || "red";
+  }
+
+  function canSeeCounterTruth(st, counter) {
+    if (!st || !counter) return false;
+    const viewer = getCurrentViewer(st);
+    if (viewer === "god") return true;
+    return counter.side === viewer;
+  }
+
+  function canSeeUnitTruth(st, unit) {
+    if (!st || !unit) return false;
+    if (unit.revealed) return true;
+    const viewer = getCurrentViewer(st);
+    if (viewer === "god") return true;
+    return unit.side === viewer;
+  }
+
+  function isHumanTurn(st) {
+    if (!st || st.ended) return false;
+    if (st.mode === "spectator" || st.mode === "fast") return false;
+    if (st.mode === "hotseat") return !st.hotseatCurtain;
+    // solitaire
+    if (st.pendingInitiative) {
+      return st.pendingInitiative.deciderSide === st.playerSide || st.pendingInitiative.kind === "VforI";
+    }
+    if (st.battle) return true;
+    return st.initiative === st.playerSide;
+  }
+
+  // ==================== ASSET PRELOADER ====================
+
+  function preloadAllAssets(onDone) {
+    const urls = ["assets/map_board.webp?v=1.0", "assets/icon-192.png?v=1.0"];
+    const seen = new Set(urls);
+    for (const ld of Object.values(DATA.leaders || {})) {
+      if (ld && ld.img) {
+        const u = `assets/portraits/${ld.img}?v=1.0`;
+        if (!seen.has(u)) {
+          seen.add(u);
+          urls.push(u);
+        }
+      }
+    }
+    let loaded = 0;
+    const total = urls.length;
+    const bar = $("preloadBar");
+    const status = $("preloadStatus");
+
+    const tick = () => {
+      loaded++;
+      const pct = Math.min(100, Math.round((loaded / total) * 100));
+      if (bar) bar.style.width = `${pct}%`;
+      if (status) status.textContent = `已預載戦場資源 ${loaded} / ${total}（${pct}%）…`.replace("戦", "戰");
+      if (loaded >= total) {
+        setTimeout(() => {
+          const cur = $("preloadCurtain");
+          if (cur) cur.classList.add("hidden");
+          onDone();
+        }, 180);
+      }
+    };
+
+    for (const u of urls) {
+      const img = new Image();
+      img.onload = tick;
+      img.onerror = tick;
+      img.src = u;
+    }
+  }
+
+  // ==================== CAMERA & PAN / PINCH-ZOOM ====================
+
+  function applyCamera() {
+    const stage = $("mapStage");
+    if (!stage) return;
+    stage.style.transform = `translate(${UI.cam.x}px, ${UI.cam.y}px) scale(${UI.cam.scale})`;
+  }
+
+  function focusHex(hexId, targetScale = null) {
+    const h = HEXES[hexId];
+    const vp = $("mapViewport");
+    if (!h || !vp) return;
+    const rect = vp.getBoundingClientRect();
+    const sc = targetScale || (isMobile() ? 0.27 : 0.42);
+    UI.cam.scale = Math.max(0.1, Math.min(1.1, sc));
+    UI.cam.x = rect.width / 2 - h.x * UI.cam.scale;
+    UI.cam.y = rect.height / 2 - h.y * UI.cam.scale;
+    applyCamera();
+  }
+
+  function zoomFullMap() {
+    const vp = $("mapViewport");
+    if (!vp) return;
+    const rect = vp.getBoundingClientRect();
+    const sc = Math.min(rect.width / 9933, rect.height / 7016) * 0.96;
+    UI.cam.scale = Math.max(0.08, sc);
+    UI.cam.x = (rect.width - 9933 * UI.cam.scale) / 2;
+    UI.cam.y = (rect.height - 7016 * UI.cam.scale) / 2;
+    applyCamera();
+  }
+
+  function initViewportInteractions() {
+    const vp = $("mapViewport");
+    if (!vp) return;
+    let pinchDist0 = 0;
+    let pinchScale0 = 0.3;
+
+    vp.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const rect = vp.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const oldS = UI.cam.scale;
+      const factor = e.deltaY < 0 ? 1.14 : 0.88;
+      const newS = Math.max(0.09, Math.min(1.15, oldS * factor));
+      UI.cam.x = mx - ((mx - UI.cam.x) / oldS) * newS;
+      UI.cam.y = my - ((my - UI.cam.y) / oldS) * newS;
+      UI.cam.scale = newS;
+      applyCamera();
+    }, { passive: false });
+
+    vp.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      UI.cam.dragging = true;
+      UI.cam.moved = false;
+      UI.cam.startX = e.clientX - UI.cam.x;
+      UI.cam.startY = e.clientY - UI.cam.y;
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!UI.cam.dragging) return;
+      const nx = e.clientX - UI.cam.startX;
+      const ny = e.clientY - UI.cam.startY;
+      if (Math.hypot(nx - UI.cam.x, ny - UI.cam.y) > 4) UI.cam.moved = true;
+      UI.cam.x = nx;
+      UI.cam.y = ny;
+      applyCamera();
+    });
+
+    window.addEventListener("pointerup", () => {
+      UI.cam.dragging = false;
+    });
+
+    // Touch pinch-to-zoom for mobile
+    vp.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 2) {
+        UI.cam.pinching = true;
+        UI.cam.dragging = false;
+        pinchDist0 = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        pinchScale0 = UI.cam.scale;
+      }
+    }, { passive: true });
+
+    vp.addEventListener("touchmove", (e) => {
+      if (UI.cam.pinching && e.touches.length === 2) {
+        const d = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        if (pinchDist0 > 10) {
+          UI.cam.scale = Math.max(0.09, Math.min(1.15, pinchScale0 * (d / pinchDist0)));
+          applyCamera();
+        }
+      }
+    }, { passive: true });
+
+    vp.addEventListener("touchend", () => {
+      UI.cam.pinching = false;
+    });
+  }
+
+  // ==================== BANNERS & MODALS ====================
+
+  let bannerTimer = null;
+  function showBanner(msg, isErr = false, durationMs = 4200) {
+    const b = $("contextBanner");
+    if (!b) return;
+    b.innerHTML = msg;
+    b.classList.toggle("err", Boolean(isErr));
+    b.classList.remove("hidden");
+    clearTimeout(bannerTimer);
+    if (durationMs > 0) {
+      bannerTimer = setTimeout(() => b.classList.add("hidden"), durationMs);
+    }
+  }
+
+  function hideBanner() {
+    clearTimeout(bannerTimer);
+    const b = $("contextBanner");
+    if (b) b.classList.add("hidden");
+  }
+
+  function openModal(html) {
+    $("modalCard").innerHTML = html;
+    $("modalBackdrop").classList.remove("hidden");
+  }
+
+  function closeModal() {
+    $("modalBackdrop").classList.add("hidden");
+    $("modalCard").innerHTML = "";
+  }
+
+  // ==================== HOME LOBBY ====================
+
+  function renderHomeLobby() {
+    const el = $("homeLobby");
+    if (!el) return;
+    if (!UI.lobbyOpen) {
+      el.classList.add("hidden");
+      return;
+    }
+    el.classList.remove("hidden");
+
+    const modeOptions = [
+      { id: "solitaire_red", label: "🔴 扮演紅軍（對電腦）" },
+      { id: "solitaire_kmt", label: "🔵 扮演國軍（對電腦）" },
+      { id: "hotseat", label: "👥 雙人同機對決（遮牌）" },
+      { id: "spectator", label: "👁 觀戰解說（電腦對決）" },
+      { id: "fast", label: "⚡ 快速推演" },
+    ];
+
+    const scCardsHtml = DATA.scenarios
+      .map((sc) => {
+        const sel = sc.num === UI.lobbyScenario ? " selected" : "";
+        return `
+          <div class="sc-card${sel}" data-sc="${sc.num}">
+            <div class="sc-card-top">
+              <span class="sc-code">${sc.code}</span>
+              <span class="sc-scale">${sc.scaleTag}</span>
+            </div>
+            <div class="sc-title">${sc.title}</div>
+            <div class="sc-desc">${sc.date}｜${sc.theaterFocus}</div>
+          </div>
+        `;
+      })
+      .join("");
+
+    const modesHtml = modeOptions
+      .map((m) => `<button class="mode-pill${m.id === UI.lobbyMode ? " active" : ""}" data-mode="${m.id}">${m.label}</button>`)
+      .join("");
+
+    el.innerHTML = `
+      <div class="lobby-header">
+        <div class="lobby-brand">
+          <img src="assets/icon-192.png?v=1.0" alt="赤水情報戰" />
+          <div>
+            <h1>赤水情報戰</h1>
+            <p>1935 川黔滇湘四色雙面問號算子情報戰棋｜零時間軸・主動權博弈・單格偵查掃雷</p>
+          </div>
+        </div>
+        <div class="lobby-hdr-tools">
+          <button class="btn-tutorial" id="lobbyTutorialBtn">🎓 十步新手教學</button>
+          <button class="btn-outline" id="lobbyRulesBtn">📖 規則與三種偵查表</button>
+          <button class="btn-outline" id="lobbyChangelogBtn">📋 版本更新說明</button>
+          ${ENG.state ? `<button class="btn-brass" id="lobbyResumeBtn">↩ 回到目前戰局</button>` : ""}
+        </div>
+      </div>
+
+      <div class="lobby-body">
+        <div class="lobby-grid">${scCardsHtml}</div>
+      </div>
+
+      <div class="lobby-footer">
+        <div class="mode-pills">${modesHtml}</div>
+        <button class="btn-start-big" id="lobbyStartBtn">⚔ 開始戰役</button>
+      </div>
+    `;
+
+    el.querySelectorAll(".sc-card").forEach((card) => {
+      card.onclick = () => {
+        UI.lobbyScenario = Number(card.getAttribute("data-sc"));
+        renderHomeLobby();
+      };
+    });
+    el.querySelectorAll(".mode-pill").forEach((btn) => {
+      btn.onclick = () => {
+        UI.lobbyMode = btn.getAttribute("data-mode");
+        renderHomeLobby();
+      };
+    });
+    $("lobbyTutorialBtn").onclick = () => launchMatch(0, "solitaire_red", true);
+    $("lobbyRulesBtn").onclick = () => openRulesModal();
+    $("lobbyChangelogBtn").onclick = () => openChangelogModal();
+    if ($("lobbyResumeBtn")) {
+      $("lobbyResumeBtn").onclick = () => {
+        UI.lobbyOpen = false;
+        renderHomeLobby();
+      };
+    }
+    $("lobbyStartBtn").onclick = () => launchMatch(UI.lobbyScenario, UI.lobbyMode, UI.lobbyScenario === 0);
+  }
+
+  function launchMatch(scNum, modeKey, startTutorial = false) {
+    stopAllTimers();
+    UI.actionMode = null;
+    UI.relocateScoutFrom = null;
+    UI.lobbyOpen = false;
+
+    let mode = "solitaire";
+    let playerSide = "red";
+    if (modeKey === "solitaire_kmt") {
+      mode = "solitaire";
+      playerSide = "kmt";
+    } else if (modeKey === "hotseat") {
+      mode = "hotseat";
+      playerSide = "red";
+    } else if (modeKey === "spectator") {
+      mode = "spectator";
+      playerSide = "red";
+      UI.spectatorView = "god";
+    } else if (modeKey === "fast") {
+      mode = "fast";
+      playerSide = "red";
+      UI.spectatorView = "god";
+    }
+
+    if (startTutorial) TUT.start();
+    else TUT.stop();
+
+    ENG.loadScenario(scNum, { mode, playerSide });
+    const st = ENG.state;
+    const myFirst = st.units.find((u) => u.side === st.initiative && !u.eliminated);
+    UI.selectedUnitId = myFirst ? myFirst.id : null;
+    UI.selectedHexId = st.scenario.structured.focusHex || (myFirst ? myFirst.hex : "1708");
+    renderHomeLobby();
+    setTimeout(() => focusHex(UI.selectedHexId), 40);
+  }
+
+  function stopAllTimers() {
+    clearTimeout(UI.aiTimer);
+    clearTimeout(UI.specTimer);
+    UI.specPlaying = false;
+  }
+
+  // ==================== SVG BOARD RENDERING (4-COLOR DOUBLE-SIDED COUNTERS) ====================
+
+  function renderBoardSvg(st) {
+    const svg = $("boardSvg");
+    if (!svg || !st) return;
+    svg.innerHTML = "";
+
+    const draft = st.moveDraft;
+    const scSt = st.scenario.structured;
+    const side = st.initiative;
+
+    // Layer 1: Strategic objective hex rings (Breakout / RV / Goal cities / Directives)
+    const gObj = svgEl("g", { id: "layerObjectives" });
+    const markHex = (hid, stroke, label, dash = "") => {
+      const h = HEXES[hid];
+      if (!h) return;
+      gObj.appendChild(
+        svgEl("polygon", {
+          points: hexVerticesStr(h.x, h.y, 214),
+          fill: "none",
+          stroke,
+          "stroke-width": 12,
+          "stroke-dasharray": dash,
+          opacity: 0.85,
+        })
+      );
+      if (label) {
+        const bg = svgEl("rect", {
+          x: h.x - 86,
+          y: h.y - 208,
+          width: 172,
+          height: 44,
+          rx: 10,
+          fill: stroke,
+          opacity: 0.92,
+        });
+        const tx = svgEl("text", {
+          x: h.x,
+          y: h.y - 178,
+          "text-anchor": "middle",
+          fill: "#fff9ec",
+          "font-size": 24,
+          "font-weight": 800,
+        });
+        tx.textContent = label;
+        gObj.appendChild(bg);
+        gObj.appendChild(tx);
+      }
+    };
+
+    for (const h of scSt.breakoutHexes || []) markHex(h, "#c43026", "突圍點", "18 10");
+    for (const h of scSt.rvHexes || []) if (!st.markers.rvClaimed.has(h)) markHex(h, "#2d8a56", "會合點", "12 8");
+    for (const h of scSt.goalCities || []) markHex(h, "#d9a038", "戰略重鎮");
+
+    // Selected hex highlight ring
+    if (UI.selectedHexId && HEXES[UI.selectedHexId]) {
+      const sh = HEXES[UI.selectedHexId];
+      gObj.appendChild(
+        svgEl("polygon", {
+          points: hexVerticesStr(sh.x, sh.y, 224),
+          fill: "rgba(244, 210, 139, 0.14)",
+          stroke: "#f4d28b",
+          "stroke-width": 14,
+        })
+      );
+    }
+    svg.appendChild(gObj);
+
+    // Layer 2: Action Target / Move Draft Reachable Highlights
+    const gHi = svgEl("g", { id: "layerHighlights" });
+    if (draft) {
+      // Draw planned paths for moved tokens
+      for (const tok of Object.values(draft.tokens)) {
+        if (tok.path.length >= 2) {
+          const pts = tok.path.map((hid) => `${HEXES[hid].x},${HEXES[hid].y}`).join(" ");
+          gHi.appendChild(
+            svgEl("polyline", {
+              points: pts,
+              fill: "none",
+              stroke: tok.id === draft.selectedTokenId ? "#ffe082" : "#f5a742",
+              "stroke-width": tok.id === draft.selectedTokenId ? 16 : 10,
+              "stroke-dasharray": "24 14",
+              "stroke-linecap": "round",
+              opacity: 0.92,
+            })
+          );
+        }
+      }
+      // Highlight reachable next hexes for selected token
+      const nexts = ENG.getReachableNextHexes(draft.selectedTokenId);
+      for (const nx of nexts) {
+        const nh = HEXES[nx.hex];
+        if (!nh) continue;
+        const poly = svgEl("polygon", {
+          points: hexVerticesStr(nh.x, nh.y, 218),
+          fill: nx.unbridgedRiver ? "rgba(245, 166, 35, 0.32)" : "rgba(64, 196, 118, 0.28)",
+          stroke: nx.unbridgedRiver ? "#ffb74d" : "#66e89b",
+          "stroke-width": 12,
+          style: "cursor:pointer;",
+        });
+        poly.addEventListener("click", (e) => {
+          e.stopPropagation();
+          onHexClicked(nx.hex);
+        });
+        gHi.appendChild(poly);
+      }
+    } else if (UI.actionMode) {
+      let targetHexSet = new Set();
+      let strokeCol = "#ff6e5e";
+      if (UI.actionMode === "recon") {
+        targetHexSet = new Set(ENG.getLegalGroundReconTargets(side).map((c) => c.hex));
+      } else if (UI.actionMode === "air_recon") {
+        targetHexSet = new Set(ENG.getLegalAirReconTargets().map((c) => c.hex));
+        strokeCol = "#6bb5ff";
+      } else if (UI.actionMode === "air_strike") {
+        targetHexSet = new Set(ENG.getLegalAirStrikeTargets().map((u) => u.hex));
+        strokeCol = "#ff5252";
+      } else if (UI.actionMode === "infiltrate") {
+        targetHexSet = new Set(ENG.getLegalInfiltrateTargets(side).map((c) => c.hex));
+        strokeCol = "#ffd54f";
+      } else if (UI.actionMode === "scout") {
+        targetHexSet = new Set(ENG.getLegalScoutDeployHexes(side));
+        strokeCol = "#5ee39a";
+      }
+      for (const hid of targetHexSet) {
+        const th = HEXES[hid];
+        if (!th) continue;
+        const poly = svgEl("polygon", {
+          points: hexVerticesStr(th.x, th.y, 218),
+          fill: "rgba(255, 110, 94, 0.22)",
+          stroke: strokeCol,
+          "stroke-width": 14,
+          style: "cursor:pointer;",
+        });
+        poly.addEventListener("click", (e) => {
+          e.stopPropagation();
+          onHexClicked(hid);
+        });
+        gHi.appendChild(poly);
+      }
+    }
+    svg.appendChild(gHi);
+
+    // Layer 3: Interactive click-catcher polygons for all 375 hexes
+    const gClick = svgEl("g", { id: "layerHexClicks" });
+    for (const h of Object.values(HEXES)) {
+      const poly = svgEl("polygon", {
+        points: hexVerticesStr(h.x, h.y, 212),
+        fill: "transparent",
+        style: "cursor:pointer;",
+      });
+      poly.addEventListener("click", () => {
+        if (UI.cam.moved) return;
+        onHexClicked(h.id);
+      });
+      gClick.appendChild(poly);
+    }
+    svg.appendChild(gClick);
+
+    // Layer 4: Scouts (偵察兵)
+    const gScouts = svgEl("g", { id: "layerScouts" });
+    for (const sSide of ["red", "kmt"]) {
+      for (const sc of st.scouts[sSide] || []) {
+        const sh = HEXES[sc.hex];
+        if (!sh) continue;
+        const sx = sh.x + (sSide === "red" ? -136 : 136);
+        const sy = sh.y + 122;
+        const g = svgEl("g", { style: "cursor:pointer;" });
+        g.appendChild(
+          svgEl("circle", {
+            cx: sx,
+            cy: sy,
+            r: 44,
+            fill: sSide === "red" ? "#a8241d" : "#1c5096",
+            stroke: "#f4d28b",
+            "stroke-width": 6,
+          })
+        );
+        const t = svgEl("text", { x: sx, y: sy + 12, "text-anchor": "middle", fill: "#fff8ee", "font-size": 36, "font-weight": 800 });
+        t.textContent = "偵";
+        g.appendChild(t);
+        g.addEventListener("click", (e) => {
+          e.stopPropagation();
+          onHexClicked(sc.hex);
+        });
+        gScouts.appendChild(g);
+      }
+    }
+    svg.appendChild(gScouts);
+
+    // Layer 5: Four-color Double-Sided Counters & Revealed Units grouped per hex with fan-out offsets!
+    const gPieces = svgEl("g", { id: "layerPieces" });
+    const byHex = new Map();
+    const pushItem = (hid, item) => {
+      if (!byHex.has(hid)) byHex.set(hid, []);
+      byHex.get(hid).push(item);
+    };
+
+    // Place hidden `?` counters (using draft position if currently moving!)
+    for (const c of st.counters) {
+      const draftTok = draft && draft.tokens[c.id];
+      const hid = draftTok ? draftTok.curHex : c.hex;
+      pushItem(hid, { kind: "counter", data: c, draftTok });
+    }
+    // Place revealed real units
+    for (const u of st.units) {
+      if (!u.revealed || u.eliminated || u.completed) continue;
+      const draftTok = draft && draft.tokens[`U:${u.id}`];
+      const hid = draftTok ? draftTok.curHex : u.hex;
+      pushItem(hid, { kind: "revealed", data: u, draftTok });
+    }
+
+    // Fan-out offsets inside a 413px hex so stacked counters remain clean and distinct!
+    const getOffsets = (count) => {
+      if (count === 1) return [[0, 0]];
+      if (count === 2) return [[-68, -12], [68, 12]];
+      if (count === 3) return [[-76, -54], [76, -54], [0, 66]];
+      if (count === 4) return [[-74, -64], [74, -64], [-74, 64], [74, 64]];
+      const out = [];
+      const rad = 88;
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count - Math.PI / 2;
+        out.push([Math.round(Math.cos(ang) * rad), Math.round(Math.sin(ang) * rad)]);
+      }
+      return out;
+    };
+
+    for (const [hid, items] of byHex.entries()) {
+      const h = HEXES[hid];
+      if (!h) continue;
+      const offs = getOffsets(items.length);
+      const sz = items.length >= 4 ? 116 : items.length >= 2 ? 130 : 146;
+
+      items.forEach((it, idx) => {
+        const [ox, oy] = offs[idx];
+        const cx = h.x + ox;
+        const cy = h.y + oy;
+
+        if (it.kind === "counter") {
+          const c = it.data;
+          const stc = COUNTER_STYLES[c.color] || COUNTER_STYLES.red;
+          const isSelectedDraft = Boolean(draft && draft.selectedTokenId === c.id);
+          const showTruth = canSeeCounterTruth(st, c);
+          const realU = showTruth && c.isReal ? ENG.getUnit(c.realUnitId) : null;
+
+          const g = svgEl("g", { style: "cursor:pointer;" });
+          // Drop shadow
+          g.appendChild(
+            svgEl("rect", {
+              x: cx - sz / 2 + 8,
+              y: cy - sz / 2 + 10,
+              width: sz,
+              height: sz,
+              rx: 16,
+              fill: "rgba(0,0,0,0.42)",
+            })
+          );
+          // Main square counter tile
+          g.appendChild(
+            svgEl("rect", {
+              x: cx - sz / 2,
+              y: cy - sz / 2,
+              width: sz,
+              height: sz,
+              rx: 16,
+              fill: stc.fill,
+              stroke: isSelectedDraft ? "#ffe082" : c.intel ? "#ffb74d" : stc.edge,
+              "stroke-width": isSelectedDraft || c.intel ? 10 : 6,
+            })
+          );
+          // Inner brass frame
+          g.appendChild(
+            svgEl("rect", {
+              x: cx - sz / 2 + 10,
+              y: cy - sz / 2 + 10,
+              width: sz - 20,
+              height: sz - 20,
+              rx: 10,
+              fill: "none",
+              stroke: c.color === "white" ? "#9c8566" : "rgba(244, 210, 139, 0.55)",
+              "stroke-width": 3,
+            })
+          );
+          // Corner emblem
+          const emb = svgEl("text", {
+            x: cx - sz / 2 + 24,
+            y: cy - sz / 2 + 34,
+            fill: stc.ink,
+            "font-size": 22,
+            opacity: 0.78,
+          });
+          emb.textContent = stc.emblem;
+          g.appendChild(emb);
+
+          // Big crisp "?"
+          const qTxt = svgEl("text", {
+            x: cx,
+            y: cy + (showTruth ? 12 : 24),
+            "text-anchor": "middle",
+            fill: stc.ink,
+            "font-size": showTruth ? sz * 0.52 : sz * 0.62,
+            "font-weight": 900,
+            "font-family": "Songti TC, serif",
+          });
+          qTxt.textContent = "？";
+          g.appendChild(qTxt);
+
+          // Owner translucent peek strip at bottom of counter (NEVER visible to enemy!)
+          if (showTruth) {
+            g.appendChild(
+              svgEl("rect", {
+                x: cx - sz / 2 + 8,
+                y: cy + sz / 2 - 34,
+                width: sz - 16,
+                height: 28,
+                rx: 6,
+                fill: realU ? "rgba(230, 175, 58, 0.94)" : "rgba(24, 20, 16, 0.74)",
+              })
+            );
+            const pt = svgEl("text", {
+              x: cx,
+              y: cy + sz / 2 - 13,
+              "text-anchor": "middle",
+              fill: realU ? "#1a1207" : "#d8ccb8",
+              "font-size": 19,
+              "font-weight": 800,
+            });
+            pt.textContent = realU ? `真・${realU.name.slice(0, 3)}` : "空白";
+            g.appendChild(pt);
+          }
+
+          // Intel ribbon at top-right if spotted
+          if (c.intel) {
+            g.appendChild(
+              svgEl("rect", {
+                x: cx + sz / 2 - 58,
+                y: cy - sz / 2 - 14,
+                width: 68,
+                height: 34,
+                rx: 8,
+                fill: "#f5a623",
+                stroke: "#361f04",
+                "stroke-width": 4,
+              })
+            );
+            const itx = svgEl("text", {
+              x: cx + sz / 2 - 24,
+              y: cy - sz / 2 + 11,
+              "text-anchor": "middle",
+              fill: "#1c1002",
+              "font-size": 21,
+              "font-weight": 900,
+            });
+            itx.textContent = "情報";
+            g.appendChild(itx);
+          }
+
+          g.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (UI.cam.moved) return;
+            onCounterClicked(c);
+          });
+          gPieces.appendChild(g);
+        } else {
+          // REVEALED REAL UNIT COUNTER (Portrait + Name + Cubes + MP)
+          const u = it.data;
+          const stc = COUNTER_STYLES[u.color] || COUNTER_STYLES.red;
+          const isSel = UI.selectedUnitId === u.id || Boolean(draft && draft.selectedTokenId === `U:${u.id}`);
+          const ld = u.leaders && u.leaders[0] ? DATA.leaders[u.leaders[0]] : null;
+          const clipId = `clip-${u.id}`;
+
+          const g = svgEl("g", { style: "cursor:pointer;" });
+          g.appendChild(
+            svgEl("rect", {
+              x: cx - sz / 2 + 8,
+              y: cy - sz / 2 + 10,
+              width: sz,
+              height: sz,
+              rx: 20,
+              fill: "rgba(0,0,0,0.48)",
+            })
+          );
+          g.appendChild(
+            svgEl("rect", {
+              x: cx - sz / 2,
+              y: cy - sz / 2,
+              width: sz,
+              height: sz,
+              rx: 20,
+              fill: stc.fill,
+              stroke: isSel ? "#ffe082" : "#f4d28b",
+              "stroke-width": isSel ? 12 : 7,
+            })
+          );
+
+          if (ld && ld.img) {
+            const defs = svgEl("defs");
+            const cp = svgEl("clipPath", { id: clipId });
+            cp.appendChild(svgEl("rect", { x: cx - sz / 2 + 10, y: cy - sz / 2 + 10, width: sz - 20, height: sz - 48, rx: 12 }));
+            defs.appendChild(cp);
+            g.appendChild(defs);
+            g.appendChild(
+              svgEl("image", {
+                href: `assets/portraits/${ld.img}?v=1.0`,
+                x: cx - sz / 2 + 10,
+                y: cy - sz / 2 + 10,
+                width: sz - 20,
+                height: sz - 48,
+                preserveAspectRatio: "xMidYMin slice",
+                "clip-path": `url(#${clipId})`,
+              })
+            );
+          }
+
+          // Bottom high-contrast label bar (name + blocks)
+          g.appendChild(
+            svgEl("rect", {
+              x: cx - sz / 2 + 6,
+              y: cy + sz / 2 - 42,
+              width: sz - 12,
+              height: 36,
+              rx: 8,
+              fill: "rgba(22, 16, 12, 0.92)",
+            })
+          );
+          const nt = svgEl("text", {
+            x: cx,
+            y: cy + sz / 2 - 16,
+            "text-anchor": "middle",
+            fill: "#fff7e8",
+            "font-size": 21,
+            "font-weight": 800,
+          });
+          nt.textContent = `${u.name.slice(0, 4)} ${u.cubes}塊`;
+          g.appendChild(nt);
+
+          // "暴露" corner badge
+          g.appendChild(
+            svgEl("rect", {
+              x: cx - sz / 2 - 8,
+              y: cy - sz / 2 - 14,
+              width: 66,
+              height: 32,
+              rx: 8,
+              fill: "#d9342b",
+              stroke: "#fff4d2",
+              "stroke-width": 4,
+            })
+          );
+          const rt = svgEl("text", {
+            x: cx - sz / 2 + 25,
+            y: cy - sz / 2 + 10,
+            "text-anchor": "middle",
+            fill: "#fff9ee",
+            "font-size": 20,
+            "font-weight": 900,
+          });
+          rt.textContent = "真身";
+          g.appendChild(rt);
+
+          g.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (UI.cam.moved) return;
+            onUnitClicked(u);
+          });
+          gPieces.appendChild(g);
+        }
+      });
+    }
+    svg.appendChild(gPieces);
+  }
+
+  // ==================== CLICK HANDLERS ====================
+
+  function onHexClicked(hexId) {
+    const st = ENG.state;
+    if (!st) return;
+    UI.selectedHexId = hexId;
+
+    if (st.moveDraft) {
+      const r = ENG.stepMoveToken(st.moveDraft.selectedTokenId, hexId);
+      if (!r.ok && r.msg) showBanner(r.msg, true, 3000);
+      else hideBanner();
+      renderAll();
+      return;
+    }
+
+    if (UI.actionMode === "scout") {
+      const needReloc = st.scouts[st.initiative].length >= st.scoutCap;
+      if (needReloc && !UI.relocateScoutFrom) {
+        const hasOld = st.scouts[st.initiative].some((s) => s.hex === hexId);
+        if (hasOld) {
+          UI.relocateScoutFrom = hexId;
+          showBanner(`已選定移防 ${H.hexLabel(hexId)} 的偵察兵，請再點擊新的目標格（距己軍 2 格內）！`, false, 0);
+          renderAll();
+          return;
+        }
+      }
+      const r = ENG.actionDeployScout(hexId, UI.relocateScoutFrom);
+      if (r.ok) {
+        UI.actionMode = null;
+        UI.relocateScoutFrom = null;
+        hideBanner();
+        TUT.onActionPerformed("scout");
+      } else if (r.msg) {
+        showBanner(r.msg, true);
+      }
+      renderAll();
+      return;
+    }
+
+    if (UI.actionMode === "recon" || UI.actionMode === "air_recon" || UI.actionMode === "infiltrate") {
+      const oppSide = st.initiative === "red" ? "kmt" : "red";
+      const list = st.counters.filter((c) => c.side === oppSide && c.hex === hexId);
+      if (list.length === 1) {
+        runReconOnCounter(list[0].id, UI.actionMode === "air_recon" ? "air" : UI.actionMode === "infiltrate" ? "infiltrate" : "ground");
+        return;
+      } else if (list.length > 1) {
+        openPickEnemyCounterModal(hexId, list, UI.actionMode === "air_recon" ? "air" : UI.actionMode === "infiltrate" ? "infiltrate" : "ground");
+        return;
+      }
+    }
+
+    if (UI.actionMode === "air_strike") {
+      const tgt = ENG.getLegalAirStrikeTargets().find((u) => u.hex === hexId);
+      if (tgt) {
+        UI.actionMode = null;
+        hideBanner();
+        ENG.actionAirStrike(tgt.id);
+        renderAll();
+        return;
+      }
+    }
+
+    renderAll();
+  }
+
+  function onCounterClicked(c) {
+    const st = ENG.state;
+    if (!st) return;
+    UI.selectedHexId = c.hex;
+
+    if (st.moveDraft) {
+      if (st.moveDraft.tokens[c.id]) {
+        ENG.selectMoveToken(c.id);
+        renderAll();
+        return;
+      }
+      onHexClicked(c.hex);
+      return;
+    }
+
+    if (UI.actionMode === "recon" || UI.actionMode === "air_recon" || UI.actionMode === "infiltrate") {
+      if (c.side !== st.initiative) {
+        runReconOnCounter(c.id, UI.actionMode === "air_recon" ? "air" : UI.actionMode === "infiltrate" ? "infiltrate" : "ground");
+        return;
+      }
+    }
+
+    if (canSeeCounterTruth(st, c) && c.isReal && c.realUnitId) {
+      UI.selectedUnitId = c.realUnitId;
+    }
+    renderAll();
+  }
+
+  function onUnitClicked(u) {
+    const st = ENG.state;
+    if (!st) return;
+    UI.selectedHexId = u.hex;
+
+    if (st.moveDraft) {
+      if (st.moveDraft.tokens[`U:${u.id}`]) {
+        ENG.selectMoveToken(`U:${u.id}`);
+        renderAll();
+        return;
+      }
+      onHexClicked(u.hex);
+      return;
+    }
+
+    if (UI.actionMode === "air_strike" && u.side === "red" && u.revealed) {
+      UI.actionMode = null;
+      hideBanner();
+      ENG.actionAirStrike(u.id);
+      renderAll();
+      return;
+    }
+
+    if (u.side === st.initiative) {
+      UI.selectedUnitId = u.id;
+    }
+    renderAll();
+  }
+
+  function runReconOnCounter(counterId, tableKind) {
+    UI.actionMode = null;
+    hideBanner();
+    const r = ENG.executeRecon(counterId, tableKind);
+    if (!r.ok && r.msg) {
+      showBanner(r.msg, true);
+    } else if (r.ok) {
+      TUT.onActionPerformed("recon");
+    }
+    renderAll();
+  }
+
+  // ==================== SIDEBARS, HEX INSPECTOR & COMMAND DOCK ====================
+
+  function renderTopHud(st) {
+    if (!st) return;
+    $("btnScenarioPill").textContent = `${st.scenario.code} ${st.scenario.title}`;
+    const pInit = $("pillInitiative");
+    pInit.textContent = `主動權：${st.initiative === "red" ? "紅方" : "藍方"}`;
+    pInit.className = `hud-pill pill-init side-${st.initiative}`;
+    $("pillFailure").textContent = `失敗計數：${st.failureCount}`;
+    $("pillScore").textContent = `紅 ${st.vp.red} 分 ｜ 藍 ${st.vp.kmt} 分`;
+
+    const chip = $("mobileTopChip");
+    if (chip) {
+      chip.innerHTML = `${st.initiative === "red" ? "🔴 紅方主動權" : "🔵 藍方主動權"} ｜ 失敗 ${st.failureCount} ｜ 紅${st.vp.red}：藍${st.vp.kmt}`;
+    }
+  }
+
+  function renderLeftRoster(st) {
+    const sumEl = $("colorPoolSummary");
+    const listEl = $("unitRosterList");
+    if (!sumEl || !listEl || !st) return;
+
+    const colors = ["red", "black", "blue", "white"];
+    sumEl.innerHTML = colors
+      .map((col) => {
+        const cap = ENG.getColorQuotaTotal(col);
+        const curQs = ENG.getColorActiveCounters(col).length;
+        const rev = ENG.getColorRevealedUnits(col).length;
+        const liv = ENG.getColorLivingUnits(col).length;
+        if (liv === 0 && curQs === 0) return "";
+        return `<div class="pool-chip pool-${col}"><span>${COUNTER_STYLES[col].label}</span><span>？${curQs} / 露${rev}（限${cap}）</span></div>`;
+      })
+      .join("");
+
+    const viewer = getCurrentViewer(st);
+    listEl.innerHTML = st.units
+      .map((u) => {
+        const visibleTruth = canSeeUnitTruth(st, u);
+        const stc = COUNTER_STYLES[u.color];
+        const ld = u.leaders && u.leaders[0] ? DATA.leaders[u.leaders[0]] : null;
+        const selCls = UI.selectedUnitId === u.id ? " selected" : "";
+        const elimCls = u.eliminated ? " eliminated" : "";
+        const badge = u.eliminated
+          ? `<span class="unit-badge">已全殲</span>`
+          : u.completed
+          ? `<span class="unit-badge badge-done">已突圍</span>`
+          : u.revealed
+          ? `<span class="unit-badge badge-revealed">真身暴露</span>`
+          : `<span class="unit-badge badge-hidden">迷霧隱匿</span>`;
+
+        const locText = visibleTruth
+          ? `${H.hexLabel(u.hex)}｜移 ${ENG.getUnitMP(u)}｜問號額度 ${ENG.getUnitQuota(u)}`
+          : `位置保密（隱身於${stc.label}問號中）｜移 ${ENG.getUnitMP(u)}`;
+
+        const pips = Array.from({ length: u.cubes }, () => `<span class="cube-pip pip-${u.color}"></span>`).join("");
+
+        return `
+          <div class="unit-card${selCls}${elimCls}" data-uid="${u.id}">
+            <div class="unit-card-top">
+              ${ld && ld.img ? `<img class="unit-portrait" src="assets/portraits/${ld.img}?v=1.0" alt="${u.name}" />` : ""}
+              <div class="unit-meta">
+                <div class="unit-name-row">
+                  <span class="unit-name">${u.name}${u.isSecurityCorps ? "（保安團）" : ""}</span>
+                  ${badge}
+                </div>
+                <div class="unit-sub">${u.leaders.join("、") || "無名將"}｜${u.cubes} 塊（約 ${ENG.getTroopHeadcount(u).toLocaleString()} 人）${
+                  u.evasive > 0 ? `｜迴避×${u.evasive}` : ""
+                }</div>
+              </div>
+            </div>
+            <div class="unit-sub">${locText}</div>
+            <div class="cube-pips">${pips}</div>
+          </div>
+        `;
+      })
+      .join("");
+
+    listEl.querySelectorAll(".unit-card").forEach((card) => {
+      card.onclick = () => {
+        const u = ENG.getUnit(card.getAttribute("data-uid"));
+        if (!u) return;
+        UI.selectedUnitId = u.id;
+        if (canSeeUnitTruth(st, u) && u.hex) {
+          UI.selectedHexId = u.hex;
+          focusHex(u.hex);
+        }
+        if (isMobile()) setMobileTab("map");
+        renderAll();
+      };
+    });
+  }
+
+  function renderHexInspector(st) {
+    const el = $("hexInspector");
+    if (!el || !st) return;
+    const h = HEXES[UI.selectedHexId];
+    if (!h) {
+      el.innerHTML = "<p>請點擊地圖上任一六角格檢視地形與算子。</p>";
+      return;
+    }
+
+    const side = st.initiative;
+    const countersHere = st.counters.filter((c) => c.hex === h.id);
+    const realsHere = st.units.filter((u) => u.revealed && !u.eliminated && !u.completed && u.hex === h.id);
+    const airOk = !h.fog && ENG.isWithinAirRange(h.id);
+    const scoutsHere = [
+      ...st.scouts.red.filter((s) => s.hex === h.id).map(() => "🔴 紅方偵察兵"),
+      ...st.scouts.kmt.filter((s) => s.hex === h.id).map(() => "🔵 藍方偵察兵"),
+    ];
+
+    const terrainTags = [
+      `${h.lv} 級高程（${h.elev} 公尺）`,
+      h.prov || "",
+      h.hw ? "公路通過（沿路減半）" : "無公路",
+      h.peak || h.lv >= 4 ? "山峰難行（2 點）" : "丘陵平地（1 點）",
+      h.fog ? "🌫 山霧格（偵查－1／禁空偵）" : "",
+      h.pass ? "⛰ 險要關隘（守方首輪掩護）" : "",
+      h.air ? "✈ 國軍機場" : "",
+      airOk ? "✈ 處於國軍機場 3 格半徑內" : "",
+    ]
+      .filter(Boolean)
+      .join("｜");
+
+    // Live single-hex recon preview if there are enemy `?` counters here!
+    const enemyQsHere = countersHere.filter((c) => c.side !== side);
+    let reconPreviewHtml = "";
+    if (enemyQsHere.length > 0) {
+      const mGround = ENG.computeReconModifiers(side, enemyQsHere[0], "ground");
+      reconPreviewHtml = `
+        <div class="hex-card" style="border-color:var(--brass);">
+          <div style="font-weight:800;color:var(--brass-bright);margin-bottom:4px;">🔎 單格偵查即時試算（目標 ≥ 9）</div>
+          <div style="font-size:12.5px;color:var(--ink);">${mGround.summary} ＝ <b>${mGround.totalMod >= 0 ? "+" : ""}${mGround.totalMod}</b>（須擲出 <b>${Math.max(
+            2,
+            9 - mGround.totalMod
+          )}</b> 以上，天然雙六必中）</div>
+        </div>
+      `;
+    }
+
+    const piecesHtml = [
+      ...realsHere.map((u) => {
+        const isEnemy = u.side !== side;
+        return `
+          <div class="hex-counter-row${isEnemy ? " enemy" : ""}">
+            <div>
+              <b>${u.name}</b>（${COUNTER_STYLES[u.color].label}・真身暴露）<br/>
+              <span style="font-size:12px;color:var(--muted);">${u.cubes} 塊・移動力 ${ENG.getUnitMP(u)}</span>
+            </div>
+            <span class="unit-badge badge-revealed">真身</span>
+          </div>
+        `;
+      }),
+      ...countersHere.map((c) => {
+        const isEnemy = c.side !== side;
+        const showTruth = canSeeCounterTruth(st, c);
+        const realU = showTruth && c.isReal ? ENG.getUnit(c.realUnitId) : null;
+        const canReconThis =
+          isHumanTurn(st) &&
+          !st.moveDraft &&
+          !st.battle &&
+          !st.pendingInitiative &&
+          isEnemy &&
+          ENG.getLegalGroundReconTargets(side).some((x) => x.id === c.id);
+
+        const moveHint = c.lastMoveCost > 0 ? `上次按「${c.lastDeclaredName}」行軍耗 ${H.fmtMP(c.lastMoveCost)} 移動力` : "尚未調動";
+        return `
+          <div class="hex-counter-row${isEnemy ? " enemy" : ""}${c.intel ? " intel" : ""}">
+            <div>
+              <b>${COUNTER_STYLES[c.color].label} 問號（？）</b>${c.intel ? " 🏷 <b>情報</b>" : ""}<br/>
+              <span style="font-size:12px;color:var(--muted);">${
+                showTruth ? (realU ? `己方透視：真實【${realU.name}（${realU.cubes}塊）】` : "己方透視：空白疑兵") : moveHint
+              }</span>
+            </div>
+            ${
+              canReconThis
+                ? `<button class="btn-brass btn-quick-recon" data-cid="${c.id}">掃雷偵查</button>`
+                : `<span class="unit-badge badge-hidden">？</span>`
+            }
+          </div>
+        `;
+      }),
+    ].join("");
+
+    el.innerHTML = `
+      <div class="hex-card">
+        <div class="hex-title">${H.hexLabel(h.id)}</div>
+        <div style="font-size:12.5px;color:var(--muted);">${terrainTags}</div>
+        ${scoutsHere.length ? `<div style="margin-top:6px;font-size:12.5px;color:#ffd884;">哨站：${scoutsHere.join("、")}</div>` : ""}
+      </div>
+      ${reconPreviewHtml}
+      <div class="hex-card">
+        <div style="font-weight:800;color:var(--brass-bright);margin-bottom:4px;">格內算子（共 ${realsHere.length + countersHere.length} 枚）</div>
+        ${piecesHtml || `<div style="color:var(--muted);font-size:12.5px;">此格目前無部隊或問號算子。</div>`}
+      </div>
+    `;
+
+    el.querySelectorAll(".btn-quick-recon").forEach((btn) => {
+      btn.onclick = () => runReconOnCounter(btn.getAttribute("data-cid"), "ground");
+    });
+  }
+
+  function renderBattleLog(st) {
+    const el = $("battleLog");
+    if (!el || !st) return;
+    el.innerHTML = st.logs
+      .map(
+        (l) => `
+        <div class="log-item side-${l.side}">
+          <div><span class="log-tag">[${l.tag}]</span>${l.html}</div>
+          ${l.diceHtml ? `<div>${l.diceHtml}</div>` : ""}
+        </div>
+      `
+      )
+      .join("");
+
+    const latestSeq = st.logs.length ? st.logs[0].seq : 0;
+    const badge = $("mobileLogBadge");
+    if (badge) {
+      if (UI.mobileTab === "log") {
+        UI.seenLogSeq = latestSeq;
+        badge.classList.add("hidden");
+      } else if (latestSeq > UI.seenLogSeq) {
+        badge.textContent = String(Math.min(99, latestSeq - UI.seenLogSeq));
+        badge.classList.remove("hidden");
+      }
+    }
+  }
+
+  function renderActionDock(st) {
+    const dock = $("actionDock");
+    if (!dock || !st) return;
+    dock.innerHTML = "";
+    dock.classList.remove("dock-strip-mode");
+
+    // 1. Game Ended
+    if (st.ended) {
+      dock.classList.add("dock-strip-mode");
+      dock.innerHTML = `
+        <div class="dock-strip">
+          <span style="color:var(--brass-bright);font-weight:800;">🏆 ${st.endReason}</span>
+          <button class="btn-brass" id="btnDockDebrief">查閱戰後結算</button>
+          <button class="btn-outline" id="btnDockLobby">返回劇本大廳</button>
+        </div>
+      `;
+      $("btnDockDebrief").onclick = () => openDebriefModal();
+      $("btnDockLobby").onclick = () => {
+        UI.lobbyOpen = true;
+        renderHomeLobby();
+      };
+      return;
+    }
+
+    // 2. Spectator or Fast Mode Controls
+    if (st.mode === "spectator" || st.mode === "fast") {
+      dock.classList.add("dock-strip-mode");
+      dock.innerHTML = `
+        <div class="dock-strip">
+          <span style="color:var(--brass-bright);font-weight:800;">${st.mode === "spectator" ? "👁 觀戰解說模式" : "⚡ 快速推演模式"}</span>
+          <button class="${UI.specPlaying ? "btn-outline" : "btn-crimson"}" id="btnSpecPlay">${UI.specPlaying ? "⏸ 暫停" : "▶ 自動推演"}</button>
+          <button class="btn-brass" id="btnSpecStep">⏭ 單步推演</button>
+          <button class="btn-outline" id="btnSpecInstant">⏩ 直達終局</button>
+          <button class="btn-outline" id="btnSpecCore">🧠 切換雙腦核心</button>
+        </div>
+      `;
+      $("btnSpecPlay").onclick = () => toggleSpecPlay();
+      $("btnSpecStep").onclick = () => stepSpecOnce();
+      $("btnSpecInstant").onclick = () => runInstantFinish();
+      $("btnSpecCore").onclick = () => openAiConfigModal();
+      return;
+    }
+
+    // 3. Move Draft Active Strip!
+    if (st.moveDraft) {
+      dock.classList.add("dock-strip-mode");
+      const d = st.moveDraft;
+      const tok = d.tokens[d.selectedTokenId];
+      const budget = ENG.getMoveTokenBudget(tok);
+      const rem = H.roundHalf(budget - tok.spent);
+      const tokButtons = Object.values(d.tokens)
+        .map((t, i) => {
+          const isSel = t.id === d.selectedTokenId;
+          const label =
+            t.kind === "unit"
+              ? `${ENG.getUnit(t.unitId).name.slice(0, 3)}(真)`
+              : (() => {
+                  const c = ENG.getCounter(t.id);
+                  const ru = c && c.isReal ? ENG.getUnit(c.realUnitId) : null;
+                  return ru ? `？${i + 1}[真·${ru.name.slice(0, 2)}]` : `？${i + 1}[空]`;
+                })();
+          return `<button class="${isSel ? "btn-brass" : "btn-outline"} btn-tok-pick" data-tid="${t.id}" style="padding:5px 8px;font-size:12px;">${label} @${t.curHex}（餘${H.fmtMP(
+            H.roundHalf(ENG.getMoveTokenBudget(t) - t.spent)
+          )}）</button>`;
+        })
+        .join("");
+
+      const stackCount = Object.values(d.tokens).filter((t) => t.curHex === tok.curHex).length;
+      const nexts = ENG.getReachableNextHexes(d.selectedTokenId);
+
+      dock.innerHTML = `
+        <div class="dock-strip">
+          <span style="color:var(--brass-bright);font-weight:800;">🥾 宣告【${d.declaredName}（移${d.declaredMP}）】行軍中（餘 ${H.fmtMP(rem)} 點）</span>
+          ${tokButtons}
+          ${
+            stackCount >= 2 && nexts.length > 0
+              ? `<button class="btn-blue" id="btnMoveStackHint" title="點選欲集體移入之相鄰格，讓同格全體問號一起抱團前進！">📦 整疊 ${stackCount} 枚一起移動</button>`
+              : ""
+          }
+          <button class="btn-crimson" id="btnCommitMove">✔ 確認完成行軍（交換主動權）</button>
+          <button class="btn-outline" id="btnCancelMove">✕ 取消</button>
+        </div>
+      `;
+      dock.querySelectorAll(".btn-tok-pick").forEach((b) => {
+        b.onclick = () => {
+          ENG.selectMoveToken(b.getAttribute("data-tid"));
+          const nt = ENG.state.moveDraft.tokens[b.getAttribute("data-tid")];
+          if (nt) {
+            UI.selectedHexId = nt.curHex;
+            focusHex(nt.curHex);
+          }
+          renderAll();
+        };
+      });
+      if ($("btnMoveStackHint")) {
+        $("btnMoveStackHint").onclick = () => openStackMovePicker(tok.curHex, nexts);
+      }
+      $("btnCommitMove").onclick = () => {
+        const r = ENG.commitMoveDraft();
+        if (!r.ok && r.msg) showBanner(r.msg, true);
+        else {
+          hideBanner();
+          TUT.onActionPerformed("move");
+        }
+        renderAll();
+      };
+      $("btnCancelMove").onclick = () => {
+        ENG.cancelMoveDraft();
+        hideBanner();
+        renderAll();
+      };
+      return;
+    }
+
+    // 4. Waiting for AI turn in solitaire
+    if (!isHumanTurn(st)) {
+      dock.classList.add("dock-strip-mode");
+      dock.innerHTML = `
+        <div class="dock-strip">
+          <span style="color:var(--brass-bright);font-weight:800;">⏳ 等待${st.initiative === "red" ? "紅方" : "藍方"}電腦總參謀執行行動…</span>
+        </div>
+      `;
+      return;
+    }
+
+    // 5. STANDARD 8-ACTION COMMAND DOCK!
+    const side = st.initiative;
+    let selU = ENG.getUnit(UI.selectedUnitId);
+    if (!selU || selU.side !== side || selU.eliminated || selU.completed) {
+      selU = st.units.find((u) => u.side === side && !u.eliminated && !u.completed) || null;
+      if (selU) UI.selectedUnitId = selU.id;
+    }
+
+    const canHideAny = st.units.some((u) => ENG.canHideOrReplenish(u.id));
+    const groundReconTargets = ENG.getLegalGroundReconTargets(side);
+    const engagePairs = ENG.getLegalEngagePairs(side);
+    const airReconTargets = side === "kmt" ? ENG.getLegalAirReconTargets() : [];
+    const airStrikeTargets = side === "kmt" ? ENG.getLegalAirStrikeTargets() : [];
+    const scoutRem = st.scoutCap - st.scouts[side].length;
+    const canScout = ENG.getLegalScoutDeployHexes(side).length > 0;
+    const infilTargets = ENG.getLegalInfiltrateTargets(side);
+    const objActions = ENG.getLegalObjectiveActions(side);
+
+    const actions = [
+      {
+        id: "hide",
+        name: "1. 隱匿佈霧",
+        sub: canHideAny ? "同格蓋牌補問號（保權）" : "問號皆滿額",
+        enabled: canHideAny,
+        fn: () => {
+          UI.actionMode = null;
+          if (selU && ENG.canHideOrReplenish(selU.id)) {
+            const r = ENG.actionHideAndFog(selU.id);
+            if (r.ok) TUT.onActionPerformed("hide");
+            renderAll();
+          } else {
+            openHidePickerModal(side);
+          }
+        },
+      },
+      {
+        id: "move",
+        name: "2. 行軍移動",
+        sub: "宣告同色縱隊（換權）",
+        enabled: true,
+        fn: () => {
+          UI.actionMode = null;
+          openDeclareMoveModal(side);
+        },
+      },
+      {
+        id: "reorg",
+        name: "3. 整編／會合",
+        sub: "拆分／合併／奪船（亮牌）",
+        enabled: Boolean(selU),
+        fn: () => {
+          UI.actionMode = null;
+          openReorgModal(side);
+        },
+      },
+      {
+        id: "recon",
+        name: "4. 偵查掃雷",
+        sub: groundReconTargets.length ? `可查 ${groundReconTargets.length} 枚敵問號` : "須同格或具情報",
+        enabled: groundReconTargets.length > 0,
+        fn: () => {
+          UI.actionMode = UI.actionMode === "recon" ? null : "recon";
+          if (UI.actionMode) {
+            showBanner("請點擊地圖紅框處之敵方問號發動【4. 偵查掃雷】（目標 ≥ 9）！", false, 0);
+            if (isMobile()) setMobileTab("map");
+          } else hideBanner();
+          renderAll();
+        },
+      },
+      {
+        id: "engage",
+        name: "5. 圍殲交戰",
+        sub: engagePairs.length ? `可開戰 ${engagePairs.length} 組` : "限雙方真身同格",
+        enabled: engagePairs.length > 0,
+        fn: () => {
+          UI.actionMode = null;
+          if (engagePairs.length === 1) {
+            ENG.actionEngage(engagePairs[0].attacker.id, engagePairs[0].defender.id);
+            renderAll();
+          } else {
+            openEngagePickerModal(engagePairs);
+          }
+        },
+      },
+      {
+        id: "air",
+        name: "6. 空偵／空襲",
+        sub: side === "kmt" ? `空偵${airReconTargets.length}／空襲${airStrikeTargets.length}` : "國軍機場專屬",
+        enabled: side === "kmt" && (airReconTargets.length > 0 || airStrikeTargets.length > 0),
+        fn: () => openAirModal(airReconTargets, airStrikeTargets),
+      },
+      {
+        id: "scout",
+        name: "7. 偵察兵／滲透",
+        sub: infilTargets.length ? `斥候${scoutRem}/${st.scoutCap}・可滲透${infilTargets.length}` : `預備斥候 ${scoutRem}/${st.scoutCap}`,
+        enabled: canScout || infilTargets.length > 0,
+        fn: () => openScoutOrInfiltrateModal(side, scoutRem, canScout, infilTargets),
+      },
+      {
+        id: "objective",
+        name: "8. 亮牌宣告",
+        sub: objActions.length ? `可宣告 ${objActions.length} 項勝利目標` : "抵要點／突圍格可用",
+        enabled: objActions.length > 0,
+        fn: () => openObjectiveModal(objActions),
+      },
+    ];
+
+    for (const a of actions) {
+      const btn = document.createElement("button");
+      btn.className = `act-btn${UI.actionMode === a.id ? " active-mode" : ""}`;
+      btn.disabled = !a.enabled;
+      btn.innerHTML = `<span class="act-name">${a.name}</span><span class="act-sub">${a.sub}</span>`;
+      btn.onclick = a.fn;
+      dock.appendChild(btn);
+    }
+  }
+
+  // ==================== ACTION SUB-MODALS ====================
+
+  function openHidePickerModal(side) {
+    const elig = ENG.state.units.filter((u) => ENG.canHideOrReplenish(u.id));
+    openModal(`
+      <div class="modal-hdr"><h2>🌫 選擇執行【1. 隱匿佈霧】之縱隊</h2><button class="btn-outline" id="mClose">關閉</button></div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:8px;">
+        <p>選中縱隊若已暴露將翻回問號面，並於<strong>同格</strong>自動補齊該色缺額問號，執行後<strong>保留主動權</strong>！</p>
+        ${elig
+          .map(
+            (u) =>
+              `<button class="btn-brass btn-do-hide" data-uid="${u.id}" style="padding:11px;text-align:left;"><b>${u.name}</b>（${
+                COUNTER_STYLES[u.color].label
+              }｜${H.hexLabel(u.hex)}）➔ ${u.revealed ? "翻回問號面＋" : ""}同格補齊 ${ENG.getColorMissingBlanks(u.color)} 枚空白</button>`
+          )
+          .join("")}
+      </div>
+    `);
+    $("mClose").onclick = closeModal;
+    document.querySelectorAll(".btn-do-hide").forEach((b) => {
+      b.onclick = () => {
+        const r = ENG.actionHideAndFog(b.getAttribute("data-uid"));
+        closeModal();
+        if (r.ok) TUT.onActionPerformed("hide");
+        renderAll();
+      };
+    });
+  }
+
+  function openDeclareMoveModal(side) {
+    const myColors = [...new Set(ENG.state.units.filter((u) => u.side === side && !u.eliminated && !u.completed).map((u) => u.color))];
+    const rows = myColors
+      .map((col) => {
+        const units = ENG.getDeclarableUnitsForColor(side, col);
+        const cnts = ENG.getColorActiveCounters(col).length;
+        const revs = ENG.getColorRevealedUnits(col).length;
+        return `
+          <div class="hex-card">
+            <div style="font-weight:800;color:var(--brass-bright);margin-bottom:6px;">${COUNTER_STYLES[col].label}（場上問號 ${cnts} 枚・明牌真身 ${revs} 支）</div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              ${units
+                .map(
+                  (u) =>
+                    `<button class="btn-outline btn-start-move" data-col="${col}" data-uid="${u.id}">宣告「<b>${u.name}</b>」（移動力 ${ENG.getUnitMP(
+                      u
+                    )}）開始移動</button>`
+                )
+                .join("")}
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    openModal(`
+      <div class="modal-hdr"><h2>🥾 2. 行軍移動｜選擇色系與宣告縱隊</h2><button class="btn-outline" id="mClose">取消</button></div>
+      <div class="modal-body">
+        <p style="margin-top:0;">您可以宣告場上任一存活同色縱隊，讓該色問號集體或分頭移動（各真身暗中仍不超過自身真實移動力，速度本身即情報線索；<strong>移動完畢交換主動權</strong>，走進敵格不自動翻牌）。</p>
+        ${rows}
+      </div>
+    `);
+    $("mClose").onclick = closeModal;
+    document.querySelectorAll(".btn-start-move").forEach((b) => {
+      b.onclick = () => {
+        const col = b.getAttribute("data-col");
+        const uid = b.getAttribute("data-uid");
+        closeModal();
+        const r = ENG.beginMoveDraft(col, uid);
+        if (r.ok) {
+          const firstTok = Object.values(r.draft.tokens)[0];
+          if (firstTok) {
+            UI.selectedHexId = firstTok.curHex;
+            focusHex(firstTok.curHex);
+          }
+          showBanner("請點擊綠色亮框相鄰格移動當前算子，或點選下方各枚問號分路推進；完成後按「確認完成行軍」！", false, 0);
+          if (isMobile()) setMobileTab("map");
+        } else if (r.msg) showBanner(r.msg, true);
+        renderAll();
+      };
+    });
+  }
+
+  function openStackMovePicker(fromHex, nexts) {
+    openModal(`
+      <div class="modal-hdr"><h2>📦 整疊集體移動（自 ${H.hexLabel(fromHex)} 出發）</h2><button class="btn-outline" id="mClose">取消</button></div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:8px;">
+        <p style="margin-top:0;">一鍵讓 ${H.hexLabel(fromHex)} 內全體同色問號同步進軍至同一相鄰格，撐高單格防偵查護盾！</p>
+        ${nexts
+          .map(
+            (n) =>
+              `<button class="btn-brass btn-stack-go" data-hex="${n.hex}" style="padding:10px;text-align:left;">➔ 整疊移動至 <b>${H.hexLabel(n.hex)}</b>（耗 ${H.fmtMP(
+                n.cost
+              )} 移動力${n.unbridgedRiver ? "・無橋涉水擲一骰" : ""}）</button>`
+          )
+          .join("")}
+      </div>
+    `);
+    $("mClose").onclick = closeModal;
+    document.querySelectorAll(".btn-stack-go").forEach((b) => {
+      b.onclick = () => {
+        const toHex = b.getAttribute("data-hex");
+        closeModal();
+        const r = ENG.stepMoveStackTogether(fromHex, toHex);
+        if (!r.ok && r.msg) showBanner(r.msg, true);
+        else {
+          UI.selectedHexId = toHex;
+          focusHex(toHex);
+        }
+        renderAll();
+      };
+    });
+  }
+
+  function openReorgModal(side) {
+    const myUnits = ENG.state.units.filter((u) => u.side === side && !u.eliminated && !u.completed);
+    const splittable = myUnits.filter((u) => u.cubes >= 2);
+    const mergePairs = [];
+    for (let i = 0; i < myUnits.length; i++) {
+      for (let j = i + 1; j < myUnits.length; j++) {
+        if (myUnits[i].color === myUnits[j].color && myUnits[i].hex === myUnits[j].hex) {
+          mergePairs.push([myUnits[i], myUnits[j]]);
+        }
+      }
+    }
+    const zhaxiU = side === "red" && !ENG.state.zhaxiDone ? myUnits.find((u) => u.hex === "1206") : null;
+    const boatCandidates = [];
+    if (side === "red") {
+      for (const u of myUnits) {
+        const h = HEXES[u.hex];
+        for (const nb of (h && h.nb) || []) {
+          const ek = H.edgeKey(u.hex, nb);
+          if (DATA.ferries[ek] && DATA.ferries[ek].breakout && !ENG.state.markers.boats.has(ek)) {
+            boatCandidates.push({ u, ek, name: DATA.ferries[ek].name });
+          }
+        }
+      }
+    }
+
+    openModal(`
+      <div class="modal-hdr"><h2>✂ 3. 整編／會合（執行須主動暴露真身）</h2><button class="btn-outline" id="mClose">關閉</button></div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <p style="margin:0;color:var(--muted);">拆分或合併縱隊、扎西整編與奪取渡船，均須先主動翻開真實縱隊。</p>
+        ${
+          zhaxiU
+            ? `<button class="btn-crimson" id="btnReorgZhaxi">🚩 【扎西整編】令 ${zhaxiU.name} 於 1206 卸除輜重（＋2分）</button>`
+            : ""
+        }
+        ${boatCandidates
+          .map((bc) => `<button class="btn-brass btn-do-boat" data-uid="${bc.u.id}" data-ek="${bc.ek}">⛵ 【奪取渡船】令 ${bc.u.name} 奇襲 ${bc.name}</button>`)
+          .join("")}
+        <div class="hex-card">
+          <div style="font-weight:800;color:var(--brass-bright);margin-bottom:6px;">拆分縱隊（拆出半數木塊成新縱隊）</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${
+              splittable
+                .map((u) => {
+                  const half = Math.max(1, Math.floor(u.cubes / 2));
+                  return `<button class="btn-outline btn-do-split" data-uid="${u.id}" data-amt="${half}">${u.name}（${u.cubes}塊）拆出 ${half} 塊</button>`;
+                })
+                .join("") || `<span style="color:var(--muted);">無可拆分縱隊</span>`
+            }
+          </div>
+        </div>
+        <div class="hex-card">
+          <div style="font-weight:800;color:var(--brass-bright);margin-bottom:6px;">同格同色合併調撥</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            ${
+              mergePairs
+                .map(
+                  ([a, b]) =>
+                    `<button class="btn-outline btn-do-merge" data-a="${a.id}" data-b="${b.id}">於 ${H.hexLabel(a.hex)} 將 ${a.name}(${a.cubes}塊) 調撥 1 塊給 ${
+                      b.name
+                    }(${b.cubes}塊)</button>`
+                )
+                .join("") || `<span style="color:var(--muted);">目前沒有同格同色可合併縱隊</span>`
+            }
+          </div>
+        </div>
+      </div>
+    `);
+    $("mClose").onclick = closeModal;
+    if ($("btnReorgZhaxi")) {
+      $("btnReorgZhaxi").onclick = () => {
+        ENG.actionSpecialReorg(zhaxiU.id, "zhaxi");
+        closeModal();
+        renderAll();
+      };
+    }
+    document.querySelectorAll(".btn-do-boat").forEach((b) => {
+      b.onclick = () => {
+        ENG.actionSpecialReorg(b.getAttribute("data-uid"), "boats", b.getAttribute("data-ek"));
+        closeModal();
+        renderAll();
+      };
+    });
+    document.querySelectorAll(".btn-do-split").forEach((b) => {
+      b.onclick = () => {
+        const r = ENG.actionSplitUnit(b.getAttribute("data-uid"), Number(b.getAttribute("data-amt")));
+        closeModal();
+        if (!r.ok && r.msg) showBanner(r.msg, true);
+        renderAll();
+      };
+    });
+    document.querySelectorAll(".btn-do-merge").forEach((b) => {
+      b.onclick = () => {
+        const r = ENG.actionMergeUnits(b.getAttribute("data-a"), b.getAttribute("data-b"), 1);
+        closeModal();
+        if (!r.ok && r.msg) showBanner(r.msg, true);
+        renderAll();
+      };
+    });
+  }
+
+  function openPickEnemyCounterModal(hexId, list, tableKind) {
+    const side = ENG.state.initiative;
+    openModal(`
+      <div class="modal-hdr"><h2>🔎 選擇 ${H.hexLabel(hexId)} 欲掃雷之敵方問號</h2><button class="btn-outline" id="mClose">取消</button></div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:8px;">
+        ${list
+          .map((c, idx) => {
+            const mod = ENG.computeReconModifiers(side, c, tableKind);
+            return `<button class="btn-brass btn-pick-recon" data-cid="${c.id}" style="padding:11px;text-align:left;">
+              第 ${idx + 1} 枚【${COUNTER_STYLES[c.color].label} 問號】${c.intel ? " 🏷情報" : ""}｜修正 ${mod.totalMod >= 0 ? "+" : ""}${mod.totalMod}（${mod.summary}）
+            </button>`;
+          })
+          .join("")}
+      </div>
+    `);
+    $("mClose").onclick = closeModal;
+    document.querySelectorAll(".btn-pick-recon").forEach((b) => {
+      b.onclick = () => {
+        const cid = b.getAttribute("data-cid");
+        closeModal();
+        runReconOnCounter(cid, tableKind);
+      };
+    });
+  }
+
+  function openEngagePickerModal(pairs) {
+    openModal(`
+      <div class="modal-hdr"><h2>⚔ 5. 選擇圍殲交戰對象（雙方真身同格）</h2><button class="btn-outline" id="mClose">取消</button></div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:8px;">
+        ${pairs
+          .map(
+            (p) =>
+              `<button class="btn-crimson btn-pick-eng" data-a="${p.attacker.id}" data-d="${p.defender.id}" style="padding:12px;">
+                於 ${H.hexLabel(p.hexId)}：<b>${p.attacker.name}（${p.attacker.cubes}塊）</b> 圍殲 <b>${p.defender.name}（${p.defender.cubes}塊）</b>
+              </button>`
+          )
+          .join("")}
+      </div>
+    `);
+    $("mClose").onclick = closeModal;
+    document.querySelectorAll(".btn-pick-eng").forEach((b) => {
+      b.onclick = () => {
+        closeModal();
+        ENG.actionEngage(b.getAttribute("data-a"), b.getAttribute("data-d"));
+        renderAll();
+      };
+    });
+  }
+
+  function openAirModal(reconTargets, strikeTargets) {
+    openModal(`
+      <div class="modal-hdr"><h2>✈ 6. 國軍五城機場｜空偵與空襲</h2><button class="btn-outline" id="mClose">取消</button></div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <button class="btn-blue" id="btnPickAirRecon" ${reconTargets.length ? "" : "disabled"} style="padding:12px;">
+          🔎 【空軍高空偵照（表二）】對機場 3 格內非山霧敵問號遠距掃雷（可選 ${reconTargets.length} 枚）
+        </button>
+        <button class="btn-crimson" id="btnPickAirStrike" ${strikeTargets.length ? "" : "disabled"} style="padding:12px;">
+          💣 【空襲轟炸】轟炸機場 3 格內已翻開暴露之紅軍真身（可選 ${strikeTargets.length} 支）
+        </button>
+      </div>
+    `);
+    $("mClose").onclick = closeModal;
+    $("btnPickAirRecon").onclick = () => {
+      closeModal();
+      UI.actionMode = "air_recon";
+      showBanner("請點擊地圖藍框內之敵方問號執行【空軍高空偵照】！", false, 0);
+      if (isMobile()) setMobileTab("map");
+      renderAll();
+    };
+    $("btnPickAirStrike").onclick = () => {
+      closeModal();
+      UI.actionMode = "air_strike";
+      showBanner("請點擊地圖紅框內已暴露之紅軍真身執行【空襲轟炸】！", false, 0);
+      if (isMobile()) setMobileTab("map");
+      renderAll();
+    };
+  }
+
+  function openScoutOrInfiltrateModal(side, scoutRem, canScout, infilTargets) {
+    openModal(`
+      <div class="modal-hdr"><h2>🔭 7. 偵察兵佈哨 ＆ 游擊／保安團滲透</h2><button class="btn-outline" id="mClose">取消</button></div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <button class="btn-brass" id="btnDoScout" ${canScout ? "" : "disabled"} style="padding:12px;">
+          🔭 【佈設／移防偵察兵】（剩餘預備 ${scoutRem}/${ENG.state.scoutCap} 枚，距己軍 ≤ 2 格；踩中敵問號立刻掛情報！）
+        </button>
+        <button class="btn-crimson" id="btnDoInfil" ${infilTargets.length ? "" : "disabled"} style="padding:12px;">
+          🌲 【滲透偵查（表三）】黑游擊隊／白地方保安團同格偵查（地形馴染＋1、無視山霧！可查 ${infilTargets.length} 枚）
+        </button>
+      </div>
+    `);
+    $("mClose").onclick = closeModal;
+    $("btnDoScout").onclick = () => {
+      closeModal();
+      UI.actionMode = "scout";
+      UI.relocateScoutFrom = null;
+      showBanner(
+        scoutRem > 0
+          ? "請點擊地圖綠框格（距己軍 2 格內）放置【偵察兵】！"
+          : "場上偵察兵已滿，請先點選舊偵察兵所在格將其拔起移防！",
+        false,
+        0
+      );
+      if (isMobile()) setMobileTab("map");
+      renderAll();
+    };
+    $("btnDoInfil").onclick = () => {
+      closeModal();
+      UI.actionMode = "infiltrate";
+      showBanner("請點擊地圖黃框格敵方問號執行【游擊／保安團滲透偵查】！", false, 0);
+      if (isMobile()) setMobileTab("map");
+      renderAll();
+    };
+  }
+
+  function openObjectiveModal(objActions) {
+    openModal(`
+      <div class="modal-hdr"><h2>🚩 8. 亮牌宣告勝利目標</h2><button class="btn-outline" id="mClose">取消</button></div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:8px;">
+        <p style="margin:0;color:var(--muted);">執行以下宣告須主動翻開真實縱隊暴露行蹤：</p>
+        ${objActions
+          .map(
+            (o) =>
+              `<button class="btn-crimson btn-do-obj" data-uid="${o.unitId}" data-type="${o.type}" style="padding:12px;text-align:left;">
+                <b>${ENG.getUnit(o.unitId).name}</b>：${o.label}
+              </button>`
+          )
+          .join("")}
+      </div>
+    `);
+    $("mClose").onclick = closeModal;
+    document.querySelectorAll(".btn-do-obj").forEach((b) => {
+      b.onclick = () => {
+        const r = ENG.actionDeclareObjective(b.getAttribute("data-uid"), b.getAttribute("data-type"));
+        closeModal();
+        if (r.ok) TUT.onActionPerformed("objective");
+        renderAll();
+      };
+    });
+  }
+
+  // ==================== BATTLE & INITIATIVE MODALS ====================
+
+  function syncBlockingModals(st) {
+    if (!st) return;
+
+    // Hotseat privacy curtain
+    const curEl = $("hotseatCurtain");
+    if (st.mode === "hotseat" && st.hotseatCurtain && !st.ended) {
+      curEl.classList.remove("hidden");
+      const nextZh = st.hotseatViewer === "red" ? "紅方指揮官" : "藍方指揮官";
+      curEl.innerHTML = `
+        <div class="curtain-card">
+          <h2>🔒 換手保密遮幕</h2>
+          <p>主動權已移交給 <strong>${nextZh}</strong>。<br/>請確認前一位玩家已移開視線，再點擊下方按鈕揭開我方問號透視標記！</p>
+          <button class="btn-brass" id="btnUnlockCurtain" style="padding:12px 26px;font-size:16px;">✔ 我是${nextZh}，接手指揮</button>
+        </div>
+      `;
+      $("btnUnlockCurtain").onclick = () => {
+        ENG.dismissHotseatCurtain();
+        renderAll();
+      };
+      return;
+    } else {
+      curEl.classList.add("hidden");
+    }
+
+    // Active Battle Modal (for human modes)
+    if (st.battle && isHumanTurn(st)) {
+      renderBattleModal(st);
+      return;
+    }
+
+    // Active SI / VforI Modal (for human modes)
+    if (st.pendingInitiative && isHumanTurn(st)) {
+      renderInitiativeModal(st);
+      return;
+    }
+  }
+
+  function renderBattleModal(st) {
+    const b = st.battle;
+    const redU = ENG.getUnit(b.redId);
+    const kmtU = ENG.getUnit(b.kmtId);
+    const zones = [0, 1, 2];
+    const zoneNames = ["遠區（極遠／遠距）", "近區（交火中堅）", "貼近區（白刃衝鋒）"];
+
+    const zonesHtml = zones
+      .map((z) => {
+        const rChips = b.redEchelons
+          .filter((e) => e.cubes > 0 && e.zone === z)
+          .map((e) => `<div class="ech-chip ech-red">🔴 ${e.name}（${e.cubes}塊）</div>`)
+          .join("");
+        const kChips = b.kmtEchelons
+          .filter((e) => e.cubes > 0 && e.zone === z)
+          .map((e) => `<div class="ech-chip ech-kmt">🔵 ${e.name}（${e.cubes}塊）</div>`)
+          .join("");
+        return `<div class="b-zone"><div class="b-zone-title">${zoneNames[z]}</div>${rChips}${kChips || (rChips ? "" : `<div style="color:var(--muted);text-align:center;font-size:12px;">—</div>`)}</div>`;
+      })
+      .join("");
+
+    let ctrlHtml = "";
+    if (b.phase === "fire") {
+      ctrlHtml = `<button class="btn-crimson" id="btnBattleFire" style="padding:12px 20px;font-size:15px;">🔥 執行第 ${b.round} 輪梯隊齊射交火</button>`;
+    } else if (b.phase === "maneuver") {
+      ctrlHtml = `
+        <button class="btn-crimson" id="btnManClose" style="padding:10px 14px;">⬆ 推進貼近肉搏</button>
+        <button class="btn-brass" id="btnManHold" style="padding:10px 14px;">⏹ 維持原區對峙</button>
+        <button class="btn-blue" id="btnManFar" style="padding:10px 14px;">⬇ 拉開遠區射擊</button>
+      `;
+    } else {
+      const mySide = st.mode === "hotseat" ? st.initiative : st.playerSide;
+      const myU = mySide === "red" ? redU : kmtU;
+      ctrlHtml = `
+        <button class="btn-crimson" id="btnBrkContinue" style="padding:10px 14px;">⚔ 繼續下一輪激戰</button>
+        <button class="btn-outline" id="btnBrkRoll" style="padding:10px 14px;">💨 擲脫離骰（達 9 撤離）</button>
+        ${myU.evasive > 0 ? `<button class="btn-brass" id="btnBrkEvade" style="padding:10px 14px;">🛡 消耗 1 迴避標記直接撤出</button>` : ""}
+      `;
+    }
+
+    openModal(`
+      <div class="modal-hdr">
+        <h2>⚔ ${H.hexLabel(b.hexId)} 三區梯隊山地野戰（第 ${b.round}/${b.maxRounds} 輪）</h2>
+        <span style="color:var(--brass-bright);font-weight:800;">紅 ${redU.cubes} 塊 對 藍 ${kmtU.cubes} 塊</span>
+      </div>
+      <div class="modal-body">
+        <div class="battle-zones">${zonesHtml}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:12px 0;">${ctrlHtml}</div>
+        <div class="hex-card" style="max-height:160px;overflow-y:auto;">
+          ${b.roundLog.map((l) => `<div style="margin-bottom:4px;">${l}</div>`).join("")}
+        </div>
+      </div>
+    `);
+
+    if ($("btnBattleFire")) {
+      $("btnBattleFire").onclick = () => {
+        ENG.resolveBattleFireRound();
+        if (!ENG.state.battle) closeModal();
+        renderAll();
+      };
+    }
+    if ($("btnManClose")) {
+      const mySide = st.mode === "hotseat" ? st.initiative : st.playerSide;
+      $("btnManClose").onclick = () => {
+        ENG.resolveBattleManeuver(mySide === "red" ? 1 : 0, mySide === "kmt" ? 1 : -1);
+        renderAll();
+      };
+      $("btnManHold").onclick = () => {
+        ENG.resolveBattleManeuver(0, 0);
+        renderAll();
+      };
+      $("btnManFar").onclick = () => {
+        ENG.resolveBattleManeuver(mySide === "red" ? -1 : 1, mySide === "kmt" ? -1 : 0);
+        renderAll();
+      };
+    }
+    if ($("btnBrkContinue")) {
+      const mySide = st.mode === "hotseat" ? st.initiative : st.playerSide;
+      $("btnBrkContinue").onclick = () => {
+        ENG.resolveBattleBreakaway(null, false);
+        renderAll();
+      };
+      $("btnBrkRoll").onclick = () => {
+        ENG.resolveBattleBreakaway(mySide, false);
+        if (!ENG.state.battle) closeModal();
+        renderAll();
+      };
+      if ($("btnBrkEvade")) {
+        $("btnBrkEvade").onclick = () => {
+          ENG.resolveBattleBreakaway(mySide, true);
+          if (!ENG.state.battle) closeModal();
+          renderAll();
+        };
+      }
+    }
+  }
+
+  function renderInitiativeModal(st) {
+    const p = st.pendingInitiative;
+    if (p.kind === "VforI") {
+      openModal(`
+        <div class="modal-hdr"><h2>⚔ 爭奪主動權（爭權）</h2></div>
+        <div class="modal-body" style="text-align:center;">
+          <p style="font-size:15px;">${p.reason}！<br/>紅藍雙方各擲一顆六面骰比大小，<strong>平手由原主動權方（${p.activeSide === "red" ? "紅方" : "藍方"}）保留</strong>。</p>
+          <button class="btn-crimson" id="btnDoVforI" style="padding:12px 28px;font-size:16px;">🎲 擲紅藍單骰決出主動權</button>
+        </div>
+      `);
+      $("btnDoVforI").onclick = () => {
+        closeModal();
+        ENG.resolveVforI();
+        renderAll();
+      };
+    } else {
+      const decZh = p.deciderSide === "red" ? "紅方" : "藍方";
+      openModal(`
+        <div class="modal-hdr"><h2>⚡ 奪取主動權（奪權判定）</h2></div>
+        <div class="modal-body" style="text-align:center;">
+          <p style="font-size:15px;">${p.reason}。<br/>輪由 <strong>${decZh}</strong> 決定：擲兩顆六面骰加目前失敗計數（<b>＋${st.failureCount}</b>）達 <b>9</b> 以上立即奪回主動權；或放棄奪權換取 <b>＋1 迴避標記</b>！</p>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px;">
+            <button class="btn-crimson" id="btnDoSIRoll" style="padding:12px 22px;font-size:15px;">⚡ 發動奪權擲骰（須擲出 ${Math.max(2, 9 - st.failureCount)}+）</button>
+            <button class="btn-brass" id="btnDoSIDecline" style="padding:12px 22px;font-size:15px;">🛡 放棄奪權，改領 ＋1 迴避標記</button>
+          </div>
+        </div>
+      `);
+      $("btnDoSIRoll").onclick = () => {
+        closeModal();
+        ENG.resolveSI(true);
+        renderAll();
+      };
+      $("btnDoSIDecline").onclick = () => {
+        closeModal();
+        ENG.resolveSI(false);
+        renderAll();
+      };
+    }
+  }
+
+  // ==================== INFO MODALS (RULES, AI CORE, BALANCE LAB, DEBRIEF) ====================
+
+  function openRulesModal() {
+    openModal(`
+      <div class="modal-hdr"><h2>📖 《赤水情報戰》核心規則與三種偵查表</h2><button class="btn-outline" id="mClose">關閉</button></div>
+      <div class="modal-body">
+        <h3 style="color:var(--brass-bright);margin-top:0;">一、四色雙面問號上限（含真身 1 枚，異色不互通）</h3>
+        <table class="rules-table">
+          <tr><th>顏色系</th><th>部隊類型</th><th>問號上限（含真身）</th></tr>
+          <tr><td>🔴 紅色</td><td>紅軍正規縱隊</td><td>11 塊以上：<b>1</b>｜6～10 塊：<b>2</b>｜5 塊以下：<b>3</b></td></tr>
+          <tr><td>⚫ 黑色</td><td>紅方游擊隊（上限 4 塊）</td><td>固定 <b>4 個問號</b>（不可假裝紅正規）</td></tr>
+          <tr><td>🔵 藍色</td><td>中央軍正規縱隊</td><td>11 塊以上：<b>1</b>｜6～10 塊：<b>2</b>｜5 塊以下：<b>3</b></td></tr>
+          <tr><td>⚪ 白色</td><td>地方軍閥 ＆ 地方保安團</td><td>軍閥依塊數（1／2／3）；<b>地方保安團（上限 4 塊）固定 4 個問號</b></td></tr>
+        </table>
+
+        <h3 style="color:var(--brass-bright);">二、四大核心鐵律（無時間軸）</h3>
+        <ul>
+          <li><strong>同格隱匿佈霧</strong>：奪回主動權後，可將暴露真身蓋回問號面並於<strong>同格</strong>補齊該色問號（<strong>保留主動權</strong>，可緊接行軍分頭散開）。</li>
+          <li><strong>宣告縱隊行軍</strong>：移動時宣告場上任一存活同色縱隊，集體或分路移動同色問號（速度受各自真身木塊移動力約束）；<strong>移動結束直接交換主動權</strong>，走進敵方問號格<strong>不自動翻牌</strong>。</li>
+          <li><strong>主動暴露三大時機</strong>：僅於 <b>① 滿足勝利條件時</b>、<b>② 戰鬥時（限雙方皆為真身）</b>、<b>③ 拆分或合併時</b> 主動暴露真身。</li>
+          <li><strong>同色全真身暴露清場</strong>：單一真身翻開不撤空白（每支敵縱隊首次遭偵破真身得 ＋1 勝利分）；唯有該色<strong>全部存活真身同時暴露</strong>，才一次清除地圖上全部該色空白問號（異色不受波及，首次全揭得 ＋2 勝利分、後續 ＋1 分）。</li>
+        </ul>
+
+        <h3 style="color:var(--brass-bright);">三、單格問號修正與三種偵查表（兩顆六面骰修正後 ≥ 9 翻牌，雙六必中）</h3>
+        <p><strong>單格敵問號修正</strong>：1 枚 <b>+3</b>、2 枚 <b>+2</b>、3 枚 <b>+1</b>、4 枚 <b>0</b>、5 枚 <b>−1</b>、6 枚 <b>−2</b>、7 枚以上封頂 <b>−3</b>。<br/>
+        <strong>同格己方協同</strong>：目標格內每有 1 枚己方問號（或已翻開己方真身）即 <b>+1</b>！</p>
+        <table class="rules-table">
+          <tr><th>偵查表</th><th>條件與專屬修正</th><th>共通結果分級</th></tr>
+          <tr><td>表一：實兵／情報偵查（行動 4）</td><td>同格敵問號或已掛情報；情報 +2、偵察兵 +1、國軍空援 +1、山霧 −1</td><td rowspan="3"><b>11+</b>：翻牌並<b>保留主動權</b><br/><b>9～10</b>：翻牌並<b>爭權</b><br/><b>7～8</b>：掛「<b>情報</b>」標記＋對手<b>奪權</b><br/><b>≤6</b>：失敗計數 +1 ＋對手<b>奪權</b></td></tr>
+          <tr><td>表二：空軍高空偵照（行動 6）</td><td>免進同格，五機場 ≤ 3 格非山霧；情報 +2、偵察兵 +1、高山(≥4級) −1</td></tr>
+          <tr><td>表三：游擊／保安團滲透（行動 7）</td><td>黑游擊或白保安團同格；情報 +2、偵察兵 +1、地形馴染 <b>+1（無視山霧）</b></td></tr>
+        </table>
+      </div>
+    `);
+    $("mClose").onclick = closeModal;
+  }
+
+  function openChangelogModal() {
+    openModal(`
+      <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
+      <div class="modal-body">
+        <h3 style="color:var(--brass-bright);margin-top:0;">第一版（全新算子暗棋情報系統首發）</h3>
+        <ul>
+          <li>獨立新建《赤水情報戰》專案（完全保留原木條版《赤水追擊戰》不動），重繪專屬版圖圖框與四色雙面問號算子圖例。</li>
+          <li>實裝四色獨立雙面問號算子（紅正規、黑游擊 4 枚、藍中央、白軍閥與地方保安團 4 枚）、同格隱匿佈霧、宣告縱隊集體／分路行軍與三大主動暴露時機。</li>
+          <li>取消接觸表，合併為統一目標九以上之三種偵查表，實裝「單格敵問號 ＋3 至 −3 ＋ 同格己方算子 ＋1」與「同色全真身暴露清場」。</li>
+          <li>內建十二場戰役劇本、專屬十步互動教學、零作弊貝葉斯心理推理雙腦電腦對手、三視角觀戰解說、同機雙人遮牌與百局平衡實驗室。</li>
+        </ul>
+      </div>
+    `);
+    $("mClose").onclick = closeModal;
+  }
+
+  function openAiConfigModal() {
+    openModal(`
+      <div class="modal-hdr"><h2>🧠 零作弊心理推理雙腦核心設定</h2><button class="btn-outline" id="mClose">完成</button></div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+        <p style="margin:0;color:var(--muted);">雙方電腦嚴格隔離敵方問號底牌（絕不偷看真假），僅憑移動速度、路線目標與偵查結果推理，並於每局隨機抽選戰術派別防範固定開局。</p>
+        <div class="hex-card">
+          <div style="font-weight:800;margin-bottom:6px;">🔴 紅方電腦總參謀（目前派別：${AI.doctrineBySide.red.name}）</div>
+          <div style="display:flex;gap:8px;">
+            <button class="${AI.coreBySide.red === "rule" ? "btn-brass" : "btn-outline"}" id="btnRedRule">規則戰術核心（迅捷）</button>
+            <button class="${AI.coreBySide.red === "tree" ? "btn-brass" : "btn-outline"}" id="btnRedTree">樹搜索深思核心（前瞻）</button>
+          </div>
+        </div>
+        <div class="hex-card">
+          <div style="font-weight:800;margin-bottom:6px;">🔵 藍方電腦總參謀（目前派別：${AI.doctrineBySide.kmt.name}）</div>
+          <div style="display:flex;gap:8px;">
+            <button class="${AI.coreBySide.kmt === "rule" ? "btn-brass" : "btn-outline"}" id="btnKmtRule">規則戰術核心（迅捷）</button>
+            <button class="${AI.coreBySide.kmt === "tree" ? "btn-brass" : "btn-outline"}" id="btnKmtTree">樹搜索深思核心（前瞻）</button>
+          </div>
+        </div>
+      </div>
+    `);
+    $("mClose").onclick = closeModal;
+    $("btnRedRule").onclick = () => { AI.setCore("red", "rule"); openAiConfigModal(); };
+    $("btnRedTree").onclick = () => { AI.setCore("red", "tree"); openAiConfigModal(); };
+    $("btnKmtRule").onclick = () => { AI.setCore("kmt", "rule"); openAiConfigModal(); };
+    $("btnKmtTree").onclick = () => { AI.setCore("kmt", "tree"); openAiConfigModal(); };
+  }
+
+  function openBalanceLabModal() {
+    const curSc = ENG.state ? ENG.state.scenarioNum || 1 : 1;
+    openModal(`
+      <div class="modal-hdr"><h2>📊 批次平衡模擬實驗室（零作弊自我對弈）</h2><button class="btn-outline" id="mClose">關閉</button></div>
+      <div class="modal-body">
+        <p style="margin-top:0;">現場以目前劇本（<strong>#${String(curSc).padStart(2, "0")}</strong>）執行無作弊電腦對電腦快速推演，統計紅藍勝率、掃雷命中率、全色清場與行動分布，並支援下載完整紀錄檔。</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <button class="btn-outline btn-sim-run" data-n="1">模擬 1 局</button>
+          <button class="btn-outline btn-sim-run" data-n="10">模擬 10 局</button>
+          <button class="btn-brass btn-sim-run" data-n="30">模擬 30 局</button>
+          <button class="btn-crimson btn-sim-run" data-n="100">模擬 100 局</button>
+        </div>
+        <div id="simResultBox" class="hex-card" style="min-height:110px;">點選上方局數開始批次模擬…</div>
+      </div>
+    `);
+    $("mClose").onclick = closeModal;
+    document.querySelectorAll(".btn-sim-run").forEach((btn) => {
+      btn.onclick = () => runInBrowserBatchSim(curSc, Number(btn.getAttribute("data-n")));
+    });
+  }
+
+  function runInBrowserBatchSim(scNum, count) {
+    const box = $("simResultBox");
+    box.innerHTML = `<span class="hourglass-spin">⏳</span> 正在執行 ${count} 局零作弊自我對弈推演…`;
+    setTimeout(() => {
+      const simEng = new window.IntelEngineClass();
+      let redW = 0, kmtW = 0, draws = 0;
+      let totalActions = 0, totalWipes = 0, totalBattles = 0;
+      const records = [];
+      for (let i = 0; i < count; i++) {
+        simEng.loadScenario(scNum, { mode: "fast", seed: 1000 + scNum * 100 + i });
+        let guard = 0;
+        while (!simEng.state.ended && guard < 180) {
+          AI.step(simEng);
+          guard++;
+        }
+        const st = simEng.state;
+        const w = st.winner || (st.vp.red > st.vp.kmt ? "red" : st.vp.kmt > st.vp.red ? "kmt" : "draw");
+        if (w === "red") redW++;
+        else if (w === "kmt") kmtW++;
+        else draws++;
+        totalActions += st.actionCount;
+        totalWipes += st.stats.fullColorWipes.red + st.stats.fullColorWipes.kmt;
+        totalBattles += st.stats.battlesFought;
+        records.push({ seed: st.seed, winner: w, vp: st.vp, actions: st.actionCount, stats: st.stats });
+      }
+      box.innerHTML = `
+        <div style="font-weight:800;color:var(--brass-bright);margin-bottom:6px;">完成 ${count} 局推演結果（劇本 #${String(scNum).padStart(2, "0")}）</div>
+        <div>🔴 紅方勝：<b>${redW}</b>（${Math.round((redW / count) * 100)}%）｜🔵 藍方勝：<b>${kmtW}</b>（${Math.round((kmtW / count) * 100)}%）｜和局：<b>${draws}</b></div>
+        <div style="margin-top:4px;color:var(--muted);">場均行動數：${(totalActions / count).toFixed(1)}｜場均野戰：${(totalBattles / count).toFixed(2)}｜全色清場總次：${totalWipes}</div>
+        <button class="btn-outline" id="btnDlSim" style="margin-top:10px;">⬇ 下載本批模擬詳情檔案</button>
+      `;
+      $("btnDlSim").onclick = () => {
+        const blob = new Blob([JSON.stringify({ scenario: scNum, count, redW, kmtW, draws, records }, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `赤水情報戰_劇本${scNum}_${count}局平衡紀錄.json`;
+        a.click();
+      };
+    }, 30);
+  }
+
+  function openDebriefModal() {
+    const st = ENG.state;
+    if (!st) return;
+    openModal(`
+      <div class="modal-hdr"><h2>🏆 戰後情報結算簡報</h2><button class="btn-outline" id="mClose">關閉</button></div>
+      <div class="modal-body">
+        <div class="hex-card" style="text-align:center;">
+          <div style="font-size:20px;font-weight:800;color:var(--brass-bright);">${st.ended ? st.endReason : "戰局進行中即時戰績"}</div>
+          <div style="font-size:18px;margin-top:8px;">🔴 紅方 <b>${st.vp.red}</b> 勝利分 ｜ 🔵 藍方 <b>${st.vp.kmt}</b> 勝利分</div>
+        </div>
+        <table class="rules-table">
+          <tr><th>統計項目</th><th>紅方</th><th>藍方</th></tr>
+          <tr><td>偵查掃雷命中 ／ 總次</td><td>${st.stats.reconHits.red} / ${st.stats.reconTotal.red}</td><td>${st.stats.reconHits.kmt} / ${st.stats.reconTotal.kmt}</td></tr>
+          <tr><td>掃掉敵空白問號</td><td>${st.stats.blanksSwept.red}</td><td>${st.stats.blanksSwept.kmt}</td></tr>
+          <tr><td>揪出敵真實縱隊</td><td>${st.stats.realsRevealed.red}</td><td>${st.stats.realsRevealed.kmt}</td></tr>
+          <tr><td>觸發同色全揭清場</td><td>${st.stats.fullColorWipes.red}</td><td>${st.stats.fullColorWipes.kmt}</td></tr>
+          <tr><td>發動隱匿佈霧次數</td><td>${st.stats.hidesUsed.red}</td><td>${st.stats.hidesUsed.kmt}</td></tr>
+        </table>
+      </div>
+    `);
+    $("mClose").onclick = closeModal;
+  }
+
+  // ==================== SPECTATOR HUD, TUTORIAL COACH & AI LOOP ====================
+
+  function renderSpectatorHud(st) {
+    const el = $("spectatorHud");
+    if (!el || !st) return;
+    if (st.mode !== "spectator" && st.mode !== "fast") {
+      el.classList.add("hidden");
+      return;
+    }
+    el.classList.remove("hidden");
+    const c = st.lastCommentary;
+    const lastDiceLog = st.logs.find((l) => l.diceHtml);
+    el.innerHTML = `
+      <div class="spec-hdr">
+        <span style="font-weight:800;color:var(--brass-bright);">👁 觀戰視角切換</span>
+        <div class="spec-view-btns">
+          <button class="spec-view-btn${UI.spectatorView === "god" ? " active" : ""}" data-sv="god">上帝透視</button>
+          <button class="spec-view-btn${UI.spectatorView === "red" ? " active" : ""}" data-sv="red">紅方迷霧</button>
+          <button class="spec-view-btn${UI.spectatorView === "kmt" ? " active" : ""}" data-sv="kmt">藍方迷霧</button>
+        </div>
+      </div>
+      <div class="spec-body">
+        ${
+          c
+            ? `<p><b>【${c.side === "red" ? "🔴 紅方" : "🔵 藍方"}・${c.doctrine}｜${c.actionName}】</b>${c.choiceText}</p>
+               <p style="color:var(--muted);"><b>戰術意圖：</b>${c.purposeText}</p>`
+            : `<p>點擊下方「單步推演」或「自動推演」觀看零作弊雙腦心理情報戰！</p>`
+        }
+        ${lastDiceLog ? `<div style="margin-top:6px;">最近擲骰：${lastDiceLog.diceHtml}</div>` : ""}
+      </div>
+    `;
+    el.querySelectorAll(".spec-view-btn").forEach((b) => {
+      b.onclick = () => {
+        UI.spectatorView = b.getAttribute("data-sv");
+        renderAll();
+      };
+    });
+  }
+
+  function renderTutorialCoach(st) {
+    const el = $("tutorialCoach");
+    if (!el) return;
+    if (!TUT.active || !st || st.scenarioNum !== 0) {
+      el.classList.add("hidden");
+      return;
+    }
+    const step = TUT.getCurrentStep();
+    if (!step) {
+      el.classList.add("hidden");
+      return;
+    }
+    el.classList.remove("hidden");
+    el.innerHTML = `
+      <div class="tut-top">
+        <span class="tut-step-pill">🎓 教學 ${TUT.stepIndex + 1} / ${TUT.getTotalSteps()}</span>
+        <strong style="color:var(--brass-bright);flex:1;">${step.title}</strong>
+        <button class="btn-mini" id="btnTutClose">結束指引</button>
+      </div>
+      <div class="tut-text">${step.body}</div>
+      <div style="font-size:12.5px;color:#ffd884;margin-bottom:8px;">💡 ${step.hint}</div>
+      <div class="tut-btns">
+        ${TUT.stepIndex > 0 ? `<button class="btn-outline" id="btnTutPrev">⬅ 上一步</button>` : ""}
+        ${step.autoDemo ? `<button class="btn-crimson" id="btnTutDemo">▶ 示範執行此步</button>` : ""}
+        ${
+          TUT.stepIndex < TUT.getTotalSteps() - 1
+            ? `<button class="btn-brass" id="btnTutNext">下一步 ➡</button>`
+            : `<button class="btn-brass" id="btnTutLobby">🗺 前往劇本大廳</button>`
+        }
+      </div>
+    `;
+    $("btnTutClose").onclick = () => {
+      TUT.stop();
+      renderAll();
+    };
+    if ($("btnTutPrev")) {
+      $("btnTutPrev").onclick = () => {
+        TUT.prev();
+        const ns = TUT.getCurrentStep();
+        if (ns && ns.focusHex) focusHex(ns.focusHex);
+        renderAll();
+      };
+    }
+    if ($("btnTutDemo")) {
+      $("btnTutDemo").onclick = () => {
+        step.autoDemo(ENG);
+        TUT.next();
+        const ns = TUT.getCurrentStep();
+        if (ns && ns.focusHex) focusHex(ns.focusHex);
+        renderAll();
+      };
+    }
+    if ($("btnTutNext")) {
+      $("btnTutNext").onclick = () => {
+        TUT.next();
+        const ns = TUT.getCurrentStep();
+        if (ns && ns.focusHex) focusHex(ns.focusHex);
+        renderAll();
+      };
+    }
+    if ($("btnTutLobby")) {
+      $("btnTutLobby").onclick = () => {
+        TUT.stop();
+        UI.lobbyOpen = true;
+        renderHomeLobby();
+      };
+    }
+  }
+
+  function stepSpecOnce() {
+    const st = ENG.state;
+    if (!st || st.ended) {
+      UI.specPlaying = false;
+      renderAll();
+      return;
+    }
+    AI.step(ENG);
+    renderAll();
+  }
+
+  function toggleSpecPlay() {
+    UI.specPlaying = !UI.specPlaying;
+    clearTimeout(UI.specTimer);
+    if (UI.specPlaying) {
+      const loop = () => {
+        if (!UI.specPlaying || !ENG.state || ENG.state.ended) {
+          UI.specPlaying = false;
+          renderAll();
+          return;
+        }
+        AI.step(ENG);
+        renderAll();
+        UI.specTimer = setTimeout(loop, ENG.state.mode === "fast" ? 100 : UI.specSpeedMs);
+      };
+      loop();
+    }
+    renderAll();
+  }
+
+  function runInstantFinish() {
+    stopAllTimers();
+    let guard = 0;
+    while (ENG.state && !ENG.state.ended && guard < 180) {
+      AI.step(ENG);
+      guard++;
+    }
+    renderAll();
+    openDebriefModal();
+  }
+
+  function scheduleSolitaireAiIfNeeded(st) {
+    clearTimeout(UI.aiTimer);
+    const toast = $("thinkingToast");
+    if (!st || st.ended || st.mode !== "solitaire" || isHumanTurn(st)) {
+      if (toast) toast.classList.add("hidden");
+      return;
+    }
+    // Wait during tutorial until user triggers Step 5
+    if (TUT.active && st.scenarioNum === 0) return;
+
+    if (toast) toast.classList.remove("hidden");
+    UI.aiTimer = setTimeout(() => {
+      if (toast) toast.classList.add("hidden");
+      AI.step(ENG);
+      renderAll();
+    }, 650);
+  }
+
+  // ==================== MOBILE TABS & MASTER RENDER ====================
+
+  function setMobileTab(tab) {
+    UI.mobileTab = tab;
+    const left = $("leftDrawer");
+    const right = $("rightDrawer");
+    const backdrop = $("drawerBackdrop");
+    const hexW = $("hexPaneWrap");
+    const logW = $("logPaneWrap");
+
+    left.classList.remove("drawer-open");
+    right.classList.remove("drawer-open");
+    backdrop.classList.add("hidden");
+
+    if (tab === "menu") {
+      UI.lobbyOpen = true;
+      renderHomeLobby();
+      return;
+    }
+    if (tab === "units") {
+      left.classList.add("drawer-open");
+      backdrop.classList.remove("hidden");
+    } else if (tab === "hex") {
+      hexW.style.display = "flex";
+      hexW.style.flex = "1";
+      logW.style.display = "none";
+      right.classList.add("drawer-open");
+      backdrop.classList.remove("hidden");
+    } else if (tab === "log") {
+      hexW.style.display = "none";
+      logW.style.display = "flex";
+      logW.style.flex = "1";
+      right.classList.add("drawer-open");
+      backdrop.classList.remove("hidden");
+    }
+
+    document.querySelectorAll(".m-tab").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-tab") === tab);
+    });
+  }
+
+  function renderAll() {
+    const st = ENG.state;
+    if (!st) return;
+
+    // Flash latest recon result cleanly (non-silent!)
+    if (st.lastReconAnim && st.lastReconAnim.seq > UI.lastShownAnimSeq && st.mode !== "fast") {
+      UI.lastShownAnimSeq = st.lastReconAnim.seq;
+      const a = st.lastReconAnim;
+      const resMsg =
+        a.outcome === "crit" || a.outcome === "hit"
+          ? a.flippedBlank
+            ? `💨 掃雷翻出【空白疑兵】並移除（擲 ${a.roll.sum} → 總計 ${a.finalTotal}）！`
+            : `🎯 掃雷揪出敵方真身【${a.flippedRealName}】${a.wipedCount > 0 ? `，觸發全色清場移除 ${a.wipedCount} 枚空白！` : "！"}`
+          : a.outcome === "intel"
+          ? `🔎 截獲線索（總計 ${a.finalTotal}），已掛上「情報」標記！`
+          : `🌫 掃雷撲空（總計 ${a.finalTotal}），失敗計數 ＋1！`;
+      showBanner(resMsg, a.outcome === "fail", 3600);
+    }
+
+    renderTopHud(st);
+    renderLeftRoster(st);
+    renderBoardSvg(st);
+    renderHexInspector(st);
+    renderBattleLog(st);
+    renderActionDock(st);
+    renderSpectatorHud(st);
+    renderTutorialCoach(st);
+    syncBlockingModals(st);
+    scheduleSolitaireAiIfNeeded(st);
+  }
+
+  // ==================== BOOTSTRAP ====================
+
+  function bindGlobalButtons() {
+    $("btnBackHome").onclick = $("btnOpenScenarios").onclick = $("btnScenarioPill").onclick = () => {
+      UI.lobbyOpen = true;
+      renderHomeLobby();
+    };
+    $("btnStartTutorial").onclick = $("btnMobileTutorial").onclick = () => launchMatch(0, "solitaire_red", true);
+    $("btnOpenRules").onclick = $("btnMobileRules").onclick = () => openRulesModal();
+    $("btnOpenAiConfig").onclick = () => openAiConfigModal();
+    $("btnOpenBalanceLab").onclick = () => openBalanceLabModal();
+    $("btnDebrief").onclick = () => openDebriefModal();
+    $("btnRestartScenario").onclick = () => {
+      if (!ENG.state) return;
+      const sc = ENG.state.scenarioNum;
+      const mk =
+        ENG.state.mode === "solitaire"
+          ? ENG.state.playerSide === "kmt"
+            ? "solitaire_kmt"
+            : "solitaire_red"
+          : ENG.state.mode;
+      launchMatch(sc, mk, sc === 0);
+    };
+
+    $("btnZoomIn").onclick = () => {
+      UI.cam.scale = Math.min(1.15, UI.cam.scale * 1.25);
+      applyCamera();
+    };
+    $("btnZoomOut").onclick = () => {
+      UI.cam.scale = Math.max(0.09, UI.cam.scale * 0.8);
+      applyCamera();
+    };
+    $("btnZoomFocus").onclick = () => focusHex(UI.selectedHexId || "1708");
+    $("btnZoomFull").onclick = () => zoomFullMap();
+
+    document.querySelectorAll("[data-close-drawer]").forEach((b) => {
+      b.onclick = () => setMobileTab("map");
+    });
+    $("drawerBackdrop").onclick = () => setMobileTab("map");
+    document.querySelectorAll(".m-tab").forEach((b) => {
+      b.onclick = () => setMobileTab(b.getAttribute("data-tab"));
+    });
+  }
+
+  function boot() {
+    initViewportInteractions();
+    bindGlobalButtons();
+    ENG.onChange(() => renderAll());
+
+    const params = new URLSearchParams(window.location.search);
+    preloadAllAssets(() => {
+      if (params.get("tutorial") === "1") {
+        launchMatch(0, "solitaire_red", true);
+      } else if (params.get("sc")) {
+        const scNum = Number(params.get("sc")) || 1;
+        const m = params.get("mode") || "solitaire_red";
+        launchMatch(scNum, m, scNum === 0);
+      } else {
+        ENG.loadScenario(1, { mode: "solitaire", playerSide: "red" });
+        UI.lobbyOpen = true;
+        renderHomeLobby();
+        focusHex("1808");
+      }
+    });
+  }
+
+  window.addEventListener("DOMContentLoaded", boot);
+})();

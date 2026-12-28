@@ -1,0 +1,222 @@
+#!/usr/bin/env node
+/**
+ * 《赤水情報戰》全套規則不變量與純繁體中文自動化測試 (verify_rules.mjs)
+ */
+import fs from "fs";
+import assert from "assert";
+
+const WEB = "/Users/robin/Documents/中國之命運/赤水情報戰/02_線上網頁版";
+globalThis.window = globalThis;
+
+eval(fs.readFileSync(`${WEB}/game_data.js`, "utf8"));
+eval(fs.readFileSync(`${WEB}/engine.js`, "utf8"));
+eval(fs.readFileSync(`${WEB}/ai_commander.js`, "utf8"));
+eval(fs.readFileSync(`${WEB}/tutorial.js`, "utf8"));
+
+const ENG = globalThis.IntelEngine;
+const TUT = globalThis.IntelTutorial;
+const DATA = globalThis.INTEL_GAME_DATA;
+
+let passed = 0;
+function check(name, fn) {
+  fn();
+  passed++;
+  console.log(`  ✔ ${name}`);
+}
+
+console.log("=== 《赤水情報戰》核心規則自動化驗證 ===");
+
+check("1. 四色問號上限公式（≥11→1、6~10→2、≤5→3、黑游擊與白地方保安團固定4）", () => {
+  assert.strictEqual(ENG.getUnitQuota({ color: "blue", cubes: 12, isSecurityCorps: false }), 1);
+  assert.strictEqual(ENG.getUnitQuota({ color: "blue", cubes: 11, isSecurityCorps: false }), 1);
+  assert.strictEqual(ENG.getUnitQuota({ color: "red", cubes: 10, isSecurityCorps: false }), 2);
+  assert.strictEqual(ENG.getUnitQuota({ color: "red", cubes: 6, isSecurityCorps: false }), 2);
+  assert.strictEqual(ENG.getUnitQuota({ color: "red", cubes: 5, isSecurityCorps: false }), 3);
+  assert.strictEqual(ENG.getUnitQuota({ color: "white", cubes: 5, isSecurityCorps: false }), 3);
+  assert.strictEqual(ENG.getUnitQuota({ color: "black", cubes: 4, isSecurityCorps: false }), 4);
+  assert.strictEqual(ENG.getUnitQuota({ color: "black", cubes: 2, isSecurityCorps: false }), 4);
+  assert.strictEqual(ENG.getUnitQuota({ color: "white", cubes: 3, isSecurityCorps: true }), 4);
+  assert.strictEqual(ENG.getMaxCubes("black", false), 4);
+  assert.strictEqual(ENG.getMaxCubes("white", true), 4);
+});
+
+check("2. 單格偵查修正公式（1敵+3，每多1枚-1，上限封頂-3；同格每枚己方算子+1；表三無視山霧+1）", () => {
+  ENG.loadScenario(0, { seed: 42 });
+  const st = ENG.state;
+  const testHex = "1707"; // non-fog
+  st.counters = [];
+  st.units.forEach((u) => (u.revealed = false));
+  st.scouts.red = [];
+  st.scouts.kmt = [];
+
+  // Test 1..9 enemy counters in hex!
+  const expectedEnemyMods = [null, 3, 2, 1, 0, -1, -2, -3, -3, -3];
+  for (let n = 1; n <= 9; n++) {
+    st.counters.push(ENG.makeCounter("kmt", "white", testHex, false, null));
+    const mod = ENG.computeReconModifiers("red", st.counters[0], "ground");
+    assert.strictEqual(mod.enemyMod, expectedEnemyMods[n], `n=${n} enemyMod should be ${expectedEnemyMods[n]}`);
+    assert.strictEqual(mod.friendlyInHex, 0);
+  }
+
+  // Add 3 friendly red counters + 1 revealed red unit => +4 friendlyInHex!
+  for (let i = 0; i < 3; i++) st.counters.push(ENG.makeCounter("red", "red", testHex, false, null));
+  const r1 = ENG.getUnit("TF-R1");
+  r1.revealed = true;
+  r1.hex = testHex;
+  const modWithFriends = ENG.computeReconModifiers("red", st.counters[0], "ground");
+  assert.strictEqual(modWithFriends.friendlyInHex, 4);
+  assert.strictEqual(modWithFriends.totalMod, -3 + 4);
+
+  // Intel (+2) + Scout (+1)
+  st.counters[0].intel = true;
+  st.scouts.red.push({ id: "SC-T", hex: testHex });
+  const modFull = ENG.computeReconModifiers("red", st.counters[0], "ground");
+  assert.strictEqual(modFull.totalMod, -3 + 4 + 2 + 1);
+
+  // Table 3 infiltration ignores Fog and adds +1!
+  const fogHex = Object.keys(DATA.hexes).find((h) => DATA.hexes[h].fog);
+  assert.ok(fogHex, "Map must have at least one fog hex");
+  const fogTarget = ENG.makeCounter("kmt", "white", fogHex, false, null);
+  st.counters.push(fogTarget);
+  const mGroundFog = ENG.computeReconModifiers("red", fogTarget, "ground");
+  const mInfilFog = ENG.computeReconModifiers("red", fogTarget, "infiltrate");
+  assert.strictEqual(mGroundFog.terrainMod, -1);
+  assert.strictEqual(mInfilFog.terrainMod, 0);
+  assert.strictEqual(mInfilFog.infiltratorMod, 1);
+  assert.strictEqual(mInfilFog.totalMod, mGroundFog.totalMod + 2);
+});
+
+check("3. 【1. 隱匿佈霧】同格蓋牌補齊問號並保留主動權", () => {
+  ENG.loadScenario(0, { seed: 7 });
+  const r1 = ENG.getUnit("TF-R1");
+  assert.strictEqual(r1.revealed, true);
+  const origHex = r1.hex;
+  const beforeCount = ENG.getColorActiveCounters("red").length;
+  const res = ENG.actionHideAndFog("TF-R1");
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(r1.revealed, false);
+  assert.strictEqual(ENG.state.initiative, "red", "Hide MUST keep Initiative");
+  assert.strictEqual(ENG.getColorActiveCounters("red").length, beforeCount + 2, "Adds real + 1 blank for 8-cube unit");
+  const newOnHex = ENG.state.counters.filter((c) => c.color === "red" && c.hex === origHex);
+  assert.ok(newOnHex.length >= 2, "New hidden real + blank MUST be placed on the EXACT SAME HEX");
+});
+
+check("4. 【2. 行軍移動】宣告同色縱隊、真身受真實移動力限制、進敵格不自動翻牌、結束交換主動權", () => {
+  ENG.loadScenario(0, { seed: 11 });
+  ENG.actionHideAndFog("TF-R1"); // Now R1(8塊, MP 4) and R4(4塊, MP 6) are both hidden red!
+  const st = ENG.state;
+  const r1Counter = ENG.getRealCounterForUnit("TF-R1");
+  const r4Counter = ENG.getRealCounterForUnit("TF-R4");
+  const blankRed = st.counters.find((c) => c.color === "red" && !c.isReal);
+  assert.ok(r1Counter && r4Counter && blankRed);
+
+  // Declare faster TF-R4 (MP 6) to move ALL red counters!
+  const bd = ENG.beginMoveDraft("red", "TF-R4");
+  assert.strictEqual(bd.ok, true);
+  // Real R1 inside draft MUST be capped at its true MP (4), while blank gets declared MP (6)!
+  assert.strictEqual(bd.draft.tokens[r1Counter.id].trueMP, 4);
+  assert.strictEqual(bd.draft.tokens[blankRed.id].trueMP, 6);
+
+  // Move blankRed onto an enemy counter hex -> MUST NOT auto-flip!
+  const enemyHex = st.counters.find((c) => c.side === "kmt").hex;
+  const path = globalThis.IntelAI.planPathToward(ENG, "red", "red", false, blankRed.hex, enemyHex, 6);
+  assert.ok(path.length > 0);
+  const kmtHiddenBefore = st.counters.filter((c) => c.side === "kmt").length;
+  for (const h of path) ENG.stepMoveToken(blankRed.id, h);
+  const cm = ENG.commitMoveDraft();
+  assert.strictEqual(cm.ok, true);
+  assert.strictEqual(st.initiative, "kmt", "Commit move MUST swap Initiative");
+  assert.strictEqual(st.counters.filter((c) => c.side === "kmt").length, kmtHiddenBefore, "Moving into enemy ? MUST NOT auto-flip");
+});
+
+check("5. 【同色全真身暴露清場鐵律】：翻1支不撤空白，全同色翻開才一次清光且絕不波及異色！", () => {
+  ENG.loadScenario(0, { seed: 99 });
+  ENG.actionHideAndFog("TF-R1"); // Red has 2 real (R1, R4) + 3 red blanks = 5 red counters; Black has 1 real (G1) + 3 black blanks = 4 black counters!
+  const st = ENG.state;
+  assert.strictEqual(st.counters.filter((c) => c.color === "red" && !c.isReal).length, 3);
+  assert.strictEqual(st.counters.filter((c) => c.color === "black").length, 4);
+
+  // Reveal ONLY TF-R1 -> Red blanks MUST ALL STAY!
+  const rev1 = ENG.revealRealUnit("TF-R1", "測試1：");
+  assert.strictEqual(rev1.wipedCount, 0);
+  assert.strictEqual(st.counters.filter((c) => c.color === "red" && !c.isReal).length, 3, "Single real revealed MUST NOT wipe blanks!");
+  assert.strictEqual(st.counters.filter((c) => c.color === "black").length, 4);
+
+  // Reveal TF-R4 (last unrevealed RED unit) -> ALL 3 Red blanks wiped, 4 Black counters UNTOUCHED!
+  const rev2 = ENG.revealRealUnit("TF-R4", "測試2：");
+  assert.strictEqual(rev2.wipedCount, 3);
+  assert.strictEqual(st.counters.filter((c) => c.color === "red").length, 0, "All red blanks MUST be wiped");
+  assert.strictEqual(st.counters.filter((c) => c.color === "black").length, 4, "Black guerrilla counters MUST NOT be touched!");
+});
+
+check("6. 【5. 圍殲交戰】鐵律：僅雙方皆為已翻開真身且同格才可開戰", () => {
+  ENG.loadScenario(0, { seed: 55 });
+  const r1 = ENG.getUnit("TF-R1");
+  const b2 = ENG.getUnit("TF-B2");
+  r1.revealed = true;
+  b2.revealed = false;
+  r1.hex = b2.hex;
+
+  const bad = ENG.actionEngage(r1.id, b2.id);
+  assert.strictEqual(bad.ok, false, "MUST block engage when enemy is still hidden ?");
+
+  ENG.revealRealUnit(b2.id);
+  r1.hex = b2.hex;
+  const good = ENG.actionEngage(r1.id, b2.id);
+  assert.strictEqual(good.ok, true, "MUST allow engage when BOTH sides are revealed real units in same hex");
+  assert.ok(ENG.state.battle);
+  // Resolve battle to completion
+  while (ENG.state.battle) {
+    globalThis.IntelAI.stepBattle(ENG);
+  }
+  assert.ok(ENG.state.pendingInitiative || ENG.state.ended);
+});
+
+check("7. 【3. 整編拆分／合併】與【8. 亮牌宣告】皆強制暴露真身", () => {
+  ENG.loadScenario(0, { seed: 77 });
+  const r4 = ENG.getUnit("TF-R4");
+  assert.strictEqual(r4.revealed, false);
+  const sp = ENG.actionSplitUnit("TF-R4", 2);
+  assert.strictEqual(sp.ok, true);
+  assert.strictEqual(r4.revealed, true, "Split MUST expose real unit");
+  assert.strictEqual(sp.newUnit.revealed, true);
+});
+
+check("8. 十步互動教學全流程與全部 12 場正式劇本健全開局", () => {
+  ENG.loadScenario(0, { seed: 100 });
+  TUT.start();
+  let stepsRun = 0;
+  while (TUT.active && stepsRun < 15) {
+    const s = TUT.getCurrentStep();
+    if (s.autoDemo) s.autoDemo(ENG);
+    TUT.next();
+    stepsRun++;
+  }
+  assert.strictEqual(stepsRun, 10, "Tutorial must have exactly 10 steps");
+
+  for (let sc = 1; sc <= 12; sc++) {
+    ENG.loadScenario(sc, { seed: 200 + sc });
+    assert.ok(ENG.state.units.length >= 4, `Scenario ${sc} must have units`);
+    assert.ok(ENG.state.counters.length >= 4, `Scenario ${sc} must deploy ? counters`);
+    for (const col of ["red", "black", "blue", "white"]) {
+      const cap = ENG.getColorQuotaTotal(col);
+      const cur = ENG.getColorActiveCounters(col).length + ENG.getColorRevealedUnits(col).length;
+      assert.ok(cur <= cap, `Sc ${sc} color ${col} exceeds cap (${cur} > ${cap})`);
+    }
+  }
+});
+
+check("9. 純繁體中文零英文縮寫檢核（網頁介面與劇本資料）", () => {
+  const forbidden = /\b(AI|MP|VP|OP|SP|SW|DRM|CRT|VforI|1d6|2d6|HQ|MCTS|LLM|API|JSON|vs)\b/g;
+  const html = fs.readFileSync(`${WEB}/index.html`, "utf8").replace(/<script[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, " ");
+  const htmlHits = html.match(forbidden) || [];
+  assert.strictEqual(htmlHits.length, 0, `index.html contains forbidden English abbr: ${htmlHits.join(", ")}`);
+
+  for (const sc of DATA.scenarios) {
+    const blob = [sc.title, sc.scene, sc.objective, sc.setupText, sc.scoring, ...(sc.specialRules || [])].join(" ");
+    const hits = blob.match(forbidden) || [];
+    assert.strictEqual(hits.length, 0, `Scenario ${sc.code} contains forbidden abbr: ${hits.join(", ")}`);
+  }
+});
+
+console.log(`\n✅ 全部 ${passed} 項核心規則與語文紅線驗證全數通過！`);

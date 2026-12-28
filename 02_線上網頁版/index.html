@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>赤水情報戰｜1935 川黔滇湘雙面算子情報戰棋</title>
+  <link rel="icon" type="image/png" href="assets/icon-192.png?v=1.0" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=1.0" />
+  <link rel="stylesheet" href="styles.css?v=1.1" />
+</head>
+<body>
+  <!-- PRELOAD CURTAIN -->
+  <div id="preloadCurtain" class="preload-curtain">
+    <div class="preload-box">
+      <img src="assets/icon-192.png?v=1.0" alt="赤水情報戰徽章" class="preload-logo" />
+      <h1>赤水情報戰</h1>
+      <p id="preloadStatus">正在預載全開地形版圖與將領頭像…</p>
+      <div class="preload-bar-wrap"><div id="preloadBar" class="preload-bar"></div></div>
+    </div>
+  </div>
+
+  <!-- TOP HEADER BAR -->
+  <header class="topbar">
+    <div class="brand-cluster">
+      <img src="assets/icon-192.png?v=1.0" alt="赤水情報戰" class="brand-icon" id="btnBackHome" title="返回首頁劇本大廳" />
+      <div class="brand-titles">
+        <div class="brand-name">赤水情報戰</div>
+        <button id="btnScenarioPill" class="sc-pill" title="點擊切換十二場戰役劇本">載入中…</button>
+      </div>
+    </div>
+
+    <div class="hud-pills">
+      <div id="pillInitiative" class="hud-pill pill-init">主動權：紅方</div>
+      <div id="pillFailure" class="hud-pill pill-fail" title="失敗計數（影響對手奪權擲骰加值）">失敗計數：0</div>
+      <div id="pillScore" class="hud-pill pill-score" title="紅藍雙方即時勝利分">紅 0 分 ｜ 藍 0 分</div>
+    </div>
+
+    <div class="top-actions desktop-only">
+      <button id="btnStartTutorial" class="btn-tutorial" title="十步互動實戰教學">🎓 十步教學</button>
+      <button id="btnOpenScenarios" class="btn-brass">🗺 劇本大廳</button>
+      <button id="btnOpenRules" class="btn-outline">📖 規則與偵查表</button>
+      <button id="btnOpenAiConfig" class="btn-outline">🧠 雙腦核心</button>
+      <button id="btnOpenBalanceLab" class="btn-outline">📊 百局平衡</button>
+      <button id="btnDebrief" class="btn-crimson">🏆 戰後結算</button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="workspace">
+    <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
+
+    <!-- LEFT SIDEBAR: FOUR-COLOR ROSTER & QUESTION-MARK QUOTA -->
+    <aside id="leftDrawer" class="sidebar left-sidebar">
+      <div class="panel-hdr">
+        <span>🚩 四色縱隊與問號迷霧池</span>
+        <button class="btn-drawer-close mobile-only" data-close-drawer="1">✕ 收合看地圖</button>
+      </div>
+      <div id="colorPoolSummary" class="color-pool-summary"></div>
+      <div id="unitRosterList" class="unit-list"></div>
+    </aside>
+
+    <!-- CENTER VIEWPORT: 375-HEX MAP & 4-COLOR DOUBLE-SIDED COUNTERS -->
+    <section class="board-area">
+      <div id="mapViewport" class="map-viewport">
+        <div id="mapStage" class="map-stage">
+          <img id="mapImage" src="assets/map_board.webp?v=1.0" alt="赤水情報戰川黔滇湘戰略地形全圖" draggable="false" />
+          <svg id="boardSvg" viewBox="0 0 9933 7016" xmlns="http://www.w3.org/2000/svg"></svg>
+        </div>
+      </div>
+
+      <!-- MOBILE FLOATING ACTIVE SUMMARY CHIP -->
+      <div id="mobileTopChip" class="mobile-top-chip mobile-only"></div>
+
+      <!-- FLOATING CAMERA CONTROLS -->
+      <div class="map-controls">
+        <button id="btnMobileTutorial" class="mobile-only btn-map-tut">🎓教學</button>
+        <button id="btnMobileRules" class="mobile-only btn-map-info">📖規則</button>
+        <button id="btnZoomIn" title="放大版圖">＋</button>
+        <button id="btnZoomOut" title="縮小版圖">－</button>
+        <button id="btnZoomFocus" title="聚焦戰場中心">聚焦</button>
+        <button id="btnZoomFull" title="鳥瞰 375 格全圖">全圖</button>
+      </div>
+
+      <!-- CONTEXT HINT / RECON RESULT FLASH BANNER -->
+      <div id="contextBanner" class="context-banner hidden"></div>
+
+      <!-- SPECTATOR COMMENTARY & DICE HUD -->
+      <div id="spectatorHud" class="spectator-hud hidden"></div>
+
+      <!-- THINKING HOURGLASS OVERLAY -->
+      <div id="thinkingToast" class="thinking-toast hidden">
+        <span class="hourglass-spin">⏳</span>
+        <span>電腦總參謀深思推演中…</span>
+      </div>
+
+      <!-- BOTTOM 8-ACTION COMMAND DOCK -->
+      <div id="actionDock" class="action-dock"></div>
+    </section>
+
+    <!-- RIGHT SIDEBAR: HEX INSPECTOR & TELEGRAPH LOG -->
+    <aside id="rightDrawer" class="sidebar right-sidebar">
+      <div id="hexPaneWrap" class="right-pane-section">
+        <div class="panel-hdr">
+          <span>📍 格內算子、地形與偵查預覽</span>
+          <button class="btn-drawer-close mobile-only" data-close-drawer="1">✕ 收合</button>
+        </div>
+        <div id="hexInspector" class="hex-inspector"></div>
+      </div>
+
+      <div id="logPaneWrap" class="right-pane-section log-pane-section">
+        <div class="panel-hdr log-hdr">
+          <span>📜 情報戰報電文</span>
+          <div class="log-hdr-btns">
+            <button id="btnRestartScenario" class="btn-mini">重開本局</button>
+            <button class="btn-drawer-close mobile-only" data-close-drawer="1">✕ 收合</button>
+          </div>
+        </div>
+        <div id="battleLog" class="battle-log"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- MOBILE BOTTOM NAVIGATION TAB BAR -->
+  <nav id="mobileTabBar" class="mobile-tabbar mobile-only">
+    <button class="m-tab active" data-tab="map"><span class="m-tab-ico">🗺</span><span class="m-tab-lbl">戰場地圖</span></button>
+    <button class="m-tab" data-tab="units"><span class="m-tab-ico">🚩</span><span class="m-tab-lbl">四色縱隊</span></button>
+    <button class="m-tab" data-tab="hex"><span class="m-tab-ico">📍</span><span class="m-tab-lbl">格內算子</span></button>
+    <button class="m-tab" data-tab="log"><span class="m-tab-ico">📜</span><span class="m-tab-lbl">情報戰報</span><span id="mobileLogBadge" class="m-badge hidden">0</span></button>
+    <button class="m-tab" data-tab="menu"><span class="m-tab-ico">☰</span><span class="m-tab-lbl">大廳選單</span></button>
+  </nav>
+
+  <!-- FULL-SCREEN HOME CAMPAIGN & MODE LOBBY -->
+  <section id="homeLobby" class="home-lobby hidden" aria-label="劇本與模式選擇大廳"></section>
+
+  <!-- HOTSEAT PRIVACY CURTAIN -->
+  <div id="hotseatCurtain" class="hotseat-curtain hidden"></div>
+
+  <!-- MODAL OVERLAY CONTAINER -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div id="modalCard" class="modal-card"></div>
+  </div>
+
+  <!-- INTERACTIVE 10-STEP TUTORIAL COACH -->
+  <div id="tutorialCoach" class="tutorial-coach hidden"></div>
+
+  <script src="game_data.js?v=1.1"></script>
+  <script src="engine.js?v=1.1"></script>
+  <script src="ai_commander.js?v=1.1"></script>
+  <script src="tutorial.js?v=1.1"></script>
+  <script src="ui.js?v=1.1"></script>
+</body>
+</html>

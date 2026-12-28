@@ -1,0 +1,2282 @@
+// -*- coding: utf-8 -*-
+/**
+ * 《赤水情報戰》核心規則引擎 (IntelEngine v1.0)
+ * 完整實作：
+ *  1. 四色獨立雙面問號算子（紅正規／黑游擊／藍中央／白軍閥與地方保安團），背面無縱隊編號、異色不互通：
+ *     - 一般縱隊上限（含真身 1 枚）：≥11 塊＝1、6～10 塊＝2、≤5 塊＝3
+ *     - 黑色游擊隊 ＆ 白色地方保安團（木塊上限 4 塊）：固定 4 個問號
+ *  2. 非輪流制【主動權／移交／奪權／爭權／失敗計數】（無時間軸）
+ *  3. 八大行動：
+ *     1. 隱匿佈霧（翻回問號面並於同格補齊該色問號，保留主動權）
+ *     2. 行軍移動（宣告任一存活同色縱隊，移動所選／全部同色問號，沿用原版木塊移動力與地形／無橋涉水規則，移動完交換主動權；進敵問號格不自動翻牌）
+ *     3. 整編／會合（拆分、合併、奪船、扎西整編、啟動會合點——須暴露真身）
+ *     4. 偵查掃雷（合併偵查，取消接觸表，表一《實兵／情報偵查表》）
+ *     5. 圍殲交戰（限雙方皆為已翻開真身且同格，三區梯隊山地野戰板）
+ *     6. 空偵／空襲（5座史實機場 ≤ 3 格，表二《空軍高空偵照表》與空襲暴露真身）
+ *     7. 偵察兵／滲透（≤ 2 格佈設移防偵察兵掛情報，黑游擊／白保安團表三《滲透偵查表》）
+ *     8. 亮牌宣告（主動暴露真身佔領要點得分或宣告戰略突圍）
+ *  4. 單格問號修正（目標 ≥ 9，天然雙六必中）：
+ *     - 單格敵問號：1 枚 +3，每多 1 枚 -1，負修正封頂 -3
+ *     - 同格己方算子（問號或真身）：每 1 枚 +1
+ *  5. 同色全真身暴露清場鐵律：單一真身被翻開不撤空白，唯有該色全部存活真身同時翻開才一次清除地圖上該色全部空白問號（異色不受波及）。
+ */
+(function (root) {
+  "use strict";
+
+  const DATA = root.INTEL_GAME_DATA;
+  const HEXES = DATA.hexes;
+  const IMPASSABLE = new Set(DATA.impassable || []);
+  const UNBRIDGED_RIVERS = new Set(DATA.unbridgedRivers || []);
+  const FERRIES = DATA.ferries || {};
+  const HIGHWAYS = new Set(DATA.highways || []);
+  const LEADERS = DATA.leaders || {};
+  const AIRBASES = (DATA.meta && DATA.meta.airbases) || [];
+
+  const DIE_FACES = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
+
+  const COLOR_META = {
+    red: { name: "紅軍正規", short: "紅", side: "red", troopPerCube: 1000 },
+    black: { name: "黑游擊隊", short: "黑", side: "red", troopPerCube: 300 },
+    blue: { name: "藍中央軍", short: "藍", side: "kmt", troopPerCube: 3000 },
+    white: { name: "白軍閥保安", short: "白", side: "kmt", troopPerCube: 2500 },
+  };
+
+  function edgeKey(a, b) {
+    return a < b ? `${a}-${b}` : `${b}-${a}`;
+  }
+
+  function roundHalf(v) {
+    return Math.round(v * 2) / 2;
+  }
+
+  function fmtMP(v) {
+    const r = roundHalf(v);
+    return Number.isInteger(r) ? String(r) : r.toFixed(1);
+  }
+
+  function hexLabel(hid) {
+    const h = HEXES[hid];
+    if (!h) return String(hid || "");
+    return h.name ? `${hid} ${h.name}` : `${hid}（${h.lv}級）`;
+  }
+
+  function hexDistance(a, b) {
+    if (a === b) return 0;
+    const ha = HEXES[a];
+    const hb = HEXES[b];
+    if (!ha || !hb) return 99;
+    return Math.max(1, Math.round(Math.hypot(ha.x - hb.x, ha.y - hb.y) / 413.4));
+  }
+
+  function exactHexDistance(startId, goalId) {
+    if (startId === goalId) return 0;
+    if (!HEXES[startId] || !HEXES[goalId]) return 99;
+    const visited = new Set([startId]);
+    const queue = [[startId, 0]];
+    while (queue.length > 0) {
+      const [cur, d] = queue.shift();
+      for (const nb of HEXES[cur].nb || []) {
+        if (nb === goalId) return d + 1;
+        if (!visited.has(nb) && HEXES[nb]) {
+          visited.add(nb);
+          queue.push([nb, d + 1]);
+        }
+      }
+    }
+    return 99;
+  }
+
+  // Deterministic PRNG support for reproducible testing & benchmarks
+  function createRng(seed) {
+    let s = (Number(seed) || Date.now()) >>> 0;
+    if (s === 0) s = 0x9e3779b9;
+    return function next() {
+      s ^= s << 13;
+      s >>>= 0;
+      s ^= s >>> 17;
+      s >>>= 0;
+      s ^= s << 5;
+      s >>>= 0;
+      return (s >>> 0) / 4294967296;
+    };
+  }
+
+  function renderDiceStripHtml(diceList, mode = "sum") {
+    if (!Array.isArray(diceList) || diceList.length === 0) return "";
+    const sep = mode === "versus" ? `<span class="die-sep">對</span>` : `<span class="die-sep">＋</span>`;
+    return `<span class="dice-inline">${diceList
+      .map((d) => {
+        const col = d.color === "blue" ? "blue" : "red";
+        const colZh = col === "blue" ? "藍骰" : "紅骰";
+        const v = Math.max(1, Math.min(6, Number(d.value) || 1));
+        const dropCls = d.dropped ? " die-dropped" : "";
+        const pre = d.prefix ? `<span class="die-pre">${d.prefix}</span>` : "";
+        const tag = d.tag ? `<span class="die-tag">${d.tag}</span>` : "";
+        return `<span class="die-chip die-${col}${dropCls}" title="${colZh} ${v} 點">${pre}<span class="die-pip">${DIE_FACES[v]}</span><span class="die-num">${v}</span>${tag}</span>`;
+      })
+      .join(sep)}</span>`;
+  }
+
+  // Dynamic open-map theater directives (per-match variety for non-tutorial games)
+  const RED_DIRECTIVES = [
+    { id: "r_zunyi", title: "奪佔遵義重鎮", desc: "亮牌真身佔領 1708 遵義", hexes: ["1708"], vp: 3 },
+    { id: "r_loushan", title: "控扼婁山關隘", desc: "亮牌真身佔領 1707 婁山關", hexes: ["1707"], vp: 3 },
+    { id: "r_guiyang", title: "威逼貴陽行營", desc: "亮牌真身逼近 1610 貴陽或 1710 龍里", hexes: ["1610", "1710"], vp: 3 },
+    { id: "r_tucheng", title: "鞏固土城茅台渡", desc: "亮牌真身掌控 1406 土城或 1507 茅台", hexes: ["1406", "1507"], vp: 3 },
+    { id: "r_jinsha", title: "北叩金沙渡口", desc: "亮牌真身挺進 0712 皎平渡或 0811 祿勸北", hexes: ["0712", "0811"], vp: 3 },
+  ];
+  const KMT_DIRECTIVES = [
+    { id: "k_zunyi", title: "固守遵義樞紐", desc: "亮牌真身掌控 1708 遵義", hexes: ["1708"], vp: 3 },
+    { id: "k_wipe_red", title: "掀翻紅軍正規迷霧", desc: "達成一次紅色全部真身同時暴露清場", special: "wipe_red", vp: 3 },
+    { id: "k_wujiang", title: "鎖死烏江防線", desc: "亮牌真身扼守 1609 或 1709 烏江要津", hexes: ["1609", "1709"], vp: 3 },
+    { id: "k_maotai", title: "封鎖赤水茅台岸", desc: "亮牌真身控制 1507 茅台或 1506 仁懷", hexes: ["1507", "1506"], vp: 3 },
+    { id: "k_kunming", title: "護衛貴陽行營", desc: "亮牌真身穩守 1610 貴陽並累計兩次偵查成功", special: "recon2", vp: 3 },
+  ];
+
+  class IntelEngine {
+    constructor() {
+      this.state = null;
+      this.listeners = new Set();
+      this.rng = Math.random;
+      this.counterSeq = 1;
+      this.logSeq = 1;
+    }
+
+    onChange(fn) {
+      this.listeners.add(fn);
+      return () => this.listeners.delete(fn);
+    }
+
+    emit() {
+      for (const fn of this.listeners) {
+        try {
+          fn(this.state);
+        } catch (err) {
+          console.error("[IntelEngine listener]", err);
+        }
+      }
+    }
+
+    d6() {
+      return Math.floor(this.rng() * 6) + 1;
+    }
+
+    roll2d6() {
+      const red = this.d6();
+      const blue = this.d6();
+      return { red, blue, sum: red + blue };
+    }
+
+    roll3d6Pick(mode, extraColor = "red") {
+      const dice = [
+        { color: "red", value: this.d6(), dropped: false },
+        { color: "blue", value: this.d6(), dropped: false },
+        { color: extraColor === "blue" ? "blue" : "red", value: this.d6(), dropped: false },
+      ];
+      let dropIdx = 0;
+      if (mode === "high2") {
+        for (let i = 1; i < 3; i++) if (dice[i].value < dice[dropIdx].value) dropIdx = i;
+      } else {
+        for (let i = 1; i < 3; i++) if (dice[i].value > dice[dropIdx].value) dropIdx = i;
+      }
+      dice[dropIdx].dropped = true;
+      const sum = dice.reduce((acc, d) => acc + (d.dropped ? 0 : d.value), 0);
+      return { dice, sum, dropIdx };
+    }
+
+    // ==================== CORE QUOTA & MOVEMENT FORMULAS ====================
+
+    getMaxCubes(unitOrColor, isSecurityCorps = false) {
+      const col = typeof unitOrColor === "string" ? unitOrColor : unitOrColor.color;
+      const isSec = typeof unitOrColor === "string" ? isSecurityCorps : Boolean(unitOrColor.isSecurityCorps);
+      if (col === "black" || isSec) return 4;
+      return 12;
+    }
+
+    /**
+     * 四色問號總上限（包含真身 1 枚在內）：
+     *  - 黑色游擊隊 / 白色地方保安團（木塊上限 4 塊）：固定 4 個問號
+     *  - 一般縱隊：≥11 塊＝1、6～10 塊＝2、≤5 塊＝3
+     */
+    getUnitQuota(u) {
+      if (!u || u.eliminated || u.completed) return 0;
+      if (u.color === "black" || u.isSecurityCorps) return 4;
+      if (u.cubes >= 11) return 1;
+      if (u.cubes >= 6) return 2;
+      return 3;
+    }
+
+    getColorQuotaTotal(color) {
+      if (!this.state) return 0;
+      return this.state.units
+        .filter((u) => u.color === color && !u.eliminated && !u.completed)
+        .reduce((acc, u) => acc + this.getUnitQuota(u), 0);
+    }
+
+    getColorActiveCounters(color) {
+      if (!this.state) return [];
+      return this.state.counters.filter((c) => c.color === color);
+    }
+
+    getColorRevealedUnits(color) {
+      if (!this.state) return [];
+      return this.state.units.filter((u) => u.color === color && !u.eliminated && !u.completed && u.revealed);
+    }
+
+    getColorLivingUnits(color) {
+      if (!this.state) return [];
+      return this.state.units.filter((u) => u.color === color && !u.eliminated && !u.completed);
+    }
+
+    /**
+     * 該顏色尚可補放幾枚空白問號（含真身 1 枚及已暴露真身計入該色總額度內）
+     */
+    getColorMissingBlanks(color) {
+      const cap = this.getColorQuotaTotal(color);
+      const curTotal = this.getColorActiveCounters(color).length + this.getColorRevealedUnits(color).length;
+      return Math.max(0, cap - curTotal);
+    }
+
+    /**
+     * 原汁原味木塊移動力公式（依真實木塊數決定！）
+     */
+    getUnitMP(u) {
+      if (!u) return 2;
+      if (u.hasBaggage && !this.state.zhaxiDone) return 2;
+      const n = Math.max(1, u.cubes);
+      if (u.color === "red" || u.color === "black") {
+        if (n <= 2) return 7;
+        if (n <= 4) return 6;
+        if (n <= 6) return 5;
+        if (n <= 9) return 4;
+        return 3;
+      }
+      if (u.color === "white") {
+        if (n <= 2) return 5;
+        if (n <= 4) return 4;
+        if (n <= 9) return 3;
+        return 2;
+      }
+      // blue Central Army
+      if (n <= 4) return 4;
+      if (n <= 6) return 3;
+      return 2;
+    }
+
+    getTroopHeadcount(u) {
+      if (!u) return 0;
+      const per = u.isSecurityCorps ? 500 : (COLOR_META[u.color] && COLOR_META[u.color].troopPerCube) || 1000;
+      return u.cubes * per;
+    }
+
+    getTacticalVal(u) {
+      if (!u || !u.leaders || u.leaders.length === 0) return 0;
+      let best = -9;
+      for (const ln of u.leaders) {
+        const ld = LEADERS[ln];
+        if (ld && ld.tac > best) best = ld.tac;
+      }
+      return best === -9 ? 0 : best;
+    }
+
+    getHomeProvince(u) {
+      if (!u || !u.leaders) return null;
+      for (const ln of u.leaders) {
+        if (LEADERS[ln] && LEADERS[ln].prov) return LEADERS[ln].prov;
+      }
+      return null;
+    }
+
+    isWithinAirRange(hexId) {
+      for (const ab of AIRBASES) {
+        if (hexDistance(ab, hexId) <= 3 && exactHexDistance(ab, hexId) <= 3) return true;
+      }
+      return false;
+    }
+
+    getStepMoveCost(color, isSecurityCorps, fromHex, toHex) {
+      const hFrom = HEXES[fromHex];
+      const hTo = HEXES[toHex];
+      if (!hFrom || !hTo) return 99;
+      const ek = edgeKey(fromHex, toHex);
+      if (FERRIES[ek] || (this.state && this.state.markers.pontoonBridges.has(ek))) {
+        return 1;
+      }
+      const onRoad = HIGHWAYS.has(ek);
+      const hasElevChange = hFrom.lv !== hTo.lv;
+      const isPeak = Boolean(hTo.peak || hTo.lv >= 4);
+      const isDifficult = hasElevChange || isPeak;
+      if (color === "black" || isSecurityCorps) {
+        return !isDifficult && onRoad ? 0.5 : 1;
+      }
+      if (isDifficult) return onRoad ? 1 : 2;
+      return onRoad ? 0.5 : 1;
+    }
+
+    checkStepLegality(side, fromHex, toHex) {
+      const hFrom = HEXES[fromHex];
+      const hTo = HEXES[toHex];
+      if (!hFrom || !hTo || !(hFrom.nb || []).includes(toHex)) {
+        return { ok: false, reason: "非相鄰六角格" };
+      }
+      const ek = edgeKey(fromHex, toHex);
+      if (IMPASSABLE.has(ek)) {
+        return { ok: false, reason: "六大江面寬闊湍急，無橋樑或渡口嚴禁跨越！" };
+      }
+      if (this.state.markers.burnedFerries.has(ek)) {
+        return { ok: false, reason: "此處渡口或浮橋已遭焚毀斷絕" };
+      }
+      const ferry = FERRIES[ek] || null;
+      if (ferry && ferry.breakout && side === "red" && !this.state.markers.boats.has(ek)) {
+        return {
+          ok: false,
+          reason: `★${ferry.name}封江無船，須由紅方真身於渡口執行「整編 → 奪取渡船」後方可通行`,
+        };
+      }
+      const unbridgedRiver = UNBRIDGED_RIVERS.has(ek) && !this.state.markers.pontoonBridges.has(ek);
+      return { ok: true, ferry, unbridgedRiver, ek };
+    }
+
+    // ==================== SCENARIO SETUP & STATE ====================
+
+    loadScenario(scenarioNum = 1, opts = {}) {
+      const sc = DATA.scenarios.find((s) => s.num === Number(scenarioNum)) || DATA.scenarios[1];
+      const seed = opts.seed != null ? Number(opts.seed) : Math.floor(Math.random() * 1e9);
+      this.rng = opts.seed != null ? createRng(seed) : Math.random;
+      this.counterSeq = 1;
+      this.logSeq = 1;
+
+      const st = sc.structured;
+      const mode = opts.mode || "solitaire"; // 'solitaire' | 'hotseat' | 'spectator' | 'fast'
+      const playerSide = opts.playerSide || st.defaultSide || "red";
+
+      const units = [];
+      const counters = [];
+
+      for (const uDef of st.units || []) {
+        const u = {
+          id: uDef.id,
+          name: uDef.name,
+          side: uDef.side,
+          color: uDef.color,
+          isSecurityCorps: Boolean(uDef.isSecurityCorps),
+          cubes: uDef.cubes,
+          maxCubes: this.getMaxCubes(uDef.color, uDef.isSecurityCorps),
+          leaders: [...(uDef.leaders || [])],
+          hasBaggage: Boolean(uDef.hasBaggage),
+          isHQ: Boolean(uDef.isHQ),
+          revealed: Boolean(uDef.startRevealed),
+          hex: uDef.realHex,
+          eliminated: false,
+          completed: false,
+          evasive: 0,
+          firstReconScored: false,
+        };
+        units.push(u);
+
+        const quota = this.getUnitQuota(u);
+        const seeds = uDef.seedHexes && uDef.seedHexes.length ? uDef.seedHexes : [u.hex];
+
+        if (!u.revealed) {
+          // Place 1 real counter + (quota - 1) blank counters
+          // For non-tutorial games, randomize which seed hex holds the real unit for replayability!
+          let chosenSeeds = seeds.slice(0, quota);
+          while (chosenSeeds.length < quota) chosenSeeds.push(u.hex);
+          if (sc.num !== 0 && chosenSeeds.length > 1) {
+            const swapIdx = Math.floor(this.rng() * chosenSeeds.length);
+            const tmp = chosenSeeds[0];
+            chosenSeeds[0] = chosenSeeds[swapIdx];
+            chosenSeeds[swapIdx] = tmp;
+          }
+          u.hex = chosenSeeds[0];
+          counters.push(this.makeCounter(u.side, u.color, chosenSeeds[0], true, u.id));
+          for (let i = 1; i < quota; i++) {
+            counters.push(this.makeCounter(u.side, u.color, chosenSeeds[i], false, null));
+          }
+        } else {
+          // Revealed at start (e.g., #00 tutorial 紅一軍團 starts revealed so player practices 【1. 隱匿佈霧】!)
+          // Any remaining quota blanks can be replenished when hiding
+        }
+      }
+
+      // Shuffle counter ordering so array order never leaks truth
+      this.shuffleArray(counters);
+
+      // Per-match random dynamic theater directives (skip on tutorial #00)
+      const redDir = sc.num === 0 ? null : RED_DIRECTIVES[Math.floor(this.rng() * RED_DIRECTIVES.length)];
+      const kmtDir = sc.num === 0 ? null : KMT_DIRECTIVES[Math.floor(this.rng() * KMT_DIRECTIVES.length)];
+
+      const brokenSet = new Set();
+      for (const pair of st.brokenFerries || []) {
+        if (Array.isArray(pair) && pair.length === 2) brokenSet.add(edgeKey(pair[0], pair[1]));
+      }
+
+      this.state = {
+        seed,
+        scenarioNum: sc.num,
+        scenario: sc,
+        mode,
+        playerSide,
+        hotseatViewer: st.initialInitiative || "red",
+        hotseatCurtain: false,
+        initiative: st.initialInitiative || "red",
+        failureCount: st.initialTally || 0,
+        actionCount: 0,
+        zhaxiDone: Boolean(st.zhaxiDone),
+        units,
+        counters,
+        scouts: {
+          red: [], // array of { id, hex }
+          kmt: [],
+        },
+        scoutCap: 3,
+        vp: { red: 0, kmt: 0 },
+        vpBreakdown: { red: [], kmt: [] },
+        directives: {
+          red: redDir ? { ...redDir, done: false } : null,
+          kmt: kmtDir ? { ...kmtDir, done: false } : null,
+        },
+        markers: {
+          boats: new Set(),
+          burnedFerries: brokenSet,
+          pontoonBridges: new Set(),
+          rvClaimed: new Set(),
+          cityClaimed: { red: new Set(), kmt: new Set() },
+          pillboxes: new Set(),
+        },
+        moveDraft: null,
+        pendingInitiative: null,
+        battle: null,
+        lastReconAnim: null,
+        lastCommentary: null,
+        ended: false,
+        winner: null,
+        endReason: "",
+        fullColorWipeCountByColor: { red: 0, black: 0, blue: 0, white: 0 },
+        stats: {
+          actionsByType: {},
+          reconTotal: { red: 0, kmt: 0 },
+          reconHits: { red: 0, kmt: 0 },
+          blanksSwept: { red: 0, kmt: 0 },
+          realsRevealed: { red: 0, kmt: 0 },
+          fullColorWipes: { red: 0, kmt: 0 },
+          battlesFought: 0,
+          siTriggered: 0,
+          siSucceeded: 0,
+          vforiTriggered: 0,
+          hidesUsed: { red: 0, kmt: 0 },
+        },
+        logs: [],
+      };
+
+      this.log(
+        "戰役開局",
+        this.state.initiative,
+        `進入 <b>${sc.code}《${sc.title}》</b>｜${this.state.initiative === "red" ? "紅方" : "藍方"}首握【主動權】！場上共有 <b>${counters.length}</b> 枚未翻開問號算子。`
+      );
+      if (this.state.directives.red && this.state.directives.kmt) {
+        this.log(
+          "動態任務",
+          "neutral",
+          `本局額外戰區目標｜紅方【${this.state.directives.red.title}（＋${this.state.directives.red.vp}分）】｜藍方【${this.state.directives.kmt.title}（＋${this.state.directives.kmt.vp}分）】`
+        );
+      }
+
+      this.emit();
+      return this.state;
+    }
+
+    makeCounter(side, color, hex, isReal, realUnitId) {
+      return {
+        id: `C-${this.counterSeq++}`,
+        side,
+        color,
+        hex,
+        isReal: Boolean(isReal),
+        realUnitId: isReal ? realUnitId : null,
+        intel: false,
+        lastMoveSteps: 0,
+        lastMoveCost: 0,
+        lastDeclaredId: null,
+        lastDeclaredName: "",
+      };
+    }
+
+    shuffleArray(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(this.rng() * (i + 1));
+        const tmp = arr[i];
+        arr[i] = arr[j];
+        arr[j] = tmp;
+      }
+    }
+
+    getUnit(id) {
+      return this.state ? this.state.units.find((u) => u.id === id) || null : null;
+    }
+
+    getCounter(id) {
+      return this.state ? this.state.counters.find((c) => c.id === id) || null : null;
+    }
+
+    getRealCounterForUnit(unitId) {
+      return this.state ? this.state.counters.find((c) => c.isReal && c.realUnitId === unitId) || null : null;
+    }
+
+    recordActionStat(name) {
+      if (!this.state) return;
+      this.state.actionCount++;
+      this.state.stats.actionsByType[name] = (this.state.stats.actionsByType[name] || 0) + 1;
+    }
+
+    addVP(side, pts, reason) {
+      if (!this.state || !pts) return;
+      this.state.vp[side] = (this.state.vp[side] || 0) + pts;
+      this.state.vpBreakdown[side].push({ pts, reason, step: this.state.actionCount });
+      this.log("勝利計分", side, `${side === "red" ? "紅方" : "藍方"}獲得 <b>＋${pts} 勝利分</b>（${reason}），累計 <b>${this.state.vp[side]}</b> 分。`);
+    }
+
+    log(tag, side, html, diceHtml = "") {
+      if (!this.state) return;
+      this.state.logs.unshift({
+        seq: this.logSeq++,
+        step: this.state.actionCount,
+        tag,
+        side,
+        html,
+        diceHtml,
+      });
+      if (this.state.logs.length > 260) this.state.logs.length = 260;
+    }
+
+    // ==================== ZERO-CHEAT PUBLIC VIEW SNAPSHOT ====================
+
+    /**
+     * 供零作弊電腦對手與單人玩家介面使用：
+     * 嚴格剔除敵方未翻開問號之 isReal 與 realUnitId，並隱藏敵方未翻開縱隊的真實座標 hex！
+     */
+    getPublicSnapshot(viewerSide) {
+      const st = this.state;
+      if (!st) return null;
+      const oppSide = viewerSide === "red" ? "kmt" : "red";
+
+      const friendlyUnits = st.units
+        .filter((u) => u.side === viewerSide)
+        .map((u) => ({
+          id: u.id,
+          name: u.name,
+          side: u.side,
+          color: u.color,
+          isSecurityCorps: u.isSecurityCorps,
+          cubes: u.cubes,
+          maxCubes: u.maxCubes,
+          mp: this.getUnitMP(u),
+          quota: this.getUnitQuota(u),
+          leaders: [...u.leaders],
+          revealed: u.revealed,
+          hex: u.hex,
+          eliminated: u.eliminated,
+          completed: u.completed,
+          evasive: u.evasive,
+          hasBaggage: u.hasBaggage,
+          isHQ: u.isHQ,
+        }));
+
+      const enemyUnitsPublic = st.units
+        .filter((u) => u.side === oppSide)
+        .map((u) => ({
+          id: u.id,
+          name: u.name,
+          side: u.side,
+          color: u.color,
+          isSecurityCorps: u.isSecurityCorps,
+          cubes: u.cubes,
+          mp: this.getUnitMP(u),
+          quota: this.getUnitQuota(u),
+          leaders: [...u.leaders],
+          revealed: u.revealed,
+          hex: u.revealed ? u.hex : null, // NEVER expose hidden enemy unit's hex!
+          eliminated: u.eliminated,
+          completed: u.completed,
+          evasive: u.evasive,
+        }));
+
+      const friendlyCounters = st.counters
+        .filter((c) => c.side === viewerSide)
+        .map((c) => ({ ...c }));
+
+      const enemyCountersPublic = st.counters
+        .filter((c) => c.side === oppSide)
+        .map((c) => ({
+          id: c.id,
+          side: c.side,
+          color: c.color,
+          hex: c.hex,
+          intel: c.intel,
+          lastMoveSteps: c.lastMoveSteps,
+          lastMoveCost: c.lastMoveCost,
+          lastDeclaredId: c.lastDeclaredId,
+          lastDeclaredName: c.lastDeclaredName,
+          // INTENTIONALLY NO isReal AND NO realUnitId!
+        }));
+
+      return {
+        scenarioNum: st.scenarioNum,
+        initiative: st.initiative,
+        failureCount: st.failureCount,
+        actionCount: st.actionCount,
+        zhaxiDone: st.zhaxiDone,
+        viewerSide,
+        vp: { ...st.vp },
+        directives: {
+          red: st.directives.red ? { ...st.directives.red } : null,
+          kmt: st.directives.kmt ? { ...st.directives.kmt } : null,
+        },
+        friendlyUnits,
+        enemyUnitsPublic,
+        friendlyCounters,
+        enemyCountersPublic,
+        scouts: {
+          red: st.scouts.red.map((s) => ({ ...s })),
+          kmt: st.scouts.kmt.map((s) => ({ ...s })),
+        },
+        scoutCap: st.scoutCap,
+        markers: {
+          boats: new Set(st.markers.boats),
+          burnedFerries: new Set(st.markers.burnedFerries),
+          rvClaimed: new Set(st.markers.rvClaimed),
+          cityClaimed: {
+            red: new Set(st.markers.cityClaimed.red),
+            kmt: new Set(st.markers.cityClaimed.kmt),
+          },
+        },
+        pendingInitiative: st.pendingInitiative ? { ...st.pendingInitiative } : null,
+        battle: st.battle ? { round: st.battle.round, phase: st.battle.phase, hexId: st.battle.hexId } : null,
+        ended: st.ended,
+      };
+    }
+
+    // ==================== CORE REVEAL & FULL-COLOR WIPE ====================
+
+    /**
+     * 翻開一個真實縱隊（由主動暴露或敵軍偵查觸發），並立即檢查【同色全真身暴露清場】！
+     */
+    revealRealUnit(unitId, reasonText = "") {
+      const u = this.getUnit(unitId);
+      if (!u || u.eliminated || u.completed) return { ok: false, wipedCount: 0 };
+      if (u.revealed) return { ok: true, alreadyRevealed: true, wipedCount: 0 };
+
+      // Remove its hidden real counter
+      const cIdx = this.state.counters.findIndex((c) => c.isReal && c.realUnitId === u.id);
+      if (cIdx >= 0) {
+        u.hex = this.state.counters[cIdx].hex;
+        this.state.counters.splice(cIdx, 1);
+      }
+      u.revealed = true;
+
+      if (reasonText) {
+        this.log(
+          "真身現形",
+          u.side,
+          `${reasonText}<b>${u.name}</b>（${u.leaders.join("、")}｜${u.cubes} 塊・移動力 ${this.getUnitMP(u)}）於 <b>${hexLabel(u.hex)}</b> 翻開暴露！`
+        );
+      }
+
+      const wipedCount = this.checkColorFullRevealWipe(u.color);
+      return { ok: true, wipedCount, unit: u };
+    }
+
+    /**
+     * 核心鐵律：唯有該顏色的全部存活真身同時翻開暴露時，才一次清除地圖上該色全部空白問號！
+     * 絕不波及其他顏色（紅全揭不清黑，藍全揭不清白）。
+     */
+    checkColorFullRevealWipe(color) {
+      const living = this.getColorLivingUnits(color);
+      const blanks = this.state.counters.filter((c) => c.color === color && !c.isReal);
+      if (blanks.length === 0) return 0;
+
+      const allRevealed = living.length === 0 || living.every((u) => u.revealed);
+      if (!allRevealed) return 0;
+
+      // Remove ALL blank counters of THIS color only!
+      this.state.counters = this.state.counters.filter((c) => !(c.color === color && !c.isReal));
+
+      const colorSide = COLOR_META[color].side;
+      const oppSide = colorSide === "red" ? "kmt" : "red";
+      this.state.stats.fullColorWipes[oppSide]++;
+
+      const wipeTimes = (this.state.fullColorWipeCountByColor[color] || 0) + 1;
+      this.state.fullColorWipeCountByColor[color] = wipeTimes;
+      const wipePts = wipeTimes === 1 ? 2 : 1;
+
+      this.log(
+        "全色清場",
+        oppSide,
+        `💥 <b>【全色迷霧崩盤】</b>${COLOR_META[color].name}全部存活真身皆已同時暴露！地圖上剩餘 <b>${blanks.length}</b> 枚${COLOR_META[color].short}色空白問號瞬間全數清除！（其他顏色問號不受影響）`
+      );
+      this.addVP(oppSide, wipePts, `全數揭破${COLOR_META[color].name}迷霧清場`);
+
+      // Check KMT special directive "wipe_red"
+      if (color === "red" && this.state.directives.kmt && !this.state.directives.kmt.done && this.state.directives.kmt.special === "wipe_red") {
+        this.state.directives.kmt.done = true;
+        this.addVP("kmt", this.state.directives.kmt.vp, `達成動態目標【${this.state.directives.kmt.title}】`);
+      }
+
+      return blanks.length;
+    }
+
+    // ==================== ACTION 1: 隱匿佈霧 ====================
+
+    canHideOrReplenish(unitId) {
+      const st = this.state;
+      if (!st || st.ended || st.battle || st.pendingInitiative || st.moveDraft) return false;
+      const u = this.getUnit(unitId);
+      if (!u || u.side !== st.initiative || u.eliminated || u.completed) return false;
+      if (u.revealed) return true;
+      return this.getColorMissingBlanks(u.color) > 0;
+    }
+
+    /**
+     * 【1. 隱匿佈霧】：
+     *  - 若目標縱隊已暴露，將其翻回問號面置於原格；
+     *  - 同時於【同格】補齊該色尚缺的空白問號（至該色總額上限）；
+     *  - 保留主動權！
+     */
+    actionHideAndFog(unitId) {
+      const st = this.state;
+      if (!this.canHideOrReplenish(unitId)) {
+        return { ok: false, msg: "目前無法執行【1. 隱匿佈霧】（須於己方主動權、選擇暴露真身或有缺額問號之同色縱隊）。" };
+      }
+      const u = this.getUnit(unitId);
+      const wasRevealed = u.revealed;
+
+      if (wasRevealed) {
+        u.revealed = false;
+        st.counters.push(this.makeCounter(u.side, u.color, u.hex, true, u.id));
+      }
+
+      // Replenish missing same-color blanks DIRECTLY ON THE SAME HEX (同格!)
+      const missing = this.getColorMissingBlanks(u.color);
+      for (let i = 0; i < missing; i++) {
+        st.counters.push(this.makeCounter(u.side, u.color, u.hex, false, null));
+      }
+
+      // Shuffle counter ordering in this hex so opponent cannot track which slot is real!
+      const inHex = st.counters.filter((c) => c.hex === u.hex && c.color === u.color);
+      const others = st.counters.filter((c) => !(c.hex === u.hex && c.color === u.color));
+      this.shuffleArray(inHex);
+      st.counters = [...others, ...inHex];
+
+      this.recordActionStat("hide");
+      st.stats.hidesUsed[u.side]++;
+
+      const totalNow = this.getColorActiveCounters(u.color).length;
+      this.log(
+        "隱匿佈霧",
+        u.side,
+        wasRevealed
+          ? `🌫 <b>${COLOR_META[u.color].name}</b> 於 <b>${hexLabel(u.hex)}</b> 將暴露真身重新蓋回問號面，並於同格補放 <b>${missing}</b> 枚空白問號（該色現共 ${totalNow} 枚問號），<b>保留主動權</b>！`
+          : `🌫 <b>${COLOR_META[u.color].name}</b> 於 <b>${hexLabel(u.hex)}</b> 同格增補 <b>${missing}</b> 枚空白問號（該色現共 ${totalNow} 枚問號），<b>保留主動權</b>！`
+      );
+      this.emit();
+      return { ok: true, wasRevealed, addedBlanks: missing, hex: u.hex };
+    }
+
+    // ==================== ACTION 2: 行軍移動（宣告同縱隊集體移動） ====================
+
+    getDeclarableUnitsForColor(side, color) {
+      if (!this.state) return [];
+      return this.state.units.filter((u) => u.side === side && u.color === color && !u.eliminated && !u.completed);
+    }
+
+    /**
+     * 開啟互動式行軍草稿：
+     *  - 玩家選定顏色系（紅／黑／藍／白）與宣告之存活同色縱隊（declaredUnitId）
+     *  - 可逐枚或整批移動該色問號（與同色已暴露真身），移動完畢點「確認完成行軍」立即交換主動權！
+     */
+    beginMoveDraft(color, declaredUnitId) {
+      const st = this.state;
+      if (!st || st.ended || st.battle || st.pendingInitiative || st.moveDraft) {
+        return { ok: false, msg: "目前無法開始行軍移動。" };
+      }
+      const side = st.initiative;
+      const decl = this.getUnit(declaredUnitId);
+      if (!decl || decl.side !== side || decl.color !== color || decl.eliminated || decl.completed) {
+        return { ok: false, msg: "必須宣告一支場上仍存活的同色縱隊！" };
+      }
+      const declMP = this.getUnitMP(decl);
+
+      // Snapshot movable tokens of this color (both hidden counters & revealed units)
+      const tokens = {};
+      for (const c of st.counters.filter((x) => x.side === side && x.color === color)) {
+        const realU = c.isReal ? this.getUnit(c.realUnitId) : null;
+        const trueMP = realU ? Math.min(declMP, this.getUnitMP(realU)) : declMP;
+        tokens[c.id] = {
+          kind: "counter",
+          id: c.id,
+          color,
+          isSecurityCorps: realU ? realU.isSecurityCorps : decl.isSecurityCorps,
+          origHex: c.hex,
+          curHex: c.hex,
+          path: [c.hex],
+          spent: 0,
+          declaredMP: declMP,
+          trueMP,
+          riverRolled: false,
+          riverRollVal: null,
+          scoutFlagged: false,
+        };
+      }
+      for (const u of st.units.filter((x) => x.side === side && x.color === color && x.revealed && !x.eliminated && !x.completed)) {
+        const uMP = this.getUnitMP(u);
+        tokens[`U:${u.id}`] = {
+          kind: "unit",
+          id: `U:${u.id}`,
+          unitId: u.id,
+          color,
+          isSecurityCorps: u.isSecurityCorps,
+          origHex: u.hex,
+          curHex: u.hex,
+          path: [u.hex],
+          spent: 0,
+          declaredMP: uMP,
+          trueMP: uMP,
+          riverRolled: false,
+          riverRollVal: null,
+          scoutFlagged: false,
+        };
+      }
+
+      const tokenIds = Object.keys(tokens);
+      if (tokenIds.length === 0) return { ok: false, msg: "該顏色目前沒有可移動的算子。" };
+
+      st.moveDraft = {
+        side,
+        color,
+        declaredUnitId: decl.id,
+        declaredName: decl.name,
+        declaredMP: declMP,
+        selectedTokenId: tokenIds[0],
+        tokens,
+      };
+      this.emit();
+      return { ok: true, draft: st.moveDraft };
+    }
+
+    selectMoveToken(tokenId) {
+      if (!this.state || !this.state.moveDraft) return { ok: false };
+      if (!this.state.moveDraft.tokens[tokenId]) return { ok: false };
+      this.state.moveDraft.selectedTokenId = tokenId;
+      this.emit();
+      return { ok: true };
+    }
+
+    getMoveTokenBudget(tok) {
+      if (tok.riverRolled && tok.riverRollVal != null) {
+        return Math.min(tok.trueMP, tok.riverRollVal);
+      }
+      return tok.trueMP;
+    }
+
+    getReachableNextHexes(tokenId) {
+      const draft = this.state && this.state.moveDraft;
+      if (!draft) return [];
+      const tok = draft.tokens[tokenId];
+      if (!tok) return [];
+      const h = HEXES[tok.curHex];
+      if (!h) return [];
+      const budget = this.getMoveTokenBudget(tok);
+      const out = [];
+      for (const nb of h.nb || []) {
+        const leg = this.checkStepLegality(draft.side, tok.curHex, nb);
+        if (!leg.ok) continue;
+        const cost = this.getStepMoveCost(tok.color, tok.isSecurityCorps, tok.curHex, nb);
+        // Allow stepping into unbridged Chishui river if not yet rolled (roll determines remaining budget) or within budget
+        if (leg.unbridgedRiver && !tok.riverRolled) {
+          out.push({ hex: nb, cost, unbridgedRiver: true, ferry: leg.ferry });
+        } else if (roundHalf(tok.spent + cost) <= budget) {
+          out.push({ hex: nb, cost, unbridgedRiver: false, ferry: leg.ferry });
+        }
+      }
+      return out;
+    }
+
+    stepMoveToken(tokenId, toHex) {
+      const st = this.state;
+      const draft = st && st.moveDraft;
+      if (!draft) return { ok: false, msg: "尚未啟動行軍草稿。" };
+      const tok = draft.tokens[tokenId];
+      if (!tok) return { ok: false, msg: "找不到該行軍算子。" };
+
+      // Undo last step if clicking previous hex
+      if (tok.path.length >= 2 && tok.path[tok.path.length - 2] === toHex) {
+        const popped = tok.path.pop();
+        const prev = tok.path[tok.path.length - 1];
+        const refund = this.getStepMoveCost(tok.color, tok.isSecurityCorps, prev, popped);
+        tok.spent = Math.max(0, roundHalf(tok.spent - refund));
+        tok.curHex = prev;
+        this.emit();
+        return { ok: true, undone: true };
+      }
+
+      const leg = this.checkStepLegality(draft.side, tok.curHex, toHex);
+      if (!leg.ok) return { ok: false, msg: leg.reason };
+
+      const cost = this.getStepMoveCost(tok.color, tok.isSecurityCorps, tok.curHex, toHex);
+      if (leg.unbridgedRiver && !tok.riverRolled) {
+        const roll = this.d6();
+        tok.riverRolled = true;
+        tok.riverRollVal = roll;
+        const cap = Math.min(tok.trueMP, roll);
+        if (roundHalf(tok.spent + cost) > cap) {
+          this.log(
+            "赤水涉水",
+            draft.side,
+            `🌊 無橋涉渡赤水河擲單顆六面骰 <b>${roll} 點</b>（可用上限 ${cap} 點），水急難渡無法前進至 ${hexLabel(toHex)}！`,
+            renderDiceStripHtml([{ color: draft.side === "red" ? "red" : "blue", value: roll }])
+          );
+          this.emit();
+          return { ok: false, msg: `無橋涉水擲出 ${roll} 點，移動力不足以跨越此河段！` };
+        }
+        this.log(
+          "赤水涉水",
+          draft.side,
+          `🌊 無橋涉渡赤水河擲單顆六面骰 <b>${roll} 點</b>（本枚本輪移動力上限 ${cap} 點）！`,
+          renderDiceStripHtml([{ color: draft.side === "red" ? "red" : "blue", value: roll }])
+        );
+      }
+
+      const budget = this.getMoveTokenBudget(tok);
+      if (roundHalf(tok.spent + cost) > budget) {
+        return {
+          ok: false,
+          msg: `移動力不足（已耗 ${fmtMP(tok.spent)} ＋ 本步 ${fmtMP(cost)} ＞ 上限 ${fmtMP(budget)} 點）！`,
+        };
+      }
+
+      tok.path.push(toHex);
+      tok.curHex = toHex;
+      tok.spent = roundHalf(tok.spent + cost);
+
+      // Enemy scout detection on pass-through!
+      const oppSide = draft.side === "red" ? "kmt" : "red";
+      if (st.scouts[oppSide].some((s) => s.hex === toHex)) {
+        tok.scoutFlagged = true;
+      }
+
+      this.emit();
+      return { ok: true, curHex: toHex, spent: tok.spent, remaining: roundHalf(budget - tok.spent) };
+    }
+
+    /**
+     * 集體一鍵推進行軍（給玩家「同格多枚問號一起跟走同一目標」的便利按鈕！）
+     */
+    stepMoveStackTogether(fromHex, toHex) {
+      const draft = this.state && this.state.moveDraft;
+      if (!draft) return { ok: false, msg: "尚未啟動行軍草稿。" };
+      const stack = Object.values(draft.tokens).filter((t) => t.curHex === fromHex);
+      let moved = 0;
+      let lastErr = "";
+      for (const tok of stack) {
+        const r = this.stepMoveToken(tok.id, toHex);
+        if (r.ok) moved++;
+        else lastErr = r.msg;
+      }
+      if (moved === 0) return { ok: false, msg: lastErr || "此堆疊無法移動至該格。" };
+      return { ok: true, moved };
+    }
+
+    cancelMoveDraft() {
+      if (!this.state || !this.state.moveDraft) return { ok: false };
+      this.state.moveDraft = null;
+      this.emit();
+      return { ok: true };
+    }
+
+    /**
+     * 確認完成【2. 行軍移動】：
+     *  - 套用所有已移動算子之新位置（走進敵方問號格絕不自動翻牌！）
+     *  - 記錄公開的移動步數與宣告縱隊供雙方推理
+     *  - 移動結束後立即【交換主動權】！
+     */
+    commitMoveDraft() {
+      const st = this.state;
+      const draft = st && st.moveDraft;
+      if (!draft) return { ok: false, msg: "沒有進行中的行軍草稿。" };
+
+      let movedCounters = 0;
+      let movedUnits = 0;
+      let scoutSpotted = 0;
+
+      for (const tok of Object.values(draft.tokens)) {
+        if (tok.curHex === tok.origHex) continue;
+        if (tok.kind === "counter") {
+          const c = this.getCounter(tok.id);
+          if (c) {
+            c.hex = tok.curHex;
+            c.lastMoveSteps = tok.path.length - 1;
+            c.lastMoveCost = tok.spent;
+            c.lastDeclaredId = draft.declaredUnitId;
+            c.lastDeclaredName = draft.declaredName;
+            if (tok.scoutFlagged) {
+              c.intel = true;
+              scoutSpotted++;
+            }
+            if (c.isReal && c.realUnitId) {
+              const ru = this.getUnit(c.realUnitId);
+              if (ru) ru.hex = tok.curHex;
+            }
+            movedCounters++;
+          }
+        } else {
+          const u = this.getUnit(tok.unitId);
+          if (u) {
+            u.hex = tok.curHex;
+            movedUnits++;
+          }
+        }
+      }
+
+      if (movedCounters === 0 && movedUnits === 0) {
+        return { ok: false, msg: "尚未移動任何算子！請先點擊目標相鄰格移動，或按「取消」。" };
+      }
+
+      // Shuffle counter array slightly so ordering never reveals identity
+      this.shuffleArray(st.counters);
+
+      const totalMoved = movedCounters + movedUnits;
+      const colorName = COLOR_META[draft.color].name;
+      const side = draft.side;
+      st.moveDraft = null;
+
+      this.recordActionStat("move");
+      this.log(
+        "行軍移動",
+        side,
+        `🥾 <b>${colorName}</b> 宣告以「<b>${draft.declaredName}</b>（移動力 ${draft.declaredMP}）」步調調動 <b>${totalMoved}</b> 枚算子完成行軍${
+          scoutSpotted > 0 ? `（其中 <b>${scoutSpotted}</b> 枚遭敵偵察兵截獲掛上「情報」標記！）` : ""
+        }，<b>交換主動權</b>！`
+      );
+
+      this.handoverInitiative("行軍移動結束，主動權移交對手");
+      return { ok: true, totalMoved, scoutSpotted };
+    }
+
+    /**
+     * 給電腦對手與自動化測試用的單次原子行軍指令：
+     * movePlans = [{ tokenId, path: [hex1, hex2, ...] }, ...]
+     */
+    executeMovePlan(color, declaredUnitId, movePlans) {
+      const r0 = this.beginMoveDraft(color, declaredUnitId);
+      if (!r0.ok) return r0;
+      for (const plan of movePlans || []) {
+        for (const h of plan.path || []) {
+          const r = this.stepMoveToken(plan.tokenId, h);
+          if (!r.ok) break;
+        }
+      }
+      const res = this.commitMoveDraft();
+      if (!res.ok) this.cancelMoveDraft();
+      return res;
+    }
+
+    // ==================== ACTION 3: 整編／會合（須暴露真身） ====================
+
+    actionSplitUnit(unitId, splitCubes, newName) {
+      const st = this.state;
+      if (!st || st.ended || st.battle || st.pendingInitiative || st.moveDraft) {
+        return { ok: false, msg: "目前無法執行拆分。" };
+      }
+      const u = this.getUnit(unitId);
+      if (!u || u.side !== st.initiative || u.eliminated || u.completed) {
+        return { ok: false, msg: "找不到合法己方縱隊。" };
+      }
+      const amt = Math.floor(Number(splitCubes) || 0);
+      if (amt < 1 || amt >= u.cubes) {
+        return { ok: false, msg: "拆分木塊數須介於 1 至現有木塊減 1 之間。" };
+      }
+      // Rule: MUST reveal real unit to split!
+      this.revealRealUnit(u.id, "執行【拆分縱隊】主動亮牌：");
+      u.cubes -= amt;
+
+      const subIdx = st.units.filter((x) => x.color === u.color).length + 1;
+      const newUnit = {
+        id: `${u.id}-S${subIdx}`,
+        name: newName || `${u.name}分隊`,
+        side: u.side,
+        color: u.color,
+        isSecurityCorps: u.isSecurityCorps,
+        cubes: amt,
+        maxCubes: u.maxCubes,
+        leaders: u.leaders.length > 1 ? [u.leaders.pop()] : [],
+        hasBaggage: false,
+        isHQ: false,
+        revealed: true,
+        hex: u.hex,
+        eliminated: false,
+        completed: false,
+        evasive: 0,
+      };
+      st.units.push(newUnit);
+
+      this.recordActionStat("reorg");
+      this.log(
+        "整編拆分",
+        u.side,
+        `✂ <b>${u.name}</b> 於 <b>${hexLabel(u.hex)}</b> 拆分出 <b>${newUnit.name}</b>（${amt} 塊・移動力 ${this.getUnitMP(newUnit)}），本隊餘 ${u.cubes} 塊（移動力 ${this.getUnitMP(u)}），保留主動權！`
+      );
+      this.emit();
+      return { ok: true, newUnit };
+    }
+
+    actionMergeUnits(fromUnitId, toUnitId, transferCubes = null) {
+      const st = this.state;
+      if (!st || st.ended || st.battle || st.pendingInitiative || st.moveDraft) {
+        return { ok: false, msg: "目前無法執行合併調撥。" };
+      }
+      const a = this.getUnit(fromUnitId);
+      const b = this.getUnit(toUnitId);
+      if (!a || !b || a.id === b.id || a.side !== st.initiative || b.side !== st.initiative || a.color !== b.color) {
+        return { ok: false, msg: "僅限同格同色之己方縱隊可合併或調撥木塊。" };
+      }
+      if (a.eliminated || b.eliminated || a.completed || b.completed || a.hex !== b.hex) {
+        return { ok: false, msg: "兩支縱隊必須位於同一六角格內！" };
+      }
+      // Rule: MUST reveal BOTH real units to merge/transfer!
+      this.revealRealUnit(a.id, "執行【合併調撥】主動亮牌：");
+      this.revealRealUnit(b.id, "執行【合併調撥】主動亮牌：");
+
+      const amt = transferCubes == null ? a.cubes : Math.max(1, Math.min(a.cubes, Math.floor(transferCubes)));
+      const maxB = this.getMaxCubes(b.color, b.isSecurityCorps);
+      if (b.cubes + amt > maxB) {
+        return { ok: false, msg: `目標縱隊木塊上限為 ${maxB} 塊，無法超額併入。` };
+      }
+      a.cubes -= amt;
+      b.cubes += amt;
+      if (a.cubes <= 0) {
+        a.eliminated = true;
+        for (const ln of a.leaders) if (!b.leaders.includes(ln)) b.leaders.push(ln);
+      }
+
+      // Trim excess blank counters if quota shrunk
+      this.trimExcessBlanksForColor(b.color);
+      this.checkColorFullRevealWipe(b.color);
+
+      this.recordActionStat("reorg");
+      this.log(
+        "整編會合",
+        b.side,
+        `🤝 於 <b>${hexLabel(b.hex)}</b> 將 <b>${a.name}</b> ${amt} 塊調撥併入 <b>${b.name}</b>（現 ${b.cubes} 塊・移動力 ${this.getUnitMP(b)}），保留主動權！`
+      );
+      this.emit();
+      return { ok: true };
+    }
+
+    actionSpecialReorg(unitId, kind, edgeOrHex = null) {
+      const st = this.state;
+      if (!st || st.ended || st.battle || st.pendingInitiative || st.moveDraft) {
+        return { ok: false, msg: "目前無法執行整編。" };
+      }
+      const u = this.getUnit(unitId);
+      if (!u || u.side !== st.initiative || u.eliminated || u.completed) {
+        return { ok: false, msg: "找不到合法己方縱隊。" };
+      }
+
+      if (kind === "boats") {
+        // Seize boats on an adjacent locked breakout ferry edge
+        const h = HEXES[u.hex];
+        let targetEk = edgeOrHex;
+        if (!targetEk) {
+          for (const nb of h.nb || []) {
+            const ek = edgeKey(u.hex, nb);
+            if (FERRIES[ek] && FERRIES[ek].breakout && !st.markers.boats.has(ek)) {
+              targetEk = ek;
+              break;
+            }
+          }
+        }
+        if (!targetEk || !FERRIES[targetEk]) return { ok: false, msg: "所在格旁沒有待奪取之封江渡口。" };
+        this.revealRealUnit(u.id, "執行【奪取渡船】主動亮牌：");
+        st.markers.boats.add(targetEk);
+        this.recordActionStat("reorg");
+        this.log("奪取渡船", u.side, `⛵ <b>${u.name}</b> 於 <b>${FERRIES[targetEk].name}</b> 奇襲奪船成功，開放紅軍跨江渡口！`);
+        this.promptInitiative("SI", "奪取渡船後對手可發動奪權");
+        return { ok: true };
+      }
+
+      if (kind === "zhaxi") {
+        if (st.zhaxiDone || u.side !== "red" || u.hex !== "1206") {
+          return { ok: false, msg: "須由紅軍縱隊進抵 1206 扎西且尚未整編方可執行。" };
+        }
+        this.revealRealUnit(u.id, "執行【扎西整編】主動亮牌：");
+        st.zhaxiDone = true;
+        for (const ru of st.units) if (ru.side === "red") ru.hasBaggage = false;
+        this.recordActionStat("reorg");
+        this.log("扎西整編", "red", `🚩 <b>【扎西整編完成】</b>永久卸除大搬家輜重，紅軍全線恢復輕裝高速移動力！`);
+        this.addVP("red", 2, "達成扎西整編里程碑");
+        this.promptInitiative("SI", "扎西整編後對手可發動奪權");
+        return { ok: true };
+      }
+
+      return { ok: false, msg: "未知的整編項目。" };
+    }
+
+    trimExcessBlanksForColor(color) {
+      const cap = this.getColorQuotaTotal(color);
+      const revealed = this.getColorRevealedUnits(color).length;
+      const cur = this.getColorActiveCounters(color);
+      let excess = cur.length + revealed - cap;
+      while (excess > 0) {
+        const idx = this.state.counters.findIndex((c) => c.color === color && !c.isReal);
+        if (idx < 0) break;
+        this.state.counters.splice(idx, 1);
+        excess--;
+      }
+    }
+
+    // ==================== ACTION 4 / 6 / 7: 三種統一偵查表（單格修正，目標 ≥ 9） ====================
+
+    /**
+     * 計算單格偵查修正（嚴格遵循使用者拍板公式！）：
+     *  - 敵方問號修正：單格 1 敵問號 +3，每多 1 個 -1，負修正封頂 -3（即 Math.max(-3, 4 - enemyHiddenInHex)）
+     *  - 己方協同加值：同格每有 1 枚己方算子（問號或真身）即 +1
+     *  - 情報標記：+2
+     *  - 同格偵察兵：+1
+     *  - 表一（實兵／情報偵查）：國軍空軍覆蓋 +1、山霧格 -1
+     *  - 表二（空軍高空偵照）：免進同格，高山密林（lv >= 4）-1
+     *  - 表三（黑游擊／白保安團滲透偵查）：地形馴染 +1，完全無視山霧減值！
+     */
+    computeReconModifiers(side, targetCounter, tableKind = "ground") {
+      const st = this.state;
+      const hexId = targetCounter.hex;
+      const oppSide = side === "red" ? "kmt" : "red";
+      const h = HEXES[hexId];
+
+      const enemyHiddenInHex = st.counters.filter((c) => c.side === oppSide && c.hex === hexId).length;
+      const enemyMod = Math.max(-3, 4 - enemyHiddenInHex);
+
+      const friendlyCountersInHex = st.counters.filter((c) => c.side === side && c.hex === hexId).length;
+      const friendlyRealsInHex = st.units.filter((u) => u.side === side && u.revealed && !u.eliminated && !u.completed && u.hex === hexId).length;
+      const friendlyInHex = friendlyCountersInHex + friendlyRealsInHex;
+
+      const intelMod = targetCounter.intel ? 2 : 0;
+      const scoutMod = st.scouts[side].some((s) => s.hex === hexId) ? 1 : 0;
+
+      let airMod = 0;
+      let terrainMod = 0;
+      let infiltratorMod = 0;
+      const parts = [];
+
+      parts.push(`單格${enemyHiddenInHex}敵問號 ${enemyMod >= 0 ? "+" : ""}${enemyMod}`);
+      if (friendlyInHex > 0) parts.push(`同格${friendlyInHex}枚己方算子 +${friendlyInHex}`);
+      if (intelMod > 0) parts.push(`情報標記 +${intelMod}`);
+      if (scoutMod > 0) parts.push(`偵察兵 +${scoutMod}`);
+
+      if (tableKind === "ground") {
+        if (side === "kmt" && h && !h.fog && this.isWithinAirRange(hexId)) {
+          airMod = 1;
+          parts.push("空軍支援 +1");
+        }
+        if (h && h.fog) {
+          terrainMod = -1;
+          parts.push("山霧 -1");
+        }
+      } else if (tableKind === "air") {
+        if (h && h.lv >= 4) {
+          terrainMod = -1;
+          parts.push("高山密林 -1");
+        }
+      } else if (tableKind === "infiltrate") {
+        infiltratorMod = 1;
+        parts.push("地形馴染 +1（無視山霧）");
+      }
+
+      const totalMod = enemyMod + friendlyInHex + intelMod + scoutMod + airMod + terrainMod + infiltratorMod;
+      return {
+        enemyHiddenInHex,
+        enemyMod,
+        friendlyInHex,
+        intelMod,
+        scoutMod,
+        airMod,
+        terrainMod,
+        infiltratorMod,
+        totalMod,
+        summary: parts.join("、"),
+      };
+    }
+
+    getLegalGroundReconTargets(side) {
+      const st = this.state;
+      if (!st) return [];
+      const oppSide = side === "red" ? "kmt" : "red";
+      const friendlyHexes = new Set([
+        ...st.counters.filter((c) => c.side === side).map((c) => c.hex),
+        ...st.units.filter((u) => u.side === side && u.revealed && !u.eliminated && !u.completed).map((u) => u.hex),
+      ]);
+      return st.counters.filter((c) => c.side === oppSide && (friendlyHexes.has(c.hex) || c.intel));
+    }
+
+    getLegalAirReconTargets() {
+      const st = this.state;
+      if (!st) return [];
+      return st.counters.filter((c) => c.side === "red" && HEXES[c.hex] && !HEXES[c.hex].fog && this.isWithinAirRange(c.hex));
+    }
+
+    getLegalAirStrikeTargets() {
+      const st = this.state;
+      if (!st) return [];
+      return st.units.filter(
+        (u) => u.side === "red" && u.revealed && !u.eliminated && !u.completed && HEXES[u.hex] && !HEXES[u.hex].fog && this.isWithinAirRange(u.hex)
+      );
+    }
+
+    getLegalInfiltrateTargets(side) {
+      const st = this.state;
+      if (!st) return [];
+      const oppSide = side === "red" ? "kmt" : "red";
+      // Hexes with a Black Guerrilla (for Red) or White 地方保安團 (for KMT)
+      const infilHexes = new Set();
+      if (side === "red") {
+        for (const c of st.counters) if (c.color === "black") infilHexes.add(c.hex);
+        for (const u of st.units) if (u.color === "black" && u.revealed && !u.eliminated && !u.completed) infilHexes.add(u.hex);
+      } else {
+        const hasSec = st.units.some((u) => u.isSecurityCorps && !u.eliminated && !u.completed);
+        if (hasSec) {
+          for (const c of st.counters) if (c.color === "white") infilHexes.add(c.hex);
+          for (const u of st.units) if (u.isSecurityCorps && u.revealed && !u.eliminated && !u.completed) infilHexes.add(u.hex);
+        }
+      }
+      return st.counters.filter((c) => c.side === oppSide && infilHexes.has(c.hex));
+    }
+
+    /**
+     * 統一執行三張偵查表（表一 ground / 表二 air / 表三 infiltrate）
+     */
+    executeRecon(targetCounterId, tableKind = "ground") {
+      const st = this.state;
+      if (!st || st.ended || st.battle || st.pendingInitiative || st.moveDraft) {
+        return { ok: false, msg: "目前無法執行偵查。" };
+      }
+      const side = st.initiative;
+      const target = this.getCounter(targetCounterId);
+      if (!target || target.side === side) {
+        return { ok: false, msg: "找不到合法的敵方問號目標。" };
+      }
+
+      if (tableKind === "ground") {
+        if (!this.getLegalGroundReconTargets(side).some((c) => c.id === target.id)) {
+          return { ok: false, msg: "須與敵方問號同格，或該敵方問號已掛上「情報」標記方可發動【4. 偵查掃雷】！" };
+        }
+      } else if (tableKind === "air") {
+        if (side !== "kmt" || !this.getLegalAirReconTargets().some((c) => c.id === target.id)) {
+          return { ok: false, msg: "空軍偵照僅限國軍五座機場 3 格內之非山霧敵方問號！" };
+        }
+      } else if (tableKind === "infiltrate") {
+        if (!this.getLegalInfiltrateTargets(side).some((c) => c.id === target.id)) {
+          return { ok: false, msg: "須由黑游擊隊（紅方）或白地方保安團（藍方）同格方可發動滲透偵查！" };
+        }
+      }
+
+      const mod = this.computeReconModifiers(side, target, tableKind);
+      const roll = this.roll2d6();
+      const natDouble6 = roll.red === 6 && roll.blue === 6;
+      const rawTotal = roll.sum + mod.totalMod;
+      const finalTotal = natDouble6 ? Math.max(11, rawTotal) : rawTotal;
+      const diceHtml = renderDiceStripHtml([
+        { color: "red", value: roll.red },
+        { color: "blue", value: roll.blue },
+      ]);
+
+      const tableTitle =
+        tableKind === "air" ? "空軍高空偵照表" : tableKind === "infiltrate" ? "游擊／保安團滲透偵查表" : "實兵／情報偵查表";
+
+      this.recordActionStat(tableKind === "air" ? "air_recon" : tableKind === "infiltrate" ? "infiltrate" : "recon");
+      st.stats.reconTotal[side]++;
+
+      let outcome = "fail";
+      let flippedReal = null;
+      let flippedBlank = false;
+      let wipedCount = 0;
+      const hexId = target.hex;
+      const targetColor = target.color;
+
+      if (finalTotal >= 9) {
+        st.stats.reconHits[side]++;
+        outcome = finalTotal >= 11 ? "crit" : "hit";
+
+        if (target.isReal) {
+          const rev = this.revealRealUnit(target.realUnitId, "");
+          flippedReal = rev.unit;
+          wipedCount = rev.wipedCount || 0;
+          st.stats.realsRevealed[side]++;
+          if (flippedReal && !flippedReal.firstReconScored) {
+            flippedReal.firstReconScored = true;
+            this.addVP(side, 1, `首次偵破敵方真身【${flippedReal.name}】`);
+          }
+          this.log(
+            tableKind === "air" ? "空軍偵照" : "偵查掃雷",
+            side,
+            `🎯 【${tableTitle}】於 <b>${hexLabel(hexId)}</b> 擲出 <b>${roll.sum}</b>（${mod.summary} ＝ <b>${finalTotal}</b>${
+              natDouble6 ? "・天然雙六必中" : ""
+            }）➔ <b>${outcome === "crit" ? "精準識破" : "查明虛實"}！</b>翻出敵方真實縱隊 <b>${flippedReal.name}</b>（${flippedReal.cubes} 塊）！${
+              outcome === "crit" ? "<b>保留主動權！</b>" : "雙方進入<b>爭奪主動權（爭權）</b>！"
+            }`,
+            diceHtml
+          );
+        } else {
+          // Blank decoy removed!
+          flippedBlank = true;
+          st.counters = st.counters.filter((c) => c.id !== target.id);
+          st.stats.blanksSwept[side]++;
+          this.log(
+            tableKind === "air" ? "空軍偵照" : "偵查掃雷",
+            side,
+            `💨 【${tableTitle}】於 <b>${hexLabel(hexId)}</b> 擲出 <b>${roll.sum}</b>（${mod.summary} ＝ <b>${finalTotal}</b>${
+              natDouble6 ? "・天然雙六必中" : ""
+            }）➔ 翻開該枚${COLOR_META[targetColor].short}色問號為 <b>【空白疑兵】</b>，立即撤除！${
+              outcome === "crit" ? "<b>保留主動權！</b>" : "雙方進入<b>爭奪主動權（爭權）</b>！"
+            }`,
+            diceHtml
+          );
+        }
+
+        // Check KMT recon2 directive
+        if (
+          side === "kmt" &&
+          st.directives.kmt &&
+          !st.directives.kmt.done &&
+          st.directives.kmt.special === "recon2" &&
+          st.stats.reconHits.kmt >= 2 &&
+          st.units.some((u) => u.side === "kmt" && u.revealed && !u.eliminated && u.hex === "1610")
+        ) {
+          st.directives.kmt.done = true;
+          this.addVP("kmt", st.directives.kmt.vp, `達成動態目標【${st.directives.kmt.title}】`);
+        }
+
+        st.lastReconAnim = {
+          seq: this.logSeq,
+          hexId,
+          side,
+          tableTitle,
+          outcome,
+          flippedBlank,
+          flippedRealName: flippedReal ? flippedReal.name : null,
+          wipedCount,
+          roll,
+          finalTotal,
+          modSummary: mod.summary,
+        };
+
+        this.checkEndConditions();
+        if (!st.ended) {
+          if (outcome === "hit") {
+            this.promptInitiative("VforI", "偵查查明虛實後雙方爭奪主動權");
+          } else {
+            this.emit();
+          }
+        }
+      } else if (finalTotal >= 7) {
+        outcome = "intel";
+        target.intel = true;
+        st.lastReconAnim = {
+          seq: this.logSeq,
+          hexId,
+          side,
+          tableTitle,
+          outcome,
+          flippedBlank: false,
+          flippedRealName: null,
+          wipedCount: 0,
+          roll,
+          finalTotal,
+          modSummary: mod.summary,
+        };
+        this.log(
+          tableKind === "air" ? "空軍偵照" : "偵查掃雷",
+          side,
+          `🔎 【${tableTitle}】於 <b>${hexLabel(hexId)}</b> 擲出 <b>${roll.sum}</b>（${mod.summary} ＝ <b>${finalTotal}</b>）➔ <b>截獲線索！</b>雖未翻開，已於該問號掛上「<b>情報</b>」標記（下次偵查 ＋2），對手可發動奪權！`,
+          diceHtml
+        );
+        this.promptInitiative("SI", "偵查掛上情報標記後對手可發動奪權");
+      } else {
+        outcome = "fail";
+        st.failureCount++;
+        st.lastReconAnim = {
+          seq: this.logSeq,
+          hexId,
+          side,
+          tableTitle,
+          outcome,
+          flippedBlank: false,
+          flippedRealName: null,
+          wipedCount: 0,
+          roll,
+          finalTotal,
+          modSummary: mod.summary,
+        };
+        this.log(
+          tableKind === "air" ? "空軍偵照" : "偵查掃雷",
+          side,
+          `🌫 【${tableTitle}】於 <b>${hexLabel(hexId)}</b> 擲出 <b>${roll.sum}</b>（${mod.summary} ＝ <b>${finalTotal}</b>）➔ <b>撲空失利</b>！失敗計數升至 <b>${st.failureCount}</b>，對手可發動奪權！`,
+          diceHtml
+        );
+        this.promptInitiative("SI", "偵查失利，對手可發動奪權");
+      }
+
+      return { ok: true, outcome, roll, finalTotal, mod, flippedBlank, flippedReal, wipedCount };
+    }
+
+    actionAirStrike(targetUnitId) {
+      const st = this.state;
+      if (!st || st.ended || st.battle || st.pendingInitiative || st.moveDraft) return { ok: false, msg: "目前無法發動空襲。" };
+      if (st.initiative !== "kmt") return { ok: false, msg: "僅國軍擁有空軍機隊！" };
+      const u = this.getUnit(targetUnitId);
+      if (!u || u.side !== "red" || !u.revealed || u.eliminated || u.completed) {
+        return { ok: false, msg: "空襲僅能轟炸【已翻開暴露】的紅軍真實縱隊！" };
+      }
+      if (!HEXES[u.hex] || HEXES[u.hex].fog || !this.isWithinAirRange(u.hex)) {
+        return { ok: false, msg: "目標超出五座機場 3 格半徑或隱蔽於山霧格內！" };
+      }
+
+      const roll = this.roll2d6();
+      const h = HEXES[u.hex];
+      const basinMod = h.basin || h.lv === 0 ? 1 : 0;
+      const sizeMod = u.cubes >= 6 ? 1 : u.cubes <= 3 ? -1 : 0;
+      const total = roll.sum + basinMod + sizeMod;
+      const diceHtml = renderDiceStripHtml([
+        { color: "red", value: roll.red },
+        { color: "blue", value: roll.blue },
+      ]);
+
+      this.recordActionStat("air_strike");
+      let dmg = 0;
+      if (total >= 11) dmg = 2;
+      else if (total >= 9) dmg = 1;
+
+      if (dmg > 0) {
+        this.applyUnitDamage(u, dmg, "國軍空襲轟炸");
+        this.log(
+          "空襲轟炸",
+          "kmt",
+          `✈ 國軍機隊轟炸 <b>${hexLabel(u.hex)}</b> 暴露之 <b>${u.name}</b>，擲 <b>${roll.sum}</b>（地形${basinMod >= 0 ? "+" : ""}${basinMod}、規模${
+            sizeMod >= 0 ? "+" : ""
+          }${sizeMod} ＝ <b>${total}</b>）➔ 命中損耗 <b>${dmg} 塊</b>（餘 ${u.cubes} 塊）！`,
+          diceHtml
+        );
+      } else {
+        st.failureCount++;
+        this.log(
+          "空襲轟炸",
+          "kmt",
+          `✈ 國軍機隊轟炸 <b>${hexLabel(u.hex)}</b> 之 <b>${u.name}</b>，擲 <b>${roll.sum}</b>（總計 <b>${total}</b>）➔ 炸彈落空（失敗計數 ＋1）！`,
+          diceHtml
+        );
+      }
+
+      this.checkEndConditions();
+      if (!st.ended) this.promptInitiative("SI", "空襲結束，紅方可發動奪權");
+      return { ok: true, dmg, roll, total };
+    }
+
+    // ==================== ACTION 7: 派出／移防偵察兵 ====================
+
+    getLegalScoutDeployHexes(side) {
+      const st = this.state;
+      if (!st) return [];
+      const sources = new Set([
+        ...st.counters.filter((c) => c.side === side).map((c) => c.hex),
+        ...st.units.filter((u) => u.side === side && u.revealed && !u.eliminated && !u.completed).map((u) => u.hex),
+      ]);
+      const existing = new Set(st.scouts[side].map((s) => s.hex));
+      const out = new Set();
+      for (const sh of sources) {
+        const h0 = HEXES[sh];
+        if (!h0) continue;
+        if (!existing.has(sh)) out.add(sh);
+        for (const n1 of h0.nb || []) {
+          if (!HEXES[n1]) continue;
+          if (!existing.has(n1)) out.add(n1);
+          for (const n2 of HEXES[n1].nb || []) {
+            if (HEXES[n2] && !existing.has(n2)) out.add(n2);
+          }
+        }
+      }
+      return [...out];
+    }
+
+    actionDeployScout(targetHex, relocateFromHex = null) {
+      const st = this.state;
+      if (!st || st.ended || st.battle || st.pendingInitiative || st.moveDraft) {
+        return { ok: false, msg: "目前無法部署偵察兵。" };
+      }
+      const side = st.initiative;
+      if (!this.getLegalScoutDeployHexes(side).includes(targetHex)) {
+        return { ok: false, msg: "偵察兵須部署於距己方縱隊或問號 2 格內，且不可與既有己方偵察兵重疊！" };
+      }
+      if (st.scouts[side].length >= st.scoutCap) {
+        if (!relocateFromHex) return { ok: false, msg: `場上偵察兵已達上限（${st.scoutCap} 枚），請先點選要移防的舊偵察兵！` };
+        const idx = st.scouts[side].findIndex((s) => s.hex === relocateFromHex);
+        if (idx < 0) return { ok: false, msg: "找不到要移防的舊偵察兵。" };
+        st.scouts[side].splice(idx, 1);
+      }
+
+      st.scouts[side].push({ id: `SC-${this.counterSeq++}`, hex: targetHex });
+      const oppSide = side === "red" ? "kmt" : "red";
+      const enemyQs = st.counters.filter((c) => c.side === oppSide && c.hex === targetHex);
+      let spotted = 0;
+      for (const c of enemyQs) {
+        c.intel = true;
+        spotted++;
+      }
+
+      this.recordActionStat("scout");
+      if (spotted > 0) {
+        this.log(
+          "偵察佈哨",
+          side,
+          `🔭 於 <b>${hexLabel(targetHex)}</b> 佈設偵察兵，當場截獲格內 <b>${spotted}</b> 枚敵方問號掛上「<b>情報</b>」標記！對手可發動奪權！`
+        );
+        this.promptInitiative("SI", "偵察兵當場鎖定敵問號，對手可發動奪權");
+      } else {
+        this.log("偵察佈哨", side, `🔭 於 <b>${hexLabel(targetHex)}</b> 潛伏佈設偵察兵哨站，<b>保留主動權</b>！`);
+        this.emit();
+      }
+      return { ok: true, spotted };
+    }
+
+    // ==================== ACTION 5: 圍殲交戰（僅限雙方皆為已翻開真身且同格！） ====================
+
+    getLegalEngagePairs(side) {
+      const st = this.state;
+      if (!st) return [];
+      const oppSide = side === "red" ? "kmt" : "red";
+      const myReals = st.units.filter((u) => u.side === side && u.revealed && !u.eliminated && !u.completed);
+      const oppReals = st.units.filter((u) => u.side === oppSide && u.revealed && !u.eliminated && !u.completed);
+      const pairs = [];
+      for (const a of myReals) {
+        for (const d of oppReals) {
+          if (a.hex === d.hex) pairs.push({ attacker: a, defender: d, hexId: a.hex });
+        }
+      }
+      return pairs;
+    }
+
+    actionEngage(attUnitId, defUnitId) {
+      const st = this.state;
+      if (!st || st.ended || st.battle || st.pendingInitiative || st.moveDraft) {
+        return { ok: false, msg: "目前無法發動圍殲交戰。" };
+      }
+      const att = this.getUnit(attUnitId);
+      const def = this.getUnit(defUnitId);
+      if (!att || !def || att.side !== st.initiative || def.side === st.initiative) {
+        return { ok: false, msg: "須由己方主動權縱隊指定敵方縱隊開戰。" };
+      }
+      // STRICT RULE: ONLY when BOTH sides are revealed real columns in the same hex!
+      if (!att.revealed || !def.revealed) {
+        return { ok: false, msg: "戰鬥鐵律：必須雙方皆為已翻開的真實縱隊，才可發起【5. 圍殲交戰】！" };
+      }
+      if (att.eliminated || def.eliminated || att.completed || def.completed || att.hex !== def.hex) {
+        return { ok: false, msg: "攻守雙方真實縱隊必須位於同一六角格內！" };
+      }
+
+      this.recordActionStat("engage");
+      st.stats.battlesFought++;
+
+      const redU = att.side === "red" ? att : def;
+      const kmtU = att.side === "kmt" ? att : def;
+      const hexId = att.hex;
+      const h = HEXES[hexId];
+      const maxRounds = h && h.fog ? 2 : 3;
+      const fasterAttacker = this.getUnitMP(att) > this.getUnitMP(def);
+      const surprise = fasterAttacker && att.cubes <= def.cubes && this.d6() >= 5;
+      const defSide = def.side;
+      const redCover = defSide === "red" && h && h.pass && !surprise ? 1 : 0;
+      const kmtCover = defSide === "kmt" && h && h.pass && !surprise ? 1 : 0;
+
+      const buildEchelons = (u, initZone, cover) => {
+        const out = [];
+        let rem = u.cubes;
+        let idx = 1;
+        while (rem > 0) {
+          const take = Math.min(3, rem);
+          out.push({
+            id: `${u.id}-E${idx}`,
+            ownerId: u.id,
+            side: u.side,
+            color: u.color,
+            name: `${u.name}第${idx}梯隊`,
+            cubes: take,
+            maxCubes: take,
+            zone: initZone, // 0=遠區, 1=近區, 2=貼近區
+            cover,
+            hasLeader: idx === 1,
+            targetId: null,
+          });
+          rem -= take;
+          idx++;
+        }
+        return out;
+      };
+
+      const redEchelons = buildEchelons(redU, surprise && att.side === "kmt" ? 1 : 0, redCover);
+      const kmtEchelons = buildEchelons(kmtU, surprise && att.side === "red" ? 1 : 0, kmtCover);
+
+      const assignTargets = (mine, theirs) => {
+        const alive = theirs.filter((e) => e.cubes > 0);
+        if (!alive.length) return;
+        const front = alive.filter((e) => e.zone >= 1);
+        const pool = front.length ? front : alive;
+        for (const e of mine) {
+          if (!e.targetId || !pool.some((t) => t.id === e.targetId)) {
+            e.targetId = pool[0].id;
+          }
+        }
+      };
+      assignTargets(redEchelons, kmtEchelons);
+      assignTargets(kmtEchelons, redEchelons);
+
+      st.battle = {
+        hexId,
+        round: 1,
+        maxRounds,
+        surprise,
+        attackerSide: att.side,
+        redId: redU.id,
+        kmtId: kmtU.id,
+        redEchelons,
+        kmtEchelons,
+        phase: "fire", // 'fire' | 'maneuver' | 'breakaway'
+        roundLog: [
+          `⚔ <b>${hexLabel(hexId)}</b> 三區梯隊山地野戰開打（上限 ${maxRounds} 輪${surprise ? "｜★快軍奇襲先攻！" : ""}）：<b>${redU.name}</b>（${redU.cubes} 塊）對陣 <b>${kmtU.name}</b>（${kmtU.cubes} 塊）！`,
+        ],
+      };
+
+      this.log(
+        "圍殲交戰",
+        att.side,
+        `⚔ 雙方真身於 <b>${hexLabel(hexId)}</b> 正面爆發【圍殲交戰】：<b>${att.name}</b>（${att.cubes} 塊）強攻 <b>${def.name}</b>（${def.cubes} 塊）！`
+      );
+      this.emit();
+      return { ok: true, battle: st.battle };
+    }
+
+    getBattleRangeInfo(zA, zB) {
+      const sum = zA + zB;
+      if (sum === 0) return { label: "極遠射程", mode: "low2", thresh: 9 };
+      if (sum === 1) return { label: "遠距射程", mode: "normal", thresh: 9 };
+      if (sum === 2 || sum === 3) return { label: "近距射程", mode: "normal", thresh: 8 };
+      return { label: "貼近肉搏", mode: "high2", thresh: 7 };
+    }
+
+    resolveBattleFireRound() {
+      const st = this.state;
+      const b = st && st.battle;
+      if (!b || b.phase !== "fire") return { ok: false };
+
+      const redU = this.getUnit(b.redId);
+      const kmtU = this.getUnit(b.kmtId);
+      const h = HEXES[b.hexId];
+
+      const fireSide = (myEchs, enemyEchs, myU, enU) => {
+        const hits = [];
+        const aliveEn = enemyEchs.filter((e) => e.cubes > 0);
+        if (!aliveEn.length) return hits;
+        const front = aliveEn.filter((e) => e.zone >= 1);
+        const legal = front.length ? front : aliveEn;
+
+        for (const e of myEchs) {
+          if (e.cubes <= 0) continue;
+          let tgt = legal.find((x) => x.id === e.targetId) || legal[0];
+          const rng = this.getBattleRangeInfo(e.zone, tgt.zone);
+          let rollSum, diceHtml;
+          if (rng.mode === "low2" || rng.mode === "high2") {
+            const r3 = this.roll3d6Pick(rng.mode, myU.side === "red" ? "red" : "blue");
+            rollSum = r3.sum;
+            diceHtml = renderDiceStripHtml(r3.dice);
+          } else {
+            const r2 = this.roll2d6();
+            rollSum = r2.sum;
+            diceHtml = renderDiceStripHtml([
+              { color: "red", value: r2.red },
+              { color: "blue", value: r2.blue },
+            ]);
+          }
+          const tac = this.getTacticalVal(myU);
+          const blueFireMod = myU.color === "blue" && e.zone <= 1 ? 1 : 0;
+          const redMeleeMod = myU.color === "red" && e.zone === 2 ? 1 : 0;
+          const whiteHomeMod = myU.color === "white" && h && this.getHomeProvince(myU) === h.prov ? 1 : 0;
+          const coverPen = tgt.cover || 0;
+          const sizeMod = e.cubes >= 3 ? 1 : 0;
+          const total = rollSum + tac + blueFireMod + redMeleeMod + whiteHomeMod + sizeMod - coverPen;
+
+          let dmg = 0;
+          if (total >= rng.thresh + 3) dmg = 2;
+          else if (total >= rng.thresh) dmg = 1;
+
+          hits.push({ attacker: e, target: tgt, dmg, total, rollSum, diceHtml, rangeLabel: rng.label });
+        }
+        return hits;
+      };
+
+      const isSurpRound1 = b.surprise && b.round === 1;
+      const redHits = isSurpRound1 && b.attackerSide === "kmt" ? [] : fireSide(b.redEchelons, b.kmtEchelons, redU, kmtU);
+      const kmtHits = isSurpRound1 && b.attackerSide === "red" ? [] : fireSide(b.kmtEchelons, b.redEchelons, kmtU, redU);
+
+      let redLoss = 0;
+      let kmtLoss = 0;
+      for (const hit of redHits) {
+        if (hit.dmg > 0) {
+          const actual = Math.min(hit.target.cubes, hit.dmg);
+          hit.target.cubes -= actual;
+          kmtLoss += actual;
+        }
+      }
+      for (const hit of kmtHits) {
+        if (hit.dmg > 0) {
+          const actual = Math.min(hit.target.cubes, hit.dmg);
+          hit.target.cubes -= actual;
+          redLoss += actual;
+        }
+      }
+
+      if (redLoss > 0) this.applyUnitDamage(redU, redLoss, `第 ${b.round} 輪山地野戰`);
+      if (kmtLoss > 0) this.applyUnitDamage(kmtU, kmtLoss, `第 ${b.round} 輪山地野戰`);
+
+      // Clear round-1 cover after first volley
+      for (const e of [...b.redEchelons, ...b.kmtEchelons]) e.cover = 0;
+
+      const summary = `第 <b>${b.round}</b> 輪交火：紅軍損耗 <b>${redLoss}</b> 塊（餘 ${redU.cubes}），國軍損耗 <b>${kmtLoss}</b> 塊（餘 ${kmtU.cubes}）。`;
+      b.roundLog.push(summary);
+      this.log("野戰交火", b.attackerSide, summary);
+
+      if (redU.eliminated || kmtU.eliminated || b.round >= b.maxRounds) {
+        this.finishBattle(redU.eliminated || kmtU.eliminated ? "一方全殲分出勝負" : "完成全部交戰輪次");
+        return { ok: true, finished: true, redLoss, kmtLoss };
+      }
+
+      b.phase = "maneuver";
+      this.emit();
+      return { ok: true, finished: false, redLoss, kmtLoss };
+    }
+
+    resolveBattleManeuver(redDelta = 0, kmtDelta = 0) {
+      const b = this.state && this.state.battle;
+      if (!b || b.phase !== "maneuver") return { ok: false };
+      for (const e of b.redEchelons) if (e.cubes > 0) e.zone = Math.max(0, Math.min(2, e.zone + redDelta));
+      for (const e of b.kmtEchelons) if (e.cubes > 0) e.zone = Math.max(0, Math.min(2, e.zone + kmtDelta));
+      const zoneZh = ["遠區", "近區", "貼近區"];
+      const rAlive = b.redEchelons.find((e) => e.cubes > 0);
+      const kAlive = b.kmtEchelons.find((e) => e.cubes > 0);
+      b.roundLog.push(
+        `機動調位：紅軍轉入<b>${rAlive ? zoneZh[rAlive.zone] : "—"}</b>、國軍轉入<b>${kAlive ? zoneZh[kAlive.zone] : "—"}</b>。`
+      );
+      b.phase = "breakaway";
+      this.emit();
+      return { ok: true };
+    }
+
+    resolveBattleBreakaway(sideAttempting = null, spendEvasion = false) {
+      const st = this.state;
+      const b = st && st.battle;
+      if (!b || b.phase !== "breakaway") return { ok: false };
+
+      if (sideAttempting) {
+        const u = this.getUnit(sideAttempting === "red" ? b.redId : b.kmtId);
+        const opp = this.getUnit(sideAttempting === "red" ? b.kmtId : b.redId);
+        if (spendEvasion && u && u.evasive > 0) {
+          u.evasive--;
+          b.roundLog.push(`💨 <b>${u.name}</b> 消耗 1 枚迴避標記成功脫離戰場！`);
+          this.finishBattle(`${u.name}消耗迴避脫離戰場`);
+          return { ok: true, disengaged: true };
+        }
+        const roll = this.roll2d6();
+        const spdMod = this.getUnitMP(u) > this.getUnitMP(opp) ? 1 : this.getUnitMP(u) < this.getUnitMP(opp) ? -1 : 0;
+        const tot = roll.sum + spdMod;
+        if (tot >= 9) {
+          b.roundLog.push(`💨 <b>${u.name}</b> 擲脫離骰 <b>${roll.sum}</b>（速度修正 ${spdMod >= 0 ? "+" : ""}${spdMod} ＝ <b>${tot}</b>）➔ 脫離成功！`);
+          this.finishBattle(`${u.name}成功脫離戰場`);
+          return { ok: true, disengaged: true };
+        }
+        b.roundLog.push(`⛔ <b>${u.name}</b> 嘗試脫離擲 <b>${tot}</b> 失敗，被迫續戰！`);
+      }
+
+      b.round++;
+      b.phase = "fire";
+      this.emit();
+      return { ok: true, disengaged: false };
+    }
+
+    finishBattle(reason) {
+      const st = this.state;
+      const b = st && st.battle;
+      if (!b) return;
+      const redU = this.getUnit(b.redId);
+      const kmtU = this.getUnit(b.kmtId);
+      this.log(
+        "野戰結束",
+        b.attackerSide,
+        `🏁 <b>${hexLabel(b.hexId)}</b> 野戰結束（${reason}）｜${redU.name}餘 ${redU.cubes} 塊、${kmtU.name}餘 ${kmtU.cubes} 塊。`
+      );
+      st.battle = null;
+
+      this.checkColorFullRevealWipe(redU.color);
+      this.checkColorFullRevealWipe(kmtU.color);
+      this.checkEndConditions();
+      if (!st.ended) {
+        this.promptInitiative("VforI", "圍殲野戰結束，雙方爭奪主動權");
+      } else {
+        this.emit();
+      }
+    }
+
+    applyUnitDamage(u, dmg, reason) {
+      if (!u || u.eliminated || dmg <= 0) return;
+      const actual = Math.min(u.cubes, dmg);
+      u.cubes -= actual;
+      const oppSide = u.side === "red" ? "kmt" : "red";
+      // Award 1 VP per 2 cubes destroyed, +3 VP bonus on full unit elimination
+      if (u.cubes <= 0) {
+        u.cubes = 0;
+        u.eliminated = true;
+        // Remove any hidden counter just in case
+        this.state.counters = this.state.counters.filter((c) => !(c.isReal && c.realUnitId === u.id));
+        this.addVP(oppSide, 3, `全殲敵方【${u.name}】（${reason}）`);
+        this.trimExcessBlanksForColor(u.color);
+        this.checkColorFullRevealWipe(u.color);
+      } else {
+        if (actual >= 2) this.addVP(oppSide, 1, `重創敵方【${u.name}】${actual} 塊`);
+        this.trimExcessBlanksForColor(u.color);
+      }
+    }
+
+    // ==================== ACTION 8: 亮牌宣告（佔領要點／戰略突圍） ====================
+
+    getLegalObjectiveActions(side) {
+      const st = this.state;
+      if (!st) return [];
+      const scSt = st.scenario.structured;
+      const out = [];
+      const myUnits = st.units.filter((u) => u.side === side && !u.eliminated && !u.completed);
+
+      const minRv = scSt.minRvForBreakout || 0;
+      const rvOk = st.markers.rvClaimed.size >= minRv;
+      const oppSide = side === "red" ? "kmt" : "red";
+      const enemyOccupiedHexes = new Set([
+        ...st.units.filter((e) => e.side === oppSide && e.revealed && !e.eliminated && !e.completed).map((e) => e.hex),
+        ...st.counters.filter((c) => c.side === oppSide).map((c) => c.hex),
+      ]);
+
+      for (const u of myUnits) {
+        const hex = u.hex;
+        // 1. Strategic Breakout (Red: requires minRv met AND hex clear of enemy counters/units!)
+        if (side === "red" && rvOk && (scSt.breakoutHexes || []).includes(hex) && !enemyOccupiedHexes.has(hex)) {
+          const redTotal = st.units.filter((x) => x.side === "red").length;
+          const bPts = redTotal >= 3 ? Math.min(3, scSt.breakoutVp || 3) : scSt.breakoutVp || 4;
+          out.push({ type: "breakout", unitId: u.id, hex, label: `於 ${hexLabel(hex)} 亮牌宣告【戰略突圍】（＋${bPts}分）` });
+        }
+        // 2. Rendezvous point (Red: hex must be clear of revealed enemy units)
+        if (side === "red" && (scSt.rvHexes || []).includes(hex) && !st.markers.rvClaimed.has(hex)) {
+          out.push({ type: "rv", unitId: u.id, hex, label: `於 ${hexLabel(hex)} 亮牌啟動【會合點】（＋${scSt.rvVp || 2}分）` });
+        }
+        // 3. Goal cities (both sides: hex must be clear of enemy revealed units)
+        if (
+          (scSt.goalCities || []).includes(hex) &&
+          !st.markers.cityClaimed[side].has(hex) &&
+          !st.units.some((e) => e.side === oppSide && e.revealed && !e.eliminated && !e.completed && e.hex === hex)
+        ) {
+          out.push({ type: "city", unitId: u.id, hex, label: `於 ${hexLabel(hex)} 亮牌佔領【戰略重鎮】（＋2分）` });
+        }
+        // 4. Dynamic theater directive hex
+        const dir = st.directives[side];
+        if (dir && !dir.done && Array.isArray(dir.hexes) && dir.hexes.includes(hex)) {
+          out.push({ type: "directive", unitId: u.id, hex, label: `於 ${hexLabel(hex)} 亮牌達成【${dir.title}】（＋${dir.vp}分）` });
+        }
+      }
+      return out;
+    }
+
+    actionDeclareObjective(unitId, objType) {
+      const st = this.state;
+      if (!st || st.ended || st.battle || st.pendingInitiative || st.moveDraft) {
+        return { ok: false, msg: "目前無法執行亮牌宣告。" };
+      }
+      const side = st.initiative;
+      const legal = this.getLegalObjectiveActions(side).find((x) => x.unitId === unitId && x.type === objType);
+      if (!legal) return { ok: false, msg: "該縱隊目前不符合此項亮牌勝利條件。" };
+
+      const u = this.getUnit(unitId);
+      const scSt = st.scenario.structured;
+
+      // RULE: MUST reveal real unit to satisfy victory conditions!
+      this.revealRealUnit(u.id, "為滿足勝利條件主動亮牌：");
+      this.recordActionStat("objective");
+
+      if (objType === "rv") {
+        st.markers.rvClaimed.add(u.hex);
+        this.addVP("red", scSt.rvVp || 2, `亮牌啟動會合點 ${hexLabel(u.hex)}`);
+        this.checkEndConditions();
+        if (!st.ended) this.promptInitiative("SI", "紅方亮牌啟動會合點，藍方可發動奪權");
+        return { ok: true };
+      }
+
+      if (objType === "city") {
+        st.markers.cityClaimed[side].add(u.hex);
+        this.addVP(side, 2, `亮牌佔領戰略重鎮 ${hexLabel(u.hex)}`);
+        this.checkEndConditions();
+        if (!st.ended) this.promptInitiative("SI", "亮牌佔領要點，對手可發動奪權");
+        return { ok: true };
+      }
+
+      if (objType === "directive") {
+        const dir = st.directives[side];
+        dir.done = true;
+        this.addVP(side, dir.vp, `亮牌達成動態任務【${dir.title}】`);
+        this.checkEndConditions();
+        if (!st.ended) this.promptInitiative("SI", "亮牌完成動態目標，對手可發動奪權");
+        return { ok: true };
+      }
+
+      if (objType === "breakout") {
+        // Per Atlantic Chase: opponent FIRST rolls SI; if opponent fails/declines, breakout succeeds!
+        this.log(
+          "戰略突圍",
+          "red",
+          `🚀 <b>${u.name}</b> 於 <b>${hexLabel(u.hex)}</b> 亮出真身宣告【戰略突圍】！由藍方先行判定【奪取主動權（奪權）】阻截！`
+        );
+        this.promptInitiative("SI", `阻截紅軍 ${u.name} 戰略突圍`, { breakoutUnitId: u.id });
+        return { ok: true };
+      }
+
+      return { ok: false };
+    }
+
+    // ==================== INITIATIVE SYSTEM (SI / VforI / HANDOVER) ====================
+
+    handoverInitiative(reason = "主動權移交") {
+      const st = this.state;
+      if (!st || st.ended) return;
+      const next = st.initiative === "red" ? "kmt" : "red";
+      st.initiative = next;
+      st.failureCount = 0;
+      st.pendingInitiative = null;
+      if (st.mode === "hotseat") {
+        st.hotseatViewer = next;
+        st.hotseatCurtain = true;
+      }
+      this.log("主動權移交", next, `🔄 ${reason} ➔ 現由 <b>${next === "red" ? "紅方" : "藍方"}</b> 掌握【主動權】（失敗計數歸零）。`);
+      this.checkEndConditions();
+      this.emit();
+    }
+
+    promptInitiative(kind, reason, extra = null) {
+      const st = this.state;
+      if (!st || st.ended) return;
+      const activeSide = st.initiative;
+      const inactiveSide = activeSide === "red" ? "kmt" : "red";
+      if (kind === "SI") st.stats.siTriggered++;
+      else if (kind === "VforI") st.stats.vforiTriggered++;
+
+      st.pendingInitiative = {
+        kind, // "SI" | "VforI"
+        activeSide,
+        deciderSide: kind === "SI" ? inactiveSide : activeSide,
+        reason,
+        extra: extra || null,
+      };
+      this.emit();
+    }
+
+    resolveSI(attemptRoll = true, evasionUnitId = null) {
+      const st = this.state;
+      const p = st && st.pendingInitiative;
+      if (!p || p.kind !== "SI") return { ok: false };
+
+      const inactiveSide = p.deciderSide;
+      const activeSide = p.activeSide;
+      const extra = p.extra;
+      st.pendingInitiative = null;
+
+      if (!attemptRoll) {
+        // Decline SI -> gain +1 evasion token on chosen friendly unit, active keeps Initiative!
+        const evU =
+          this.getUnit(evasionUnitId) ||
+          st.units.find((u) => u.side === inactiveSide && !u.eliminated && !u.completed) ||
+          null;
+        if (evU) evU.evasive++;
+        this.log(
+          "放棄奪權",
+          inactiveSide,
+          `🛡 ${inactiveSide === "red" ? "紅方" : "藍方"}放棄奪權，改領 <b>＋1 迴避標記</b>${evU ? `（配發 ${evU.name}）` : ""}，${
+            activeSide === "red" ? "紅方" : "藍方"
+          }保留主動權！`
+        );
+        if (extra && extra.breakoutUnitId) this.completeBreakout(extra.breakoutUnitId);
+        this.emit();
+        return { ok: true, stolen: false, declined: true };
+      }
+
+      const roll = this.roll2d6();
+      const total = roll.sum + st.failureCount;
+      const diceHtml = renderDiceStripHtml([
+        { color: "red", value: roll.red },
+        { color: "blue", value: roll.blue },
+      ]);
+
+      if (total >= 9) {
+        st.stats.siSucceeded++;
+        st.initiative = inactiveSide;
+        st.failureCount = 0;
+        if (st.mode === "hotseat") {
+          st.hotseatViewer = inactiveSide;
+          st.hotseatCurtain = true;
+        }
+        this.log(
+          "奪權成功",
+          inactiveSide,
+          `⚡ ${inactiveSide === "red" ? "紅方" : "藍方"}發動【奪權】擲 <b>${roll.sum}</b> ＋ 失敗計數 <b>${total - roll.sum}</b> ＝ <b>${total} ≥ 9</b> ➔ <b>奪權成功！</b>${
+            extra && extra.breakoutUnitId ? "當場阻截紅軍突圍！" : ""
+          }`,
+          diceHtml
+        );
+        this.emit();
+        return { ok: true, stolen: true, roll, total };
+      }
+
+      this.log(
+        "奪權失敗",
+        inactiveSide,
+        `🎲 ${inactiveSide === "red" ? "紅方" : "藍方"}發動【奪權】擲 <b>${roll.sum}</b> ＋ 失敗計數 <b>${total - roll.sum}</b> ＝ <b>${total} ＜ 9</b> ➔ 奪權未成，${
+          activeSide === "red" ? "紅方" : "藍方"
+        }保留主動權！`,
+        diceHtml
+      );
+      if (extra && extra.breakoutUnitId) this.completeBreakout(extra.breakoutUnitId);
+      this.emit();
+      return { ok: true, stolen: false, roll, total };
+    }
+
+    completeBreakout(unitId) {
+      const st = this.state;
+      const u = this.getUnit(unitId);
+      if (!u || u.eliminated || u.completed) return;
+      u.completed = true;
+      st.counters = st.counters.filter((c) => !(c.isReal && c.realUnitId === u.id));
+      const redTotal = st.units.filter((x) => x.side === "red").length;
+      const pts = redTotal >= 3 ? Math.min(3, st.scenario.structured.breakoutVp || 3) : st.scenario.structured.breakoutVp || 4;
+      this.addVP("red", pts, `${u.name} 於 ${hexLabel(u.hex)} 戰略突圍成功！`);
+      this.trimExcessBlanksForColor(u.color);
+      this.checkColorFullRevealWipe(u.color);
+      this.checkEndConditions();
+    }
+
+    resolveVforI() {
+      const st = this.state;
+      const p = st && st.pendingInitiative;
+      if (!p || p.kind !== "VforI") return { ok: false };
+
+      const activeSide = p.activeSide;
+      const inactiveSide = activeSide === "red" ? "kmt" : "red";
+      st.pendingInitiative = null;
+
+      const rDie = this.d6();
+      const bDie = this.d6();
+      const actVal = activeSide === "red" ? rDie : bDie;
+      const inactVal = inactiveSide === "red" ? rDie : bDie;
+      const diceHtml = renderDiceStripHtml(
+        [
+          { color: "red", value: rDie, prefix: "紅" },
+          { color: "blue", value: bDie, prefix: "藍" },
+        ],
+        "versus"
+      );
+
+      if (inactVal > actVal) {
+        st.initiative = inactiveSide;
+        st.failureCount = 0;
+        if (st.mode === "hotseat") {
+          st.hotseatViewer = inactiveSide;
+          st.hotseatCurtain = true;
+        }
+        this.log(
+          "爭權易主",
+          inactiveSide,
+          `⚔ 【爭奪主動權】紅骰 <b>${rDie}</b> 對 藍骰 <b>${bDie}</b> ➔ <b>${inactiveSide === "red" ? "紅方" : "藍方"}搶得主動權！</b>`,
+          diceHtml
+        );
+        this.emit();
+        return { ok: true, switched: true, rDie, bDie };
+      }
+
+      this.log(
+        "爭權保權",
+        activeSide,
+        `⚔ 【爭奪主動權】紅骰 <b>${rDie}</b> 對 藍骰 <b>${bDie}</b>（平手原方優先）➔ <b>${activeSide === "red" ? "紅方" : "藍方"}穩保主動權！</b>`,
+        diceHtml
+      );
+      this.emit();
+      return { ok: true, switched: false, rDie, bDie };
+    }
+
+    // ==================== VICTORY & END-OF-CAMPAIGN CHECKS ====================
+
+    checkEndConditions() {
+      const st = this.state;
+      if (!st || st.ended || st.scenarioNum === 0) return false;
+
+      const redAlive = st.units.filter((u) => u.side === "red" && !u.eliminated && !u.completed);
+      const kmtAlive = st.units.filter((u) => u.side === "kmt" && !u.eliminated && !u.completed);
+      const redBrokenOut = st.units.filter((u) => u.side === "red" && u.completed).length;
+
+      const diff = st.vp.red - st.vp.kmt;
+      const vpMargin = st.units.length >= 9 ? 10 : 8;
+
+      if (redAlive.length === 0) {
+        st.ended = true;
+        st.winner = st.vp.red > st.vp.kmt ? "red" : st.vp.kmt > st.vp.red ? "kmt" : redBrokenOut > 0 ? "red" : "kmt";
+        st.endReason =
+          redBrokenOut > 0
+            ? `紅軍全部縱隊已完成突圍或退場（紅 ${st.vp.red} 分對藍 ${st.vp.kmt} 分）`
+            : `紅軍場上縱隊全數遭圍殲（藍 ${st.vp.kmt} 分對紅 ${st.vp.red} 分）`;
+      } else if (kmtAlive.length === 0) {
+        st.ended = true;
+        st.winner = "red";
+        st.endReason = `國軍追剿縱隊全數潰散（紅 ${st.vp.red} 分對藍 ${st.vp.kmt} 分）`;
+      } else if (diff >= vpMargin) {
+        st.ended = true;
+        st.winner = "red";
+        st.endReason = `紅軍情報戰與戰略目標遙遙領先（紅 ${st.vp.red} 分對藍 ${st.vp.kmt} 分，領先 ${diff} 分）`;
+      } else if (-diff >= vpMargin) {
+        st.ended = true;
+        st.winner = "kmt";
+        st.endReason = `國軍屢破迷霧、圍殲告捷（藍 ${st.vp.kmt} 分對紅 ${st.vp.red} 分，領先 ${-diff} 分）`;
+      }
+
+      if (st.ended) {
+        this.log("戰役終局", st.winner, `🏆 <b>${st.winner === "red" ? "紅方獲勝" : "藍方獲勝"}！</b>${st.endReason}`);
+        this.emit();
+      }
+      return st.ended;
+    }
+
+    dismissHotseatCurtain() {
+      if (!this.state) return;
+      this.state.hotseatCurtain = false;
+      this.emit();
+    }
+  }
+
+  root.IntelEngine = new IntelEngine();
+  root.IntelEngineClass = IntelEngine;
+  root.INTEL_HELPERS = {
+    COLOR_META,
+    DIE_FACES,
+    edgeKey,
+    roundHalf,
+    fmtMP,
+    hexLabel,
+    hexDistance,
+    exactHexDistance,
+    renderDiceStripHtml,
+  };
+})(typeof window !== "undefined" ? window : globalThis);
