@@ -602,7 +602,11 @@
           const underAir = side === "red" && hObj && !hObj.fog && eng.isWithinAirRange(rc.hex);
           const nearEnemy = pub.enemyCountersPublic.some((ec) => root.INTEL_HELPERS.hexDistance(ec.hex, rc.hex) <= 2) ||
             pub.enemyUnitsPublic.some((eu) => eu.revealed && eu.hex && root.INTEL_HELPERS.hexDistance(eu.hex, rc.hex) <= 2);
-          const danger = (rc.intel ? 14 : 0) + (underAir ? 10 : 0) + (nearEnemy ? 8 : 0) + (4 - stackNow) * 2;
+          const rcUnit = colUnits.find((u) => u.id === rc.realUnitId);
+          const otherHiddenSameCol = rcUnit ? colUnits.filter((x) => !x.revealed && x.id !== rcUnit.id) : [];
+          const bestOtherHiddenMP = otherHiddenSameCol.length > 0 ? Math.max(...otherHiddenSameCol.map((x) => x.mp)) : 0;
+          const umbrellaBonus = rcUnit && otherHiddenSameCol.length > 0 && rcUnit.mp > bestOtherHiddenMP ? (rcUnit.mp - bestOtherHiddenMP) * 4 : 0;
+          const danger = (rc.intel ? 14 : 0) + (underAir ? 10 : 0) + (nearEnemy ? 8 : 0) + (4 - stackNow) * 2 + umbrellaBonus;
           if (danger > maxDanger && (underAir || nearEnemy || rc.intel)) {
             maxDanger = danger;
             endangered = rc;
@@ -994,15 +998,22 @@
         const def = pair.defender;
         const ratio = att.cubes / Math.max(1, def.cubes);
         if (ratio < 0.55) continue;
-        const score = (62 + ratio * 22 + (def.cubes <= 3 ? 16 : 0)) * (doc.aggro || 1);
+        const oppOtherHidden = pub.enemyUnitsPublic.filter(
+          (u) => u.color === def.color && !u.eliminated && !u.completed && !u.revealed
+        );
+        const oppOtherMaxMP = oppOtherHidden.length > 0 ? Math.max(...oppOtherHidden.map((u) => u.mp)) : 0;
+        const killsSpeedUmbrella = oppOtherHidden.length > 0 && def.mp > oppOtherMaxMP;
+        const score = (62 + ratio * 22 + (def.cubes <= 3 ? 16 : 0) + (killsSpeedUmbrella ? 8 : 0)) * (doc.aggro || 1);
         candidates.push({
           kind: "engage",
-          tacticTag: "",
+          tacticTag: killsSpeedUmbrella ? "斬草除根斷傘" : "",
           score,
           advantage: ratio >= 1.0,
           actionName: "5. 圍殲交戰",
           choiceText: `以已暴露真身【${att.name}（${att.cubes}塊）】對同格敵方真身【${def.name}（${def.cubes}塊）】發動【圍殲交戰】！`,
-          purposeText: "敵方真身已暴露且我方兵力佔優，果斷發起山地梯隊圍殲擴大戰果！",
+          purposeText: killsSpeedUmbrella
+            ? "徹底消滅剛暴露的敵方輕裝高速編隊，使其再也無法蓋回問號重張高速宣告傘！"
+            : "敵方真身已暴露且我方兵力佔優，果斷發起山地梯隊圍殲擴大戰果！",
           exec: () => eng.actionEngage(att.id, def.id),
         });
       }
@@ -1015,6 +1026,9 @@
           if (!eng.canHideOrReplenish(u.id)) continue;
           const sameColLiving = myLiving.filter((x) => x.color === u.color);
           const exposedCount = sameColLiving.filter((x) => x.revealed).length;
+          const otherHiddenSameCol = sameColLiving.filter((x) => !x.revealed);
+          const bestOtherHiddenMP = otherHiddenSameCol.length > 0 ? Math.max(...otherHiddenSameCol.map((x) => x.mp)) : 0;
+          const umbrellaRestoreGain = u.revealed && otherHiddenSameCol.length > 0 ? Math.max(0, u.mp - bestOtherHiddenMP) : 0;
           const missing = eng.getColorMissingBlanks(u.color);
           const threatened = enRevealed.some((e) => e.hex === u.hex && e.cubes >= u.cubes * 0.8);
           const preventsWipe = u.revealed && exposedCount >= Math.max(1, sameColLiving.length - 1);
@@ -1024,14 +1038,14 @@
 
           let score = 0;
           if (u.revealed) {
-            score = (56 + (threatened ? 26 : 0) + (preventsWipe ? 20 : 0) + missing * 5) * (doc.hideW || 1);
+            score = (56 + (threatened ? 26 : 0) + (preventsWipe ? 20 : 0) + missing * 5 + umbrellaRestoreGain * 7) * (doc.hideW || 1);
           } else if (missing >= 2) {
             score = (42 + missing * 7) * (doc.hideW || 1);
           }
           if (score > 25) {
             candidates.push({
               kind: "hide",
-              tacticTag: preventsWipe ? "急蓋保霧" : "同格補霧",
+              tacticTag: preventsWipe ? "急蓋保霧" : umbrellaRestoreGain >= 1 ? "重張高速傘" : "同格補霧",
               score,
               preventsWipe,
               actionName: "1. 隱匿佈霧",
@@ -1040,6 +1054,8 @@
                 : `於 ${root.INTEL_HELPERS.hexLabel(u.hex)} 同格補齊 ${missing} 枚空白問號重整迷霧！`,
               purposeText: preventsWipe
                 ? "防止敵軍掀翻同色全部真身觸發全色清場，立刻蓋牌化影並保留主動權，緊接準備金蟬脫殼分頭撤離！"
+                : umbrellaRestoreGain >= 1
+                ? `此高速編隊先前暴露導致同色問號被迫退回宣告移動力 ${bestOtherHiddenMP}；立刻蓋回問號面，重新恢復全色問號 ${u.mp} 點高速宣告資格！`
                 : "加厚同格問號護盾並保留主動權，準備下一步展開空白拉網或分路佯動。",
               exec: () => eng.actionHideAndFog(u.id),
             });
@@ -1047,7 +1063,7 @@
         }
       }
 
-      // ---- 4. ACTION 4 / 6 / 7: 三種統一偵查掃雷（零作弊期望值貝葉斯推理！） ----
+      // ---- 4. ACTION 4 / 6 / 7: 三種統一偵查掃雷（零作弊期望值心理推理＋主動斬斷敵方高速宣告傘！） ----
       const pushReconCandidate = (c, tableKind, actionName, weight = 1) => {
         const mod = eng.computeReconModifiers(side, c, tableKind);
         const hitProb = prob2d6AtLeast(9 - mod.totalMod);
@@ -1058,12 +1074,16 @@
         if (hitProb < 0.14) return;
 
         const stackInHex = pub.enemyCountersPublic.filter((x) => x.hex === c.hex).length;
-        const oppUnrevealedSameCol = pub.enemyUnitsPublic.filter(
-          (u) => u.color === c.color && !u.eliminated && !u.completed && !u.revealed
-        ).length;
+        const oppHiddenSameCol = pub.enemyUnitsPublic
+          .filter((u) => u.color === c.color && !u.eliminated && !u.completed && !u.revealed)
+          .sort((a, b) => b.mp - a.mp);
+        const oppUnrevealedSameCol = oppHiddenSameCol.length;
         const couldTriggerWipe = oppUnrevealedSameCol === 1;
+        // 若敵方該色藏有明顯較快的未暴露輕裝編隊，揪出其真身即可迫使剩餘問號退回慢速編隊、徹底打亂敵方節奏！
+        const umbrellaGap = oppHiddenSameCol.length >= 2 ? Math.max(0, oppHiddenSameCol[0].mp - oppHiddenSameCol[1].mp) : 0;
+        const breaksSpeedUmbrella = !couldTriggerWipe && umbrellaGap >= 2;
 
-        const realValue = 50 + (couldTriggerWipe ? 26 : 0) + critProb * 20;
+        const realValue = 50 + (couldTriggerWipe ? 26 : 0) + (breaksSpeedUmbrella ? umbrellaGap * 4.5 : 0) + critProb * 20;
         const blankValue = stackInHex >= 2 ? 16 : 6;
         const expectedFlipVal = realProb * realValue + (1 - realProb) * blankValue;
         const remoteAirBonus = tableKind === "air" ? 10 : 0;
@@ -1074,7 +1094,7 @@
 
         candidates.push({
           kind: tableKind === "air" ? "air_recon" : tableKind === "infiltrate" ? "infiltrate" : "recon",
-          tacticTag: couldTriggerWipe ? "清場鎖定" : mod.friendlyInHex >= 2 ? "多路拉網掃雷" : "",
+          tacticTag: couldTriggerWipe ? "清場鎖定" : breaksSpeedUmbrella ? "獵殺高速傘" : mod.friendlyInHex >= 2 ? "多路拉網掃雷" : "",
           score,
           hitProb,
           couldTriggerWipe,
@@ -1084,7 +1104,9 @@
           }${mod.totalMod}，命中率約 ${Math.round(hitProb * 100)}%）！`,
           purposeText: couldTriggerWipe
             ? `推算該色僅剩最後 1 支未暴露真身，掃雷命中即可一口氣清光全圖該色空白問號！`
-            : `依單格修正（${mod.summary}）與心理推理真身機率（約 ${Math.round(realProb * 100)}%），精算期望值後果斷掃雷！`,
+            : breaksSpeedUmbrella
+            ? `敵方該色暗藏未暴露高速編隊（移動力 ${oppHiddenSameCol[0].mp}），若能揪出其真身，剩餘問號將被迫退回宣告移動力 ${oppHiddenSameCol[1].mp}、徹底拖慢敵軍節奏！`
+            : `依單格修正（${mod.summary}）與空間情報推估真身機率（約 ${Math.round(realProb * 100)}%），精算期望值後果斷掃雷！`,
           exec: () => eng.executeRecon(c.id, tableKind),
         });
       };
@@ -1328,15 +1350,20 @@
             if (d < minEnemyDist) minEnemyDist = d;
           }
           const nearRevealedEnemy = enRevealed.some((e) => root.INTEL_HELPERS.hexDistance(u.hex, e.hex) <= 2);
+          const oppSide = side === "red" ? "kmt" : "red";
+          const nearEnemyScout = (pub.scouts[oppSide] || []).some((s) => root.INTEL_HELPERS.hexDistance(u.hex, s.hex) <= 2);
           const underAirThreat = side === "red" && HEXES[u.hex] && !HEXES[u.hex].fog && eng.isWithinAirRange(u.hex);
-          if (nearRevealedEnemy || underAirThreat) continue;
+          // 敵偵察兵／空軍偵照或敵明牌緊逼時絕不貿然分兵，否則輕裝分隊一旦被偵破，全色問號退回慢速且拖慢節奏！
+          if (nearRevealedEnemy || nearEnemyScout || underAirThreat) continue;
 
           // With VforI (58.3% keep Initiative when failureCount=0): Red safe at >=3 hexes (avoiding fragile near-enemy kills); Blue only splits heavy >=10-cube corps at >=4 hexes!
           const requiredSafeDist = side === "red" ? 3 : 4;
           if (minEnemyDist < requiredSafeDist) continue;
 
           const sameColUnits = myLiving.filter((x) => x.color === u.color);
-          const hiddenSameCol = sameColUnits.filter((x) => !x.revealed).length;
+          const hiddenSameColUnits = sameColUnits.filter((x) => !x.revealed);
+          const hiddenSameCol = hiddenSameColUnits.length;
+          const curColorMaxHiddenMP = hiddenSameCol > 0 ? Math.max(...hiddenSameColUnits.map((x) => x.mp)) : 0;
           const activeBlanksSameCol = pub.friendlyCounters.filter((c) => c.color === u.color && !c.isReal).length;
           if (!u.revealed && hiddenSameCol === 1 && activeBlanksSameCol >= 3) continue;
 
@@ -1357,23 +1384,27 @@
             if (qGain < 4) continue; // Require +4 `?` jump (e.g. 6->5+1, 7->5+2, 8->5+3, 12->10+2)
             const keepMP = eng.getUnitMP({ color: u.color, cubes: keep, hasBaggage: u.hasBaggage });
             const splitMP = eng.getUnitMP({ color: u.color, cubes: amt, hasBaggage: false });
+            const umbrellaMpGain = Math.max(0, splitMP - curColorMaxHiddenMP);
             const mpGain = Math.max(0, keepMP - mpBefore) + Math.max(0, splitMP - mpBefore);
-            const val = qGain * 8 + mpGain * 4 + (u.revealed ? 12 : 0) + (minEnemyDist >= 3 ? 6 : 0);
+            const val = qGain * 8 + mpGain * 4 + umbrellaMpGain * 6 + (u.revealed ? 12 : 0) + (minEnemyDist >= 3 ? 6 : 0);
             if (val > bestSplitVal) {
               bestSplitVal = val;
-              bestSplit = { amt, keep, qBefore, qAfter, qGain };
+              bestSplit = { amt, keep, qBefore, qAfter, qGain, splitMP, umbrellaMpGain };
             }
           }
 
           if (bestSplit) {
-            const score = Math.min(72, (u.revealed ? 66 : 62) + (minEnemyDist >= 3 ? 4 : 0));
+            const score = Math.min(73, (u.revealed ? 66 : 62) + (minEnemyDist >= 3 ? 4 : 0) + (bestSplit.umbrellaMpGain >= 2 ? 3 : 0));
             candidates.push({
               kind: "reorg_split",
-              tacticTag: "爭權分兵擴霧",
+              tacticTag: bestSplit.umbrellaMpGain >= 2 ? "爭權分兵撐高速傘" : "爭權分兵擴霧",
               score,
               actionName: "3. 整編／會合",
-              choiceText: `【爭權分兵擴霧】趁失敗計數歸零（58% 保權機率），將【${u.name}（${u.cubes}塊）】拆出 ${bestSplit.amt} 塊輕裝分隊（留 ${bestSplit.keep} 塊），問號額度由 ${bestSplit.qBefore} 枚暴增至 ${bestSplit.qAfter} 枚並進入爭權！`,
-              purposeText: `搏取 58% 爭權保權連打：若保權成功立刻原地【隱匿佈霧】瞬間鋪開 ＋${bestSplit.qGain} 枚問號迷霧並加速分進！`,
+              choiceText: `【${bestSplit.umbrellaMpGain >= 2 ? "爭權分兵撐高速傘" : "爭權分兵擴霧"}】確認安全且失敗計數歸零，將【${u.name}（${u.cubes}塊）】拆出 ${bestSplit.amt} 塊輕裝分隊（移動力 ${bestSplit.splitMP}・留 ${bestSplit.keep} 塊），問號額度由 ${bestSplit.qBefore} 枚暴增至 ${bestSplit.qAfter} 枚並進入爭權！`,
+              purposeText:
+                bestSplit.umbrellaMpGain >= 2
+                  ? `搏取 58% 爭權保權連打：若保權成功立刻【隱匿佈霧】將 ${bestSplit.amt} 塊輕裝小隊蓋回問號，不僅鋪開 ＋${bestSplit.qGain} 枚問號，更為全色問號撐起移動力 ${bestSplit.splitMP} 之高速宣告傘！`
+                  : `搏取 58% 爭權保權連打：若保權成功立刻原地【隱匿佈霧】瞬間鋪開 ＋${bestSplit.qGain} 枚問號迷霧並加速分進！`,
               exec: () => eng.actionSplitUnit(u.id, bestSplit.amt),
             });
           }

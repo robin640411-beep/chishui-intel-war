@@ -132,6 +132,28 @@ check("4. 【2. 行軍移動】宣告未暴露同色編隊統一賦予全部問�
   const declAfterRev = ENG.getDeclarableUnitsForColor("red", "red");
   assert.strictEqual(declAfterRev.length, 1);
   assert.strictEqual(declAfterRev[0].id, "TF-R1", "Face-up TF-R4 cannot be declared by remaining hidden ? counters!");
+  ENG.state.initiative = "red";
+  ENG.state.pendingInitiative = null;
+  assert.strictEqual(ENG.beginMoveDraft("red", "TF-R4").ok, false, "Engine MUST reject declaring an already-revealed corps!");
+
+  // End-to-end test of user's 1-block split speed-umbrella plan failing when detected!
+  const splitRes = ENG.actionSplitUnit("TF-R1", 1); // R1 (7塊, MP 4) + 1塊輕裝分隊 (MP 7), both exposed!
+  assert.strictEqual(splitRes.ok, true);
+  const fast1Id = splitRes.newUnit.id;
+  ENG.state.pendingInitiative = null;
+  ENG.state.initiative = "red";
+  ENG.actionHideAndFog(fast1Id); // Co-located R1 + 1-block detachment both re-hidden under `?`!
+  const bdFast = ENG.beginMoveDraft("red", fast1Id);
+  assert.strictEqual(bdFast.ok, true, "Once 1-block fast detachment is hidden under ?, ALL red ? can declare it!");
+  const r1HidAfter = ENG.getRealCounterForUnit("TF-R1");
+  assert.strictEqual(bdFast.draft.tokens[r1HidAfter.id].trueMP, 7, "Heavy 7-block R1 ? inherits full 7 MP from hidden 1-block detachment!");
+  ENG.cancelMoveDraft();
+  // Now enemy detects and reveals the 1-block detachment -> plan fails, remaining ? forced back to R1 (4 MP)!
+  ENG.revealRealUnit(fast1Id);
+  assert.strictEqual(ENG.beginMoveDraft("red", fast1Id).ok, false, "Detected 1-block detachment can NO LONGER be declared!");
+  const declFallback = ENG.getDeclarableUnitsForColor("red", "red");
+  assert.strictEqual(declFallback.length, 1);
+  assert.strictEqual(declFallback[0].id, "TF-R1", "Remaining red ? MUST fall back to unrevealed TF-R1 (4 MP)!");
 
   // Verify AI NEVER judges enemy ? probability by movement cost / speed!
   const kmtPub = ENG.getPublicSnapshot("kmt");

@@ -1751,7 +1751,14 @@
       .map((col) => {
         const units = ENG.getDeclarableUnitsForColor(side, col);
         const cnts = ENG.getColorActiveCounters(col).length;
-        const revs = ENG.getColorRevealedUnits(col).length;
+        const revUnits = ENG.getColorRevealedUnits(col);
+        const revs = revUnits.length;
+        const lockedHint =
+          cnts > 0 && revs > 0
+            ? `<div style="margin-top:6px;font-size:12px;color:#ffb4a2;">🚫 已被發現真身（不可由問號宣告，僅本隊自走）：${revUnits
+                .map((ru) => `${ru.name}（移動力 ${ENG.getUnitMP(ru)}）`)
+                .join("、")}</div>`
+            : "";
         return `
           <div class="hex-card">
             <div style="font-weight:800;color:var(--brass-bright);margin-bottom:6px;">${COUNTER_STYLES[col].label}（場上問號 ${cnts} 枚・明牌真身 ${revs} 支）</div>
@@ -1771,6 +1778,7 @@
                   : ""
               }
             </div>
+            ${lockedHint}
           </div>
         `;
       })
@@ -1779,7 +1787,7 @@
     openModal(`
       <div class="modal-hdr"><h2>🥾 2. 行軍移動｜選擇色系與宣告編隊</h2><button class="btn-outline" id="mClose">取消</button></div>
       <div class="modal-body">
-        <p style="margin-top:0;">宣告場上任一支<strong>尚未暴露的同色編隊</strong>後，該色全部問號將<strong>統一獲得該編隊的移動力</strong>（無須死背哪張問號是誰，無論底牌真假皆依宣告移動力行軍；已明牌之真身則按自身移動力行動；<strong>移動完畢立即移交主動權</strong>，走進敵格不自動翻牌）。</p>
+        <p style="margin-top:0;">地圖問號<strong>僅能宣告場上仍存活、且尚未被發現真身的同色編隊</strong>，宣告後該色全部問號<strong>統一獲得該編隊的移動力</strong>（無須死背哪張問號是誰；若您的輕裝高速小隊已被對手偵查翻開真身，則剩餘問號立刻失去其高速宣告資格，只能改宣告尚未暴露的編隊！已明牌真身仍依自身移動力行動；<strong>移動完畢移交主動權</strong>，走進敵格不自動翻牌）。</p>
         ${rows}
       </div>
     `);
@@ -2643,7 +2651,7 @@
         <h3 style="color:var(--brass-bright);">三、四大核心鐵律（無時間軸）</h3>
         <ul>
           <li><strong>同格隱匿佈霧</strong>：奪回主動權後，可將同格同色暴露真身一次全部蓋回問號面，並於<strong>同格</strong>補齊該色問號（<strong>保留主動權</strong>，可緊接行軍分頭散開）。</li>
-          <li><strong>宣告編隊統一獲移動力</strong>：移動時宣告場上任一支<strong>尚未暴露的同色編隊</strong>，該色所有問號（無論空白或真身）即<strong>統一獲得該編隊之移動力</strong>，完全無須記憶或偷看問號底牌，亦不靠移動速度洩密！（已明牌真身依自身移動力行軍；一旦輕裝高速縱隊遭對手翻開明牌或殲滅，剩餘問號便無法再宣告借用其高速。）<strong>移動結束直接移交主動權</strong>，走進敵方問號格<strong>不自動翻牌</strong>。</li>
+          <li><strong>宣告未發現真身編隊・高速傘攻防</strong>：移動時地圖上的問號<strong>僅能宣告「場上仍存活、且目前尚未被發現真身（仍處於問號面）」的同色編隊</strong>，宣告後該色全部問號即<strong>統一獲得該編隊之移動力</strong>，無須記牌亦不靠速度洩密！若您原計畫拆出 1 塊輕裝高速分隊來帶動全色問號疾行，但該分隊遭敵軍偵查翻開真身（或殲滅），剩餘問號便立刻失去宣告資格、被迫退回宣告尚未被發現的重裝編隊，不僅計畫受挫更當場拖慢節奏（須奪回主動權再【隱匿佈霧】蓋回方可恢復高速傘）！<strong>移動結束直接移交主動權</strong>，走進敵格不自動翻牌。</li>
           <li><strong>主動暴露三大時機與分兵爭權</strong>：僅於 <b>① 滿足勝利條件時</b>、<b>② 戰鬥時（限雙方皆為真身）</b>、<b>③ 拆分或合併時</b> 主動暴露真身。拆分受各色固定縱隊上限約束（單方上限 8 支），不限對半、可自由拆出 <b>1 塊</b> 擴增問號；分兵／合併後雙隊暴露並進入<strong>【爭奪主動權（爭權）】</strong>——保權成功可立刻【隱匿佈霧】化霧分流，爭權失利則須承受敵軍乘虛圍殲風險！</li>
           <li><strong>同色全真身暴露清場</strong>：單一真身翻開不撤空白（每支敵縱隊首次遭偵破真身得 ＋1 勝利分）；唯有該色<strong>全部存活真身同時暴露</strong>，才一次清除地圖上全部該色空白問號（異色不受波及，敵方偵破促成首次全揭得 ＋2 勝利分、後續 ＋1 分）。</li>
         </ul>
@@ -2672,7 +2680,12 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂八（宣告編隊統一獲得移動力・徹底移除電腦速度推理）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂九（未發現真身編隊宣告鐵律・雙腦實裝高速傘攻防與斷傘獵殺）</h3>
+        <ul>
+          <li><strong>介面與規則書明文化「限宣告尚未被發現真身之同色編隊」</strong>：行軍視窗同步列出已被發現真身而遭鎖定不可假冒的編隊清單，並明確記載「拆 1 塊輕裝分隊計畫若遭偵破，剩餘問號被迫退回慢速主力而拖慢節奏」之核心心理戰例。</li>
+          <li><strong>零作弊雙腦全面理解高速宣告傘博弈</strong>：新增四大對應策略——<b>【獵殺高速傘】</b>（偵查優先鎖定暗藏輕裝高速編隊之敵方色系以拖慢對手節奏）、<b>【重張高速傘】</b>（高速編隊暴露時優先蓋回問號恢復全色高速）、<b>【厚霧護盾護傘】</b>（優先替唯一高速編隊疊厚霧），以及分兵前評估敵偵察兵風險以防分兵高速計畫翻車！</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第一版修訂八（宣告編隊統一獲得移動力・徹底移除電腦速度推理）</h3>
         <ul>
           <li><strong>行軍移動回歸實體暗棋原意</strong>：宣告場上任一支尚未暴露之同色編隊後，該色全部問號（無論底牌是空白或重裝真身）<strong>統一直接獲得所宣告編隊之移動力與山地特性</strong>，完全免去記憶問號歸屬的負擔，亦不使移動步距洩露真假；同時一旦對手掀開或殲滅您的輕裝高速分隊，該色問號便無法再借用其高速！</li>
           <li><strong>電腦總參謀同步移除所有移動力推理</strong>：全面刪除速度排除推斷與多餘的控速掩護邏輯，並自公開快照撤除移動消耗欄位；雙方電腦現專注於路線布局、問號密度、公開隱匿格與偵查結果展開純粹情報心理博弈！</li>
