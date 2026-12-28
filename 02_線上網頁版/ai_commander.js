@@ -358,7 +358,8 @@
       const b = eng.state.battle;
       if (!b) return { ok: false };
       if (b.phase === "fire") {
-        eng.resolveBattleFireRound();
+        // Red actively uses Close Assault / Grenade Flank whenever eligible!
+        eng.resolveBattleFireRound(eng.canRedCloseAssault(b));
         return { ok: true, action: "battle_fire" };
       }
       if (b.phase === "maneuver") {
@@ -366,7 +367,11 @@
         const kmtU = eng.getUnit(b.kmtId);
         const redDelta = redU.cubes >= kmtU.cubes * 0.7 ? 1 : -1;
         const kmtDelta = kmtU.color === "blue" ? -1 : kmtU.cubes >= redU.cubes ? 1 : -1;
-        eng.resolveBattleManeuver(redDelta, kmtDelta);
+        const opts = {
+          redCover: redDelta === 0 && redU.cubes <= 3,
+          kmtCover: kmtDelta === 0 && kmtU.cubes <= 4,
+        };
+        eng.resolveBattleManeuver(redDelta, kmtDelta, opts);
         return { ok: true, action: "battle_maneuver" };
       }
       if (b.phase === "breakaway") {
@@ -454,7 +459,12 @@
       };
 
       const evTarget = pub.friendlyUnits.find((u) => !u.eliminated && !u.completed);
-      eng.resolveSI(shouldRoll, evTarget ? evTarget.id : null, { useLinBiao, useDieTo6 });
+      const spendEvasive =
+        shouldRoll &&
+        urgentSI &&
+        !useLinBiao &&
+        pub.friendlyUnits.some((u) => !u.eliminated && !u.completed && u.evasive > 0);
+      eng.resolveSI(shouldRoll, evTarget ? evTarget.id : null, { useLinBiao, useDieTo6, spendEvasive });
       return { ok: true, action: "si" };
     }
 
@@ -1142,6 +1152,18 @@
       for (const c of eng.getLegalInfiltrateTargets(side)) {
         pushReconCandidate(c, "infiltrate", "7. 滲透偵查", doc.scoutW || 1);
       }
+      for (const amb of eng.getLegalGuerrillaAmbushTargets(side)) {
+        const isUnitTgt = amb.targetKind === "unit";
+        candidates.push({
+          kind: "guerrilla_ambush",
+          tacticTag: "游擊山地伏擊",
+          score: isUnitTgt ? 78 : 66,
+          actionName: "7. 游擊伏擊",
+          choiceText: `黑游擊隊於 ${root.INTEL_HELPERS.hexLabel(amb.hex)} 發動【游擊伏擊】：${amb.label}！`,
+          purposeText: "善用黑游擊隊高山伏擊加值直損敵軍木塊或逼現情報敵問號！",
+          exec: () => eng.actionGuerrillaAmbush(amb.guerrillaId, amb.targetKind, amb.targetId),
+        });
+      }
 
       // ---- 5. ACTION 7: 佈設／移防偵察兵（前沿鎖霧直接破盾＋空餘兵力免費伏哨截情＋智能移防閒置哨！） ----
       const scoutRem = pub.scoutCap - pub.scouts[side].length;
@@ -1218,7 +1240,72 @@
         }
       }
 
-      // ---- 6. ACTION 3: 整編（扎西整編、奪船、安全分兵擴霧、殘血合併收攏！） ----
+      // ---- 6. ACTION 3: 整編（扎西整編、奪船、浮橋、碉堡、城鎮擴紅整補、劇本增援、安全分兵擴霧、殘血合併收攏！） ----
+      // 6A-0. 劇本增援調用（苟壩馬燈新三人團／黔北游擊支隊／陳賡幹部團）
+      for (const r of pub.reinforcements || []) {
+        if (r.side !== side) continue;
+        const isTrio = r.name && r.name.includes("三人團");
+        if (isTrio && pub.actionCount >= 4) {
+          candidates.push({
+            kind: "reorg",
+            tacticTag: "調用增援",
+            score: 79,
+            actionName: "3. 整編／會合",
+            choiceText: "發動【苟壩馬燈・成立新三人團】解鎖毛澤東與周恩來總部特技（保留主動權）！",
+            purposeText: "以 2 勝利分換取全圖統籌與四渡奇謀雙核特技，大幅拉高迷霧上限。",
+            exec: () => eng.actionDeployReinforcement(r.idx),
+          });
+        } else if (!isTrio && pub.actionCount >= 6 && pub.vp[side] >= (r.vpCost || 0)) {
+          candidates.push({
+            kind: "reorg",
+            tacticTag: "調用增援",
+            score: 64,
+            actionName: "3. 整編／會合",
+            choiceText: `調用劇本增援【${r.name}（${r.cubes}塊）】自 ${root.INTEL_HELPERS.hexLabel(r.hex)} 進場參戰！`,
+            purposeText: "投入生力軍並擴充問號迷霧縱深。",
+            exec: () => eng.actionDeployReinforcement(r.idx),
+          });
+        }
+      }
+      // 6A-1. 城鎮擴紅籌糧／保安團整補、國軍築碉堡、紅軍工兵架浮橋
+      for (const u of myLiving) {
+        if (eng.canRecruitAtTown(u.id).ok && u.cubes <= u.maxCubes - 2 && (u.revealed || pub.actionCount >= 10)) {
+          candidates.push({
+            kind: "reorg",
+            tacticTag: side === "red" ? "擴紅籌糧" : "保安團整補",
+            score: u.revealed ? 68 : 55,
+            actionName: "3. 整編／會合",
+            choiceText: `【${u.name}】於 ${root.INTEL_HELPERS.hexLabel(u.hex)} 執行【${side === "red" ? "打土豪擴紅" : "保安團整補"}】補充 ＋1 塊兵力！`,
+            purposeText: "把握無敵軍之具名城鎮恢復戰損兵力木塊。",
+            exec: () => eng.actionTownRecruit(u.id),
+          });
+        }
+        if (side === "kmt" && eng.canBuildPillbox(u.id).ok && pub.markers.pillboxes.size < 4 && (u.revealed || pub.actionCount >= 8)) {
+          candidates.push({
+            kind: "reorg",
+            tacticTag: "構築碉堡",
+            score: u.revealed ? 66 : 54,
+            actionName: "3. 整編／會合",
+            choiceText: `【${u.name}】於 ${root.INTEL_HELPERS.hexLabel(u.hex)} 構築國軍永久碉堡群！`,
+            purposeText: "築起碉堡封鎖線（每 2 座獲 ＋1 勝利分，且野戰守軍額外掩護 −1）！",
+            exec: () => eng.actionBuildPillbox(u.id),
+          });
+        }
+        if (side === "red" && pub.markers.pontoonBridges.size < 2 && u.revealed) {
+          const unb = eng.getAdjacentUnbridgedEdges(u.hex);
+          if (unb.length > 0) {
+            candidates.push({
+              kind: "reorg",
+              tacticTag: "工兵架浮橋",
+              score: 63,
+              actionName: "3. 整編／會合",
+              choiceText: `【${u.name}】於 ${root.INTEL_HELPERS.hexLabel(u.hex)} 架設赤水河工兵臨時浮橋！`,
+              purposeText: "打通赤水河無橋渡口，後續跨河免擲單骰固定 1 點速渡！",
+              exec: () => eng.actionBuildPontoon(u.id, unb[0].ek),
+            });
+          }
+        }
+      }
       if (side === "red") {
         for (const u of myLiving) {
           if (!pub.zhaxiDone && u.hex === "1206") {

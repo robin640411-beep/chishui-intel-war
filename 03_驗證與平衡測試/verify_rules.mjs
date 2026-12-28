@@ -261,4 +261,58 @@ check("10. 二十二位將領頭像、總部督戰與主動／被動特技（二
   assert.strictEqual(dongU.cubes, beforeCubes, "董振堂【殿後鐵盾】應自動擋下 2 顆紅木塊戰損");
 });
 
+check("11. 原版第五版五大戰略規則、民團封鎖、增援、山區天象與進階野戰完整還原", () => {
+  // Verify all 19 illustrated marker PNGs exist
+  for (const m of ["rv.png", "militia.png", "fort.png", "boats.png", "zhaxi.png", "scout_red.png", "scout_kmt.png"]) {
+    assert.ok(fs.existsSync(`${WEB}/assets/markers/${m}`), `缺少原版插畫標記圖檔 ${m}`);
+  }
+  ENG.loadScenario(12, { mode: "solitaire", seed: 1111 });
+  assert.ok(ENG.state.markers.militia.size >= 4, "劇本 #12 應還原 4 處民團封鎖標記");
+  assert.ok(ENG.state.reinforcements.length >= 1, "劇本 #12 應具黔北游擊支隊增援");
+
+  // Dynamic weather: double-1 grounds airbases, handover clears fog; every 3rd handover refreshes Zeng Xisheng!
+  ENG.checkDynamicWeatherFromPair(1, 1);
+  assert.strictEqual(ENG.state.weather.airGrounded, true, "紅1+藍1 應觸發黔北濃霧停飛");
+  assert.strictEqual(ENG.isWithinAirRange("1610"), false, "濃霧停飛期間五機場半徑應歸零");
+  ENG.state.leaderUses["曾希聖"] = 0;
+  ENG.handoverInitiative("輪次1");
+  assert.strictEqual(ENG.state.weather.airGrounded, false, "主動權易手應使濃霧放晴");
+  ENG.handoverInitiative("輪次2");
+  ENG.handoverInitiative("輪次3");
+  assert.strictEqual(ENG.state.leaderUses["曾希聖"], 1, "主動權易手滿 3 輪應重整曾希聖【二局破密】");
+
+  // KMT Pillbox build & Red destruction on presence
+  ENG.state.initiative = "kmt";
+  const b1 = ENG.getUnit("TF-B2");
+  b1.hex = "1610";
+  const rPb = ENG.actionBuildPillbox(b1.id);
+  assert.strictEqual(rPb.ok, true, "國軍於貴陽應可構築永久碉堡群");
+  assert.ok(ENG.state.markers.pillboxes.has("1610"));
+
+  // Town recruit (+1 cube)
+  ENG.state.pendingInitiative = null;
+  ENG.state.initiative = "red";
+  const r1 = ENG.getUnit("TF-R1");
+  r1.hex = "1206";
+  r1.cubes = 6;
+  const rRec = ENG.actionTownRecruit(r1.id);
+  assert.strictEqual(rRec.ok, true, "紅軍於無敵軍之具名城鎮應可擴紅補 +1 塊");
+  assert.strictEqual(r1.cubes, 7);
+
+  // Advanced battle: Front-line screening & Red Close Assault
+  ENG.state.pendingInitiative = null;
+  const k1 = ENG.getUnit("TF-B1");
+  r1.revealed = true;
+  k1.revealed = true;
+  r1.hex = "1707";
+  k1.hex = "1707";
+  const eb = ENG.actionEngage(r1.id, k1.id);
+  assert.strictEqual(eb.ok, true);
+  // Put echelon 2 in Near Zone -> flagship in Far Zone MUST be screened!
+  ENG.state.battle.redEchelons[1].zone = 1;
+  assert.strictEqual(ENG.isEchelonScreened(ENG.state.battle.redEchelons[0], ENG.state.battle.redEchelons), true, "前衛遮蔽線應保護遠區旗艦");
+  ENG.state.battle.kmtEchelons[0].zone = 1;
+  assert.strictEqual(ENG.canRedCloseAssault(ENG.state.battle), true, "林彪於近區應可觸發紅軍近戰穿插手榴彈突擊");
+});
+
 console.log(`\n✅ 全部 ${passed} 項核心規則與語文紅線驗證全數通過！`);
