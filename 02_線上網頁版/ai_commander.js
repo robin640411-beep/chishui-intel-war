@@ -422,13 +422,26 @@
       const rollProb = prob2d6AtLeast(9 - pub.failureCount);
       const shouldRoll = isBreakoutStop || hasDangerToHide || nearFullWipe || canFinishEnemy || pub.failureCount >= 2 || rollProb >= 0.42;
 
+      const urgentSI = isBreakoutStop || hasDangerToHide || nearFullWipe || canFinishEnemy;
+      const useLinBiao = shouldRoll && urgentSI && side === "red" && eng.canUseLeaderSkill("red", "林彪");
+      const useDieTo6 =
+        !useLinBiao &&
+        shouldRoll &&
+        urgentSI &&
+        pub.failureCount <= 2 &&
+        ((side === "red" && eng.canUseLeaderSkill("red", "朱德")) || (side === "kmt" && eng.canUseLeaderSkill("kmt", "吳奇偉")));
+
       st.lastCommentary = {
         side,
         doctrine: doc.name,
         core: this.coreBySide[side] === "tree" ? "樹搜索深思核心" : "規則戰術核心",
-        tacticTag: nearFullWipe ? "搶權保霧" : "",
-        actionName: shouldRoll ? "發動奪權" : "放棄奪權換迴避",
-        choiceText: shouldRoll
+        tacticTag: useLinBiao || useDieTo6 ? "將領特技奪權" : nearFullWipe ? "搶權保霧" : "",
+        actionName: useLinBiao ? "林彪特技奪權" : shouldRoll ? "發動奪權" : "放棄奪權換迴避",
+        choiceText: useLinBiao
+          ? "紅方果斷發動【林彪・神速先鋒】直接自動奪回主動權並獲迴避標記！"
+          : useDieTo6
+          ? `${side === "red" ? "紅方發動【朱德・總座督戰】" : "藍方發動【吳奇偉・急進猛攻】"}將奪權一骰直接改為 6 點全力搶權！`
+          : shouldRoll
           ? `${side === "red" ? "紅方" : "藍方"}發動【奪取主動權】（失敗計數 ＋${pub.failureCount}，達 9 即搶權）！`
           : `${side === "red" ? "紅方" : "藍方"}評估奪權成功率偏低，選擇放棄奪權改領 1 枚迴避標記蓄勢。`,
         purposeText: isBreakoutStop
@@ -441,7 +454,7 @@
       };
 
       const evTarget = pub.friendlyUnits.find((u) => !u.eliminated && !u.completed);
-      eng.resolveSI(shouldRoll, evTarget ? evTarget.id : null);
+      eng.resolveSI(shouldRoll, evTarget ? evTarget.id : null, { useLinBiao, useDieTo6 });
       return { ok: true, action: "si" };
     }
 
@@ -804,6 +817,183 @@
       const candidates = [];
       const myLiving = pub.friendlyUnits.filter((u) => !u.eliminated && !u.completed);
       const enRevealed = pub.enemyUnitsPublic.filter((u) => !u.eliminated && !u.completed && u.revealed);
+
+      // ---- 0. 將領特技（嚴格零作弊，僅依公開狀態 pub 擇機發動，多數免費保留主動權！） ----
+      const lastLogTop = eng.state.logs[0];
+      const justUsedSkill = lastLogTop && lastLogTop.tag === "將領特技" && lastLogTop.side === side;
+      if (!justUsedSkill && pub.leaderUses) {
+        const buffs = pub.leaderBuffs || {};
+        const availSkills = eng.getAvailableLeaderSkills(side).filter((s) => s.uses > 0);
+        const hasLegalReconNow =
+          eng.getLegalGroundReconTargets(side).length > 0 ||
+          (side === "kmt" && eng.getLegalAirReconTargets().length > 0) ||
+          eng.getLegalInfiltrateTargets(side).length > 0;
+        const hasLegalEngageNow = eng.getLegalEngagePairs(side).length > 0;
+        const myExposedNow = myLiving.filter((u) => u.revealed);
+
+        for (const sk of availSkills) {
+          const ln = sk.leaderName;
+          const t = sk.leader.skillType;
+          const u = sk.unit ? myLiving.find((x) => x.id === sk.unit.id) : null;
+
+          if (t === "all_hide" && myExposedNow.length >= 2) {
+            candidates.push({
+              kind: "leader_skill",
+              tacticTag: "將領特技",
+              score: 86,
+              actionName: `將領特技：${ln}`,
+              choiceText: `發動總部特技【${ln}・${sk.leader.skillName}】，令全軍 ${myExposedNow.length} 支暴露縱隊一次蓋回問號補霧（保留主動權）！`,
+              purposeText: "一口氣挽救多路暴露縱隊並全面補滿迷霧防線，免遭敵軍全色清場。",
+              exec: () => eng.actionUseLeaderSkill(ln),
+            });
+          } else if (t === "auto_boats" && u) {
+            const h = HEXES[u.hex];
+            let lockEk = null;
+            if (h) {
+              for (const nb of h.nb || []) {
+                const ek = root.INTEL_HELPERS.edgeKey(u.hex, nb);
+                if (FERRIES[ek] && FERRIES[ek].breakout && !pub.markers.boats.has(ek)) {
+                  lockEk = ek;
+                  break;
+                }
+              }
+            }
+            if (lockEk) {
+              candidates.push({
+                kind: "leader_skill",
+                tacticTag: "將領特技",
+                score: 94,
+                actionName: `將領特技：${ln}`,
+                choiceText: `發動【陳賡・奇襲奪船】於 ★${FERRIES[lockEk].name} 閃電奪船成功並保留主動權！`,
+                purposeText: "免觸發對手奪權直接打開跨江通道，立刻繼續突圍推進！",
+                exec: () => eng.actionUseLeaderSkill("陳賡", { edgeKey: lockEk }),
+              });
+            }
+          } else if ((t === "reveal_intel" || t === "xue_net") && pub.enemyCountersPublic.some((c) => !c.intel)) {
+            const byH = new Map();
+            for (const c of pub.enemyCountersPublic) if (!c.intel) byH.set(c.hex, (byH.get(c.hex) || 0) + 1);
+            const bestHex = [...byH.entries()].sort((a, b) => b[1] - a[1])[0][0];
+            candidates.push({
+              kind: "leader_skill",
+              tacticTag: "將領特技",
+              score: 77,
+              actionName: `將領特技：${ln}`,
+              choiceText: `發動【${ln}・${sk.leader.skillName}】遠程破密，鎖定 ${root.INTEL_HELPERS.hexLabel(bestHex)} 敵方問號掛上「情報」標記（保留主動權）！`,
+              purposeText: "零風險遠程掛上 ＋2 情報標記（薛岳再疊 ＋2 偵查），大幅提高緊接掃雷命中率！",
+              exec: () => eng.actionUseLeaderSkill(ln, { targetHex: bestHex }),
+            });
+          } else if (t === "mao_scheme" && (hasLegalReconNow || (u && u.revealed) || pub.actionCount >= 4)) {
+            candidates.push({
+              kind: "leader_skill",
+              tacticTag: "將領特技",
+              score: 79,
+              actionName: `將領特技：${ln}`,
+              choiceText: "發動【毛澤東・四渡奇謀】！紅軍下次偵查 ＋2 且壓制敵下次偵查 −2（保留主動權）！",
+              purposeText: "強化己方破霧精度同時干擾國軍圍剿偵查，擴大情報落差。",
+              exec: () => eng.actionUseLeaderSkill("毛澤東"),
+            });
+          } else if (t === "attack_plus2" && (hasLegalReconNow || hasLegalEngageNow) && !(buffs.reconPlus2 && buffs.reconPlus2[side])) {
+            candidates.push({
+              kind: "leader_skill",
+              tacticTag: "將領特技",
+              score: 76,
+              actionName: `將領特技：${ln}`,
+              choiceText: `發動【${ln}・${sk.leader.skillName}】！為即將展開的偵查掃雷／山地野戰注入額外 ＋2 猛攻加值（保留主動權）！`,
+              purposeText: "搭配緊接而來的關鍵掃雷或圍殲一舉擊破敵陣！",
+              exec: () => eng.actionUseLeaderSkill(ln),
+            });
+          } else if (t === "die_to_6" && (hasLegalReconNow || hasLegalEngageNow) && !(buffs.dieTo6 && buffs.dieTo6[side])) {
+            candidates.push({
+              kind: "leader_skill",
+              tacticTag: "將領特技",
+              score: 75,
+              actionName: `將領特技：${ln}`,
+              choiceText: `發動【${ln}・${sk.leader.skillName}】！下一次關鍵掃雷或野戰交火其中一骰直接改為 6 點（保留主動權）！`,
+              purposeText: "確保關鍵檢定穩定過關甚至衝出 11 以上保權連打！",
+              exec: () => eng.actionUseLeaderSkill(ln),
+            });
+          } else if (t === "decoy_lure" && u && pub.enemyCountersPublic.some((c) => root.INTEL_HELPERS.hexDistance(u.hex, c.hex) <= 3)) {
+            candidates.push({
+              kind: "leader_skill",
+              tacticTag: "將領特技",
+              score: 75,
+              actionName: `將領特技：${ln}`,
+              choiceText: "發動【羅炳輝・烏江空城計】！暗中多投入 1 枚額外疑兵問號並標記 3 格內最近敵軍情報（保留主動權）！",
+              purposeText: "加厚問號迷霧誘餌並同步反標國軍追兵情報！",
+              exec: () => eng.actionUseLeaderSkill("羅炳輝"),
+            });
+          } else if (t === "free_ambush" && u) {
+            const canAmb =
+              enRevealed.some((e) => e.hex === u.hex) || pub.enemyCountersPublic.some((c) => c.hex === u.hex);
+            if (canAmb) {
+              candidates.push({
+                kind: "leader_skill",
+                tacticTag: "將領特技",
+                score: 83,
+                actionName: `將領特技：${ln}`,
+                choiceText: "發動【徐策・竹海伏擊】對同格敵軍發起奇襲！",
+                purposeText: "善用川南游擊隊伏擊專長，零戰損削弱或破霧同格敵軍！",
+                exec: () => eng.actionUseLeaderSkill("徐策"),
+              });
+            }
+          } else if (t === "sabotage_river" && u && pub.enemyCountersPublic.some((c) => root.INTEL_HELPERS.hexDistance(u.hex, c.hex) <= 2)) {
+            candidates.push({
+              kind: "leader_skill",
+              tacticTag: "將領特技",
+              score: 72,
+              actionName: `將領特技：${ln}`,
+              choiceText: "發動【黔北支隊・拆橋擾敵】砍斷渡索阻敵 −1 移動力並掛情報（保留主動權）！",
+              purposeText: "遲滯國軍合圍步調並同步標記周邊藍方問號。",
+              exec: () => eng.actionUseLeaderSkill("黔北支隊"),
+            });
+          } else if ((t === "boost_mp2" || (t === "lin_biao" && pub.actionCount >= 6)) && u && !buffs.mpBoostUnitId && !hasLegalEngageNow) {
+            candidates.push({
+              kind: "leader_skill",
+              tacticTag: "將領特技",
+              score: 64,
+              actionName: `將領特技：${ln}`,
+              choiceText: `發動【${ln}・${sk.leader.skillName}】令【${u.name}】本輪移動力額外 ＋2 點（保留主動權）！`,
+              purposeText: "為即將展開的長途奔襲或穿插合圍爭取關鍵步距。",
+              exec: () => eng.actionUseLeaderSkill(ln),
+            });
+          } else if (t === "clear_intel" && u && pub.friendlyCounters.some((c) => c.hex === u.hex && c.intel)) {
+            candidates.push({
+              kind: "leader_skill",
+              tacticTag: "將領特技",
+              score: 78,
+              actionName: `將領特技：${ln}`,
+              choiceText: "發動【孫渡・輕騎脫困】瞬間抹除同格「情報」標記並獲迴避（保留主動權）！",
+              purposeText: "徹底切斷敵方 ＋2 遠程掃雷鎖定，保住滇軍迷霧安全。",
+              exec: () => eng.actionUseLeaderSkill("孫渡"),
+            });
+          } else if (t === "evade_token" && u && (u.revealed || pub.enemyCountersPublic.some((c) => root.INTEL_HELPERS.hexDistance(u.hex, c.hex) <= 2))) {
+            candidates.push({
+              kind: "leader_skill",
+              tacticTag: "將領特技",
+              score: 72,
+              actionName: `將領特技：${ln}`,
+              choiceText: "發動【王家烈・黔軍急退】領取迴避機動標記並就地隱蔽保命（保留主動權）！",
+              purposeText: "防範雙槍黔軍在山戰中吃虧，預備迴避撤出手段。",
+              exec: () => eng.actionUseLeaderSkill("王家烈"),
+            });
+          } else if (t === "river_block" && u) {
+            const h = HEXES[u.hex];
+            const adjBoat = h && (h.nb || []).some((nb) => pub.markers.boats.has(root.INTEL_HELPERS.edgeKey(u.hex, nb)));
+            const nearRed = pub.enemyCountersPublic.some((c) => !c.intel && root.INTEL_HELPERS.hexDistance(u.hex, c.hex) <= 2);
+            if (adjBoat || nearRed) {
+              candidates.push({
+                kind: "leader_skill",
+                tacticTag: "將領特技",
+                score: adjBoat ? 84 : 71,
+                actionName: `將領特技：${ln}`,
+                choiceText: `發動【${ln}・${sk.leader.skillName}】${adjBoat ? "焚船重新封鎖江岸" : "沿江戒嚴標記周邊紅軍問號"}（保留主動權）！`,
+                purposeText: adjBoat ? "切斷紅軍已奪之渡江通道！" : "擴大江防情報網鎖定紅軍動向！",
+                exec: () => eng.actionUseLeaderSkill(ln),
+              });
+            }
+          }
+        }
+      }
 
       // ---- 1. ACTION 8: 亮牌宣告（佔領要點 / 戰略突圍） ----
       for (const obj of eng.getLegalObjectiveActions(side)) {

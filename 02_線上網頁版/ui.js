@@ -112,7 +112,7 @@
     const seen = new Set(urls);
     for (const ld of Object.values(DATA.leaders || {})) {
       if (ld && ld.img) {
-        const u = `assets/portraits/${ld.img}?v=1.0`;
+        const u = `assets/portraits/${encodeURIComponent(ld.img)}?v=1.0`;
         if (!seen.has(u)) {
           seen.add(u);
           urls.push(u);
@@ -720,8 +720,38 @@
           qTxt.textContent = "？";
           g.appendChild(qTxt);
 
-          // Owner translucent peek strip at bottom of counter (NEVER visible to enemy!)
+          // Owner translucent peek strip & cameo leader portrait (NEVER visible to enemy!)
           if (showTruth) {
+            const realLd = realU && realU.leaders && realU.leaders[0] ? DATA.leaders[realU.leaders[0]] : null;
+            if (realLd && realLd.img) {
+              const pClip = `pclip-${c.id}`;
+              const defs = svgEl("defs");
+              const cp = svgEl("clipPath", { id: pClip });
+              cp.appendChild(svgEl("circle", { cx: cx + sz / 2 - 30, cy: cy - sz / 2 + 30, r: 24 }));
+              defs.appendChild(cp);
+              g.appendChild(defs);
+              g.appendChild(
+                svgEl("circle", {
+                  cx: cx + sz / 2 - 30,
+                  cy: cy - sz / 2 + 30,
+                  r: 26,
+                  fill: "#1a1207",
+                  stroke: "#f4d28b",
+                  "stroke-width": 4,
+                })
+              );
+              g.appendChild(
+                svgEl("image", {
+                  href: `assets/portraits/${encodeURIComponent(realLd.img)}?v=1.0`,
+                  x: cx + sz / 2 - 54,
+                  y: cy - sz / 2 + 6,
+                  width: 48,
+                  height: 48,
+                  preserveAspectRatio: "xMidYMin slice",
+                  "clip-path": `url(#${pClip})`,
+                })
+              );
+            }
             g.appendChild(
               svgEl("rect", {
                 x: cx - sz / 2 + 8,
@@ -740,7 +770,7 @@
               "font-size": 19,
               "font-weight": 800,
             });
-            pt.textContent = realU ? `真・${realU.name.slice(0, 3)}` : "空白";
+            pt.textContent = realU ? `真・${(realU.leaders && realU.leaders[0]) || realU.name.slice(0, 3)}` : "空白";
             g.appendChild(pt);
           }
 
@@ -816,7 +846,7 @@
             g.appendChild(defs);
             g.appendChild(
               svgEl("image", {
-                href: `assets/portraits/${ld.img}?v=1.0`,
+                href: `assets/portraits/${encodeURIComponent(ld.img)}?v=1.0`,
                 x: cx - sz / 2 + 10,
                 y: cy - sz / 2 + 10,
                 width: sz - 20,
@@ -1054,47 +1084,123 @@
       .join("");
 
     const viewer = getCurrentViewer(st);
-    listEl.innerHTML = st.units
-      .map((u) => {
-        const visibleTruth = canSeeUnitTruth(st, u);
-        const stc = COUNTER_STYLES[u.color];
-        const ld = u.leaders && u.leaders[0] ? DATA.leaders[u.leaders[0]] : null;
-        const selCls = UI.selectedUnitId === u.id ? " selected" : "";
-        const elimCls = u.eliminated ? " eliminated" : "";
-        const badge = u.eliminated
-          ? `<span class="unit-badge">已全殲</span>`
-          : u.completed
-          ? `<span class="unit-badge badge-done">已突圍</span>`
-          : u.revealed
-          ? `<span class="unit-badge badge-revealed">真身暴露</span>`
-          : `<span class="unit-badge badge-hidden">迷霧隱匿</span>`;
+    const canActNow = isHumanTurn(st) && !st.moveDraft && !st.battle && !st.pendingInitiative && !st.ended;
+    const hqSide = viewer === "god" ? st.initiative : viewer;
+    const hqNames = (st.hqLeaders && st.hqLeaders[hqSide]) || [];
+    const activeBuffs = [];
+    if (st.leaderBuffs) {
+      if (st.leaderBuffs.reconPlus2.red) activeBuffs.push("🔴 紅方下次偵查 ＋2");
+      if (st.leaderBuffs.reconPlus2.kmt) activeBuffs.push("🔵 藍方下次偵查 ＋2");
+      if (st.leaderBuffs.enemyReconMinus2.red) activeBuffs.push("🔴 敵對紅偵查 −2");
+      if (st.leaderBuffs.dieTo6.red) activeBuffs.push("🔴 朱德下骰改 6");
+      if (st.leaderBuffs.dieTo6.kmt) activeBuffs.push("🔵 吳奇偉下骰改 6");
+      if (st.leaderBuffs.attackPlus2.red) activeBuffs.push("🔴 紅野戰火力 ＋2");
+      if (st.leaderBuffs.attackPlus2.kmt) activeBuffs.push("🔵 藍野戰火力 ＋2");
+      if (st.leaderBuffs.mpBoostUnitId) {
+        const bu = ENG.getUnit(st.leaderBuffs.mpBoostUnitId);
+        if (bu) activeBuffs.push(`⚡ ${bu.name} 本輪移動力 ＋2`);
+      }
+      if (st.leaderBuffs.enemyMovePenalty.kmt > 0) activeBuffs.push("🔴 藍下次行軍 −1 移");
+      if (st.leaderBuffs.fortReady.kmt) activeBuffs.push("🔵 藍首輪築碉 −2");
+      if (st.leaderBuffs.shield2Ready) activeBuffs.push("🔴 董振堂鐵盾就緒");
+    }
 
-        const locText = visibleTruth
-          ? `${H.hexLabel(u.hex)}｜移 ${ENG.getUnitMP(u)}｜問號額度 ${ENG.getUnitQuota(u)}`
-          : `位置保密（隱身於${stc.label}問號中）｜移 ${ENG.getUnitMP(u)}`;
+    let hqHtml = "";
+    if (hqNames.length > 0 || activeBuffs.length > 0) {
+      const hqBtns = hqNames
+        .map((ln) => {
+          const ld = DATA.leaders[ln];
+          if (!ld) return "";
+          const rem = (st.leaderUses && st.leaderUses[ln]) || 0;
+          const usable = canActNow && st.initiative === ld.side && rem > 0;
+          return `<button class="skill-btn" data-use-skill="${ln}" ${usable ? "" : "disabled"} title="${ld.desc}">
+            ${ld.img ? `<img src="assets/portraits/${encodeURIComponent(ld.img)}?v=1.0" alt="${ln}" />` : ""}
+            <span>★ ${ln}・${ld.skillName}(${rem})</span>
+          </button>`;
+        })
+        .join("");
+      hqHtml = `
+        <div class="hq-strip">
+          ${hqNames.length ? `<div class="hq-strip-title"><span>★ 總部督戰將領（保留主動權）</span></div><div class="hq-leader-list">${hqBtns}</div>` : ""}
+          ${activeBuffs.length ? `<div class="buff-bar">${activeBuffs.map((b) => `<span class="buff-pill">${b}</span>`).join("")}</div>` : ""}
+        </div>
+      `;
+    }
 
-        const pips = Array.from({ length: u.cubes }, () => `<span class="cube-pip pip-${u.color}"></span>`).join("");
+    listEl.innerHTML =
+      hqHtml +
+      st.units
+        .map((u) => {
+          const visibleTruth = canSeeUnitTruth(st, u);
+          const stc = COUNTER_STYLES[u.color];
+          const ld = u.leaders && u.leaders[0] ? DATA.leaders[u.leaders[0]] : null;
+          const tac = ENG.getTacticalVal(u);
+          const selCls = UI.selectedUnitId === u.id ? " selected" : "";
+          const elimCls = u.eliminated ? " eliminated" : "";
+          const badge = u.eliminated
+            ? `<span class="unit-badge">已全殲</span>`
+            : u.completed
+            ? `<span class="unit-badge badge-done">已突圍</span>`
+            : u.revealed
+            ? `<span class="unit-badge badge-revealed">真身暴露</span>`
+            : `<span class="unit-badge badge-hidden">迷霧隱匿</span>`;
 
-        return `
-          <div class="unit-card${selCls}${elimCls}" data-uid="${u.id}">
-            <div class="unit-card-top">
-              ${ld && ld.img ? `<img class="unit-portrait" src="assets/portraits/${ld.img}?v=1.0" alt="${u.name}" />` : ""}
-              <div class="unit-meta">
-                <div class="unit-name-row">
-                  <span class="unit-name">${u.name}${u.isSecurityCorps ? "（保安團）" : ""}</span>
-                  ${badge}
+          const locText = visibleTruth
+            ? `${H.hexLabel(u.hex)}｜移 ${ENG.getUnitMP(u)}｜問號額度 ${ENG.getUnitQuota(u)}`
+            : `位置保密（隱身於${stc.label}問號中）｜移 ${ENG.getUnitMP(u)}`;
+
+          const pips = Array.from({ length: u.cubes }, () => `<span class="cube-pip pip-${u.color}"></span>`).join("");
+
+          const leaderSkillBtns =
+            !u.eliminated && !u.completed && u.leaders && u.leaders.length > 0
+              ? u.leaders
+                  .map((ln) => {
+                    const lObj = DATA.leaders[ln];
+                    if (!lObj) return "";
+                    const rem = (st.leaderUses && st.leaderUses[ln]) || 0;
+                    const usable = canActNow && u.side === st.initiative && rem > 0;
+                    return `<button class="skill-btn" data-use-skill="${ln}" ${usable ? "" : "disabled"} title="${lObj.desc}">
+                      ${lObj.img ? `<img src="assets/portraits/${encodeURIComponent(lObj.img)}?v=1.0" alt="${ln}" />` : ""}
+                      <span>★ ${ln}：${lObj.skillName}(${rem})</span>
+                    </button>`;
+                  })
+                  .join("")
+              : "";
+
+          const selectedDescHtml =
+            UI.selectedUnitId === u.id && ld
+              ? `<div class="unit-skill-desc"><b>${ld.name}（${ld.role}｜戰術 ${tac >= 0 ? "+" : ""}${tac}）</b>：${ld.desc}</div>`
+              : "";
+
+          return `
+            <div class="unit-card${selCls}${elimCls}" data-uid="${u.id}">
+              <div class="unit-card-top">
+                ${ld && ld.img ? `<img class="unit-portrait" src="assets/portraits/${encodeURIComponent(ld.img)}?v=1.0" alt="${ld.name}" />` : ""}
+                <div class="unit-meta">
+                  <div class="unit-name-row">
+                    <span class="unit-name">${u.name}${u.isSecurityCorps ? "（保安團）" : ""}</span>
+                    ${badge}
+                  </div>
+                  <div class="unit-sub">${u.leaders.join("、") || "地方指揮官"}（戰術 ${tac >= 0 ? "+" : ""}${tac}）｜${u.cubes} 塊（約 ${ENG.getTroopHeadcount(
+                    u
+                  ).toLocaleString()} 人）${u.evasive > 0 ? `｜迴避×${u.evasive}` : ""}</div>
                 </div>
-                <div class="unit-sub">${u.leaders.join("、") || "無名將"}｜${u.cubes} 塊（約 ${ENG.getTroopHeadcount(u).toLocaleString()} 人）${
-                  u.evasive > 0 ? `｜迴避×${u.evasive}` : ""
-                }</div>
               </div>
+              <div class="unit-sub">${locText}</div>
+              <div class="cube-pips">${pips}</div>
+              ${leaderSkillBtns ? `<div class="unit-skills-row">${leaderSkillBtns}</div>` : ""}
+              ${selectedDescHtml}
             </div>
-            <div class="unit-sub">${locText}</div>
-            <div class="cube-pips">${pips}</div>
-          </div>
-        `;
-      })
-      .join("");
+          `;
+        })
+        .join("");
+
+    listEl.querySelectorAll("[data-use-skill]").forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        triggerLeaderSkillUI(btn.getAttribute("data-use-skill"));
+      };
+    });
 
     listEl.querySelectorAll(".unit-card").forEach((card) => {
       card.onclick = () => {
@@ -1105,7 +1211,6 @@
           UI.selectedHexId = u.hex;
           focusHex(u.hex);
         }
-        if (isMobile()) setMobileTab("map");
         renderAll();
       };
     });
@@ -1161,11 +1266,15 @@
     const piecesHtml = [
       ...realsHere.map((u) => {
         const isEnemy = u.side !== side;
+        const ld = u.leaders && u.leaders[0] ? DATA.leaders[u.leaders[0]] : null;
         return `
           <div class="hex-counter-row${isEnemy ? " enemy" : ""}">
-            <div>
-              <b>${u.name}</b>（${COUNTER_STYLES[u.color].label}・真身暴露）<br/>
-              <span style="font-size:12px;color:var(--muted);">${u.cubes} 塊・移動力 ${ENG.getUnitMP(u)}</span>
+            <div style="display:flex;align-items:center;gap:8px;">
+              ${ld && ld.img ? `<img src="assets/portraits/${encodeURIComponent(ld.img)}?v=1.0" alt="${ld.name}" style="width:36px;height:36px;border-radius:6px;object-fit:cover;object-position:top;border:1.5px solid var(--brass);" />` : ""}
+              <div>
+                <b>${u.name}</b>（${u.leaders.join("、") || "地方將領"}・真身暴露）<br/>
+                <span style="font-size:12px;color:var(--muted);">${u.cubes} 塊・移動力 ${ENG.getUnitMP(u)}・戰術 ${ENG.getTacticalVal(u) >= 0 ? "+" : ""}${ENG.getTacticalVal(u)}</span>
+              </div>
             </div>
             <span class="unit-badge badge-revealed">真身</span>
           </div>
@@ -1175,6 +1284,7 @@
         const isEnemy = c.side !== side;
         const showTruth = canSeeCounterTruth(st, c);
         const realU = showTruth && c.isReal ? ENG.getUnit(c.realUnitId) : null;
+        const realLd = realU && realU.leaders && realU.leaders[0] ? DATA.leaders[realU.leaders[0]] : null;
         const canReconThis =
           isHumanTurn(st) &&
           !st.moveDraft &&
@@ -1186,11 +1296,18 @@
         const moveHint = c.lastMoveCost > 0 ? `上次按「${c.lastDeclaredName}」行軍耗 ${H.fmtMP(c.lastMoveCost)} 移動力` : "尚未調動";
         return `
           <div class="hex-counter-row${isEnemy ? " enemy" : ""}${c.intel ? " intel" : ""}">
-            <div>
-              <b>${COUNTER_STYLES[c.color].label} 問號（？）</b>${c.intel ? " 🏷 <b>情報</b>" : ""}<br/>
-              <span style="font-size:12px;color:var(--muted);">${
-                showTruth ? (realU ? `己方透視：真實【${realU.name}（${realU.cubes}塊）】` : "己方透視：空白疑兵") : moveHint
-              }</span>
+            <div style="display:flex;align-items:center;gap:8px;">
+              ${realLd && realLd.img ? `<img src="assets/portraits/${encodeURIComponent(realLd.img)}?v=1.0" alt="${realLd.name}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;object-position:top;border:1.5px solid var(--brass);" />` : ""}
+              <div>
+                <b>${COUNTER_STYLES[c.color].label} 問號（？）</b>${c.intel ? " 🏷 <b>情報</b>" : ""}<br/>
+                <span style="font-size:12px;color:var(--muted);">${
+                  showTruth
+                    ? realU
+                      ? `己方透視：真實【${realU.name}（${realU.leaders.join("、") || "無"}・${realU.cubes}塊）】`
+                      : "己方透視：空白疑兵"
+                    : moveHint
+                }</span>
+              </div>
             </div>
             ${
               canReconThis
@@ -1636,7 +1753,13 @@
             : ""
         }
         ${boatCandidates
-          .map((bc) => `<button class="btn-brass btn-do-boat" data-uid="${bc.u.id}" data-ek="${bc.ek}">⛵ 【奪取渡船】令 ${bc.u.name} 奇襲 ${bc.name}</button>`)
+          .map((bc) => {
+            const hasChen = bc.u.leaders && bc.u.leaders.includes("陳賡") && ENG.canUseLeaderSkill("red", "陳賡");
+            return `<div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn-brass btn-do-boat" data-uid="${bc.u.id}" data-ek="${bc.ek}" style="flex:1;">⛵ 【奪取渡船】令 ${bc.u.name} 奇襲 ${bc.name}</button>
+              ${hasChen ? `<button class="btn-crimson btn-chen-boat" data-ek="${bc.ek}" style="flex:1;">★ 陳賡【奇襲奪船】自動成功且保權！</button>` : ""}
+            </div>`;
+          })
           .join("")}
         <div class="hex-card">
           <div style="font-weight:800;color:var(--brass-bright);margin-bottom:6px;">拆分縱隊（受固定縱隊編制上限約束；拆出 1 塊即可大幅擴增問號，分兵後雙隊暴露並交出主動權！）</div>
@@ -1695,6 +1818,14 @@
       b.onclick = () => {
         ENG.actionSpecialReorg(b.getAttribute("data-uid"), "boats", b.getAttribute("data-ek"));
         closeModal();
+        renderAll();
+      };
+    });
+    document.querySelectorAll(".btn-chen-boat").forEach((b) => {
+      b.onclick = () => {
+        const r = ENG.actionUseLeaderSkill("陳賡", { edgeKey: b.getAttribute("data-ek") });
+        closeModal();
+        if (!r.ok && r.msg) showBanner(r.msg, true);
         renderAll();
       };
     });
@@ -1935,12 +2066,34 @@
       `;
     }
 
+    const redLd = redU.leaders && redU.leaders[0] ? DATA.leaders[redU.leaders[0]] : null;
+    const kmtLd = kmtU.leaders && kmtU.leaders[0] ? DATA.leaders[kmtU.leaders[0]] : null;
+    const redTac = ENG.getTacticalVal(redU);
+    const kmtTac = ENG.getTacticalVal(kmtU);
+
     openModal(`
       <div class="modal-hdr">
         <h2>⚔ ${H.hexLabel(b.hexId)} 三區梯隊山地野戰（第 ${b.round}/${b.maxRounds} 輪）</h2>
         <span style="color:var(--brass-bright);font-weight:800;">紅 ${redU.cubes} 塊 對 藍 ${kmtU.cubes} 塊</span>
       </div>
       <div class="modal-body">
+        <div class="battle-commanders">
+          <div class="battle-cmd-box">
+            ${redLd && redLd.img ? `<img src="assets/portraits/${encodeURIComponent(redLd.img)}?v=1.0" alt="${redLd.name}" />` : ""}
+            <div>
+              <div style="font-weight:800;color:#ffd0c8;">🔴 ${redU.name}（${redU.cubes} 塊）</div>
+              <div style="font-size:12px;color:var(--muted);">${redU.leaders.join("、") || "紅方指揮"}｜戰術 ${redTac >= 0 ? "+" : ""}${redTac}</div>
+            </div>
+          </div>
+          <div style="font-weight:900;color:var(--brass-bright);font-size:16px;">對陣</div>
+          <div class="battle-cmd-box kmt">
+            <div>
+              <div style="font-weight:800;color:#cfe5ff;">🔵 ${kmtU.name}（${kmtU.cubes} 塊）</div>
+              <div style="font-size:12px;color:var(--muted);">${kmtU.leaders.join("、") || "藍方指揮"}｜戰術 ${kmtTac >= 0 ? "+" : ""}${kmtTac}</div>
+            </div>
+            ${kmtLd && kmtLd.img ? `<img src="assets/portraits/${encodeURIComponent(kmtLd.img)}?v=1.0" alt="${kmtLd.name}" />` : ""}
+          </div>
+        </div>
         <div class="battle-zones">${zonesHtml}</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:12px 0;">${ctrlHtml}</div>
         <div class="hex-card" style="max-height:160px;overflow-y:auto;">
@@ -2009,6 +2162,12 @@
       };
     } else {
       const decZh = p.deciderSide === "red" ? "紅方" : "藍方";
+      const canLinSI = p.deciderSide === "red" && ENG.canUseLeaderSkill("red", "林彪");
+      const canDie6SI =
+        (p.deciderSide === "red" && ENG.canUseLeaderSkill("red", "朱德")) ||
+        (p.deciderSide === "kmt" && ENG.canUseLeaderSkill("kmt", "吳奇偉"));
+      const die6Leader = p.deciderSide === "red" ? "朱德" : "吳奇偉";
+      const die6Skill = p.deciderSide === "red" ? "總座督戰" : "急進猛攻";
       openModal(`
         <div class="modal-hdr"><h2>⚡ 奪取主動權（奪權判定）</h2></div>
         <div class="modal-body" style="text-align:center;">
@@ -2016,6 +2175,8 @@
           <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px;">
             <button class="btn-crimson" id="btnDoSIRoll" style="padding:12px 22px;font-size:15px;">⚡ 發動奪權擲骰（須擲出 ${Math.max(2, 9 - st.failureCount)}+）</button>
             <button class="btn-brass" id="btnDoSIDecline" style="padding:12px 22px;font-size:15px;">🛡 放棄奪權，改領 ＋1 迴避標記</button>
+            ${canLinSI ? `<button class="btn-crimson" id="btnDoSILin" style="padding:12px 22px;font-size:15px;border-color:#ffe082;">★ 林彪【神速先鋒】自動奪權成功＋迴避！</button>` : ""}
+            ${canDie6SI ? `<button class="btn-blue" id="btnDoSIDie6" style="padding:12px 22px;font-size:15px;">★ ${die6Leader}【${die6Skill}】奪權改一骰為 6！</button>` : ""}
           </div>
         </div>
       `);
@@ -2029,7 +2190,76 @@
         ENG.resolveSI(false);
         renderAll();
       };
+      if ($("btnDoSILin")) {
+        $("btnDoSILin").onclick = () => {
+          closeModal();
+          ENG.resolveSI(true, null, { useLinBiao: true });
+          renderAll();
+        };
+      }
+      if ($("btnDoSIDie6")) {
+        $("btnDoSIDie6").onclick = () => {
+          closeModal();
+          ENG.resolveSI(true, null, { useDieTo6: true });
+          renderAll();
+        };
+      }
     }
+  }
+
+  function triggerLeaderSkillUI(leaderName) {
+    const st = ENG.state;
+    const ld = DATA.leaders[leaderName];
+    if (!st || !ld) return;
+    if (ld.skillType === "reveal_intel" || ld.skillType === "xue_net") {
+      const oppSide = ld.side === "red" ? "kmt" : "red";
+      const byHex = new Map();
+      for (const c of st.counters) {
+        if (c.side !== oppSide) continue;
+        byHex.set(c.hex, (byHex.get(c.hex) || 0) + 1);
+      }
+      if (byHex.size === 0) {
+        showBanner("目前場上沒有未翻開的敵方問號可供破密鎖定！", true);
+        return;
+      }
+      const rows = [...byHex.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .map(
+          ([hx, cnt]) =>
+            `<button class="btn-brass btn-pick-intel-hex" data-hx="${hx}" style="padding:10px 14px;text-align:left;">
+              🎯 <b>${H.hexLabel(hx)}</b>（格內有 ${cnt} 枚敵方問號）
+            </button>`
+        )
+        .join("");
+      openModal(`
+        <div class="modal-hdr"><h2>★ ${ld.name}【${ld.skillName}】選擇目標六角格</h2><button class="btn-outline" id="mClose">取消</button></div>
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:8px;">
+          <p style="margin:0;color:var(--muted);">${ld.desc}</p>
+          ${rows}
+        </div>
+      `);
+      $("mClose").onclick = closeModal;
+      document.querySelectorAll(".btn-pick-intel-hex").forEach((b) => {
+        b.onclick = () => {
+          const r = ENG.actionUseLeaderSkill(leaderName, { targetHex: b.getAttribute("data-hx") });
+          closeModal();
+          if (!r.ok && r.msg) showBanner(r.msg, true);
+          else showBanner(`★ ${ld.name}【${ld.skillName}】發動成功（保留主動權）！`);
+          if (isMobile()) setMobileTab("map");
+          renderAll();
+        };
+      });
+      return;
+    }
+
+    const r = ENG.actionUseLeaderSkill(leaderName);
+    if (!r.ok && r.msg) {
+      showBanner(r.msg, true);
+    } else {
+      showBanner(`★ ${ld.name}【${ld.skillName}】發動成功！`);
+      if (isMobile()) setMobileTab("map");
+    }
+    renderAll();
   }
 
   // ==================== INFO MODALS (RULES, AI CORE, BALANCE LAB, DEBRIEF) ====================
@@ -2064,6 +2294,8 @@
           <tr><td>表二：空軍高空偵照（行動 6）</td><td>免進同格，五機場 ≤ 3 格非山霧；情報 +2、偵察兵 +1、高山(≥4級) −1</td></tr>
           <tr><td>表三：游擊／保安團滲透（行動 7）</td><td>黑游擊或白保安團同格；情報 +2、偵察兵 +1、地形馴染 <b>+1（無視山霧）</b></td></tr>
         </table>
+        <h3 style="color:var(--brass-bright);">四、二十二位史實將領與特殊能力</h3>
+        <p>每個縱隊皆配有專屬史實將領頭像、戰術修正與特殊能力（另依劇本配置總部督戰將領如周恩來、曾希聖、薛岳、蔣介石）。己方可在己方真身問號上直接看見將領圓形角標頭像（敵方僅見問號不洩密），並可於左側【四色縱隊與將領特技】面板、奪權視窗或整編奪船視窗一鍵發動特技（多數免費保留主動權）！</p>
       </div>
     `);
     $("mClose").onclick = closeModal;
@@ -2073,7 +2305,12 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂三（固定縱隊編制、自由分一塊交權與偵察兵強化）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂四（二十二位史實將領頭像與特殊能力全面回歸）</h3>
+        <ul>
+          <li><strong>完整恢復 22 位史實將領頭像顯示</strong>：補齊全部 22 位將領頭像路徑並修正網址編碼，現於版圖暴露真身算子、己方暗中真身問號圓形角標（對敵完全保密）、左側縱隊名冊、格內算子檢視器與山地野戰板皆清晰呈現歷史將領頭像與戰術值！</li>
+          <li><strong>全面實裝 22 位將領主動與被動特殊能力</strong>：涵蓋毛澤東【四渡奇謀】、周恩來【全軍統籌】、朱德【總座督戰】、林彪【神速先鋒】自動奪權與跨河急行、彭德懷【橫刀立馬】、董振堂【殿後鐵盾】自動擋傷與脫離加值、羅炳輝【烏江空城計】、陳賡【奇襲奪船】、曾希聖【二局破密】、徐策【竹海伏擊】、黔北支隊【拆橋擾敵】、蔣介石【全軍督整】、薛岳【伯陵合圍】、周渾元【烏龜殼築碉】、吳奇偉【急進猛攻】、上官雲相【強行急進】、郭勛祺【川境悍將】、潘佐／廖澤【封江收船／沿江戒嚴】、王家烈【黔軍急退】、孫渡【輕騎脫困】與何鍵【湘西鐵壁】，並整合進零作弊雙腦電腦總參謀實戰推演！</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第一版修訂三（固定縱隊編制、自由分一塊交權與偵察兵強化）</h3>
         <ul>
           <li><strong>固定縱隊上限 ＆ 自由拆一塊即交權</strong>：實裝各色實體縱隊槽位上限（紅 5／黑 2／藍 3／白 6，地方保安團限 1 支，單方總數上限 8 支）；整編介面提供「拆 1 塊／拆 2 塊／對半」按鈕並即時顯示問號增幅；拆分或合併時雙隊暴露且<strong>立即交換主動權</strong>，重現敵前分兵的真實風險；奪回主動權後一次【隱匿佈霧】可將同格同色暴露部隊一併蓋回。</li>
           <li><strong>偵察兵智能移防與免費伏哨</strong>：優先移防遠離戰線之閒置偵察兵、敵問號尚在兩格外時自動善用空地首派免交主動權架設【免費伏哨截情】；經 288 局嚴格對稱盲測實證，偵察兵系統單獨貢獻 <b>＋8.0%</b> 勝率（53.1% 對 45.1%），電腦新版整體並以 <b>50.3% 對 47.6%</b> 優於前版，且懂得僅於後方安全時才謹慎分兵、避免靠敵送頭。</li>

@@ -243,25 +243,36 @@
      */
     getUnitMP(u) {
       if (!u) return 2;
-      if (u.hasBaggage && !this.state.zhaxiDone) return 2;
-      const n = Math.max(1, u.cubes);
-      if (u.color === "red" || u.color === "black") {
-        if (n <= 2) return 7;
-        if (n <= 4) return 6;
-        if (n <= 6) return 5;
-        if (n <= 9) return 4;
-        return 3;
+      let base;
+      if (u.hasBaggage && !this.state.zhaxiDone) base = 2;
+      else {
+        const n = Math.max(1, u.cubes);
+        if (u.color === "red" || u.color === "black") {
+          if (n <= 2) base = 7;
+          else if (n <= 4) base = 6;
+          else if (n <= 6) base = 5;
+          else if (n <= 9) base = 4;
+          else base = 3;
+        } else if (u.color === "white") {
+          if (n <= 2) base = 5;
+          else if (n <= 4) base = 4;
+          else if (n <= 9) base = 3;
+          else base = 2;
+        } else {
+          // blue Central Army
+          if (n <= 4) base = 4;
+          else if (n <= 6) base = 3;
+          else base = 2;
+        }
       }
-      if (u.color === "white") {
-        if (n <= 2) return 5;
-        if (n <= 4) return 4;
-        if (n <= 9) return 3;
-        return 2;
+      const buffs = this.state && this.state.leaderBuffs;
+      if (buffs) {
+        if (buffs.mpBoostUnitId && buffs.mpBoostUnitId === u.id) base += 2;
+        if (buffs.enemyMovePenalty && buffs.enemyMovePenalty[u.side] > 0) {
+          base = Math.max(1, base - buffs.enemyMovePenalty[u.side]);
+        }
       }
-      // blue Central Army
-      if (n <= 4) return 4;
-      if (n <= 6) return 3;
-      return 2;
+      return base;
     }
 
     getTroopHeadcount(u) {
@@ -412,6 +423,15 @@
         if (Array.isArray(pair) && pair.length === 2) brokenSet.add(edgeKey(pair[0], pair[1]));
       }
 
+      const leaderUses = {};
+      for (const [k, v] of Object.entries(LEADERS)) {
+        leaderUses[k] = v.uses || 1;
+      }
+      const hqLeaders = {
+        red: [...((st.hqLeaders && st.hqLeaders.red) || [])],
+        kmt: [...((st.hqLeaders && st.hqLeaders.kmt) || [])],
+      };
+
       this.state = {
         seed,
         scenarioNum: sc.num,
@@ -426,6 +446,19 @@
         zhaxiDone: Boolean(st.zhaxiDone),
         units,
         counters,
+        hqLeaders,
+        leaderUses,
+        leaderBuffs: {
+          reconPlus2: { red: false, kmt: false },
+          enemyReconMinus2: { red: false, kmt: false },
+          dieTo6: { red: false, kmt: false },
+          attackPlus2: { red: false, kmt: false },
+          mpBoostUnitId: null,
+          linRiverAuto6: false,
+          enemyMovePenalty: { red: 0, kmt: 0 },
+          fortReady: { red: false, kmt: false },
+          shield2Ready: false,
+        },
         scouts: {
           red: [], // array of { id, hex }
           kmt: [],
@@ -642,6 +675,24 @@
           kmt: st.scouts.kmt.map((s) => ({ ...s })),
         },
         scoutCap: st.scoutCap,
+        hqLeaders: {
+          red: [...(st.hqLeaders ? st.hqLeaders.red : [])],
+          kmt: [...(st.hqLeaders ? st.hqLeaders.kmt : [])],
+        },
+        leaderUses: { ...(st.leaderUses || {}) },
+        leaderBuffs: st.leaderBuffs
+          ? {
+              reconPlus2: { ...st.leaderBuffs.reconPlus2 },
+              enemyReconMinus2: { ...st.leaderBuffs.enemyReconMinus2 },
+              dieTo6: { ...st.leaderBuffs.dieTo6 },
+              attackPlus2: { ...st.leaderBuffs.attackPlus2 },
+              mpBoostUnitId: st.leaderBuffs.mpBoostUnitId,
+              linRiverAuto6: st.leaderBuffs.linRiverAuto6,
+              enemyMovePenalty: { ...st.leaderBuffs.enemyMovePenalty },
+              fortReady: { ...st.leaderBuffs.fortReady },
+              shield2Ready: st.leaderBuffs.shield2Ready,
+            }
+          : null,
         markers: {
           boats: new Set(st.markers.boats),
           burnedFerries: new Set(st.markers.burnedFerries),
@@ -930,7 +981,8 @@
 
       const cost = this.getStepMoveCost(tok.color, tok.isSecurityCorps, tok.curHex, toHex);
       if (leg.unbridgedRiver && !tok.riverRolled) {
-        const roll = this.d6();
+        const useLinAuto6 = draft.side === "red" && st.leaderBuffs && st.leaderBuffs.linRiverAuto6;
+        const roll = useLinAuto6 ? 6 : this.d6();
         tok.riverRolled = true;
         tok.riverRollVal = roll;
         const cap = Math.min(tok.trueMP, roll);
@@ -947,7 +999,9 @@
         this.log(
           "赤水涉水",
           draft.side,
-          `🌊 無橋涉渡赤水河擲單顆六面骰 <b>${roll} 點</b>（本枚本輪移動力上限 ${cap} 點）！`,
+          useLinAuto6
+            ? `⚡ <b>林彪【神速先鋒】</b>發威！無橋涉渡赤水河免擲骰直取 <b>6 點</b>（本枚本輪移動力上限 ${cap} 點）！`
+            : `🌊 無橋涉渡赤水河擲單顆六面骰 <b>${roll} 點</b>（本枚本輪移動力上限 ${cap} 點）！`,
           renderDiceStripHtml([{ color: draft.side === "red" ? "red" : "blue", value: roll }])
         );
       }
@@ -1054,6 +1108,21 @@
       const colorName = COLOR_META[draft.color].name;
       const side = draft.side;
       st.moveDraft = null;
+      if (st.leaderBuffs) {
+        if (st.leaderBuffs.mpBoostUnitId && draft.declaredUnitId === st.leaderBuffs.mpBoostUnitId) {
+          st.leaderBuffs.mpBoostUnitId = null;
+          st.leaderBuffs.linRiverAuto6 = false;
+        } else if (st.leaderBuffs.mpBoostUnitId) {
+          const bu = this.getUnit(st.leaderBuffs.mpBoostUnitId);
+          if (bu && bu.side === side && bu.color === draft.color) {
+            st.leaderBuffs.mpBoostUnitId = null;
+            st.leaderBuffs.linRiverAuto6 = false;
+          }
+        }
+        if (st.leaderBuffs.enemyMovePenalty && st.leaderBuffs.enemyMovePenalty[side] > 0) {
+          st.leaderBuffs.enemyMovePenalty[side] = 0;
+        }
+      }
 
       this.recordActionStat("move");
       this.log(
@@ -1302,6 +1371,7 @@
       let airMod = 0;
       let terrainMod = 0;
       let infiltratorMod = 0;
+      let leaderMod = 0;
       const parts = [];
 
       parts.push(`單格${enemyHiddenInHex}敵問號 ${enemyMod >= 0 ? "+" : ""}${enemyMod}`);
@@ -1328,7 +1398,34 @@
         parts.push("地形馴染 +1（無視山霧）");
       }
 
-      const totalMod = enemyMod + friendlyInHex + intelMod + scoutMod + airMod + terrainMod + infiltratorMod;
+      // Passive leader home-province bonus (郭勛祺 in 四川 / 何鍵 in 湖南) when co-located with target hex
+      if (tableKind !== "air" && h && h.prov) {
+        const hasHomeAce = st.units.some(
+          (u) =>
+            u.side === side &&
+            !u.eliminated &&
+            !u.completed &&
+            u.hex === hexId &&
+            ((h.prov === "四川" && u.leaders.includes("郭勛祺")) || (h.prov === "湖南" && u.leaders.includes("何鍵")))
+        );
+        if (hasHomeAce) {
+          leaderMod += 1;
+          parts.push(`${h.prov === "四川" ? "郭勛祺川境" : "何鍵湘西"} +1`);
+        }
+      }
+      // Active leader skill recon buffs (彭德懷 / 郭勛祺 / 毛澤東 / 薛岳)
+      if (st.leaderBuffs) {
+        if (st.leaderBuffs.reconPlus2 && st.leaderBuffs.reconPlus2[side]) {
+          leaderMod += 2;
+          parts.push("將領特技 +2");
+        }
+        if (st.leaderBuffs.enemyReconMinus2 && st.leaderBuffs.enemyReconMinus2[oppSide]) {
+          leaderMod -= 2;
+          parts.push("敵四渡奇謀 -2");
+        }
+      }
+
+      const totalMod = enemyMod + friendlyInHex + intelMod + scoutMod + airMod + terrainMod + infiltratorMod + leaderMod;
       return {
         enemyHiddenInHex,
         enemyMod,
@@ -1338,6 +1435,7 @@
         airMod,
         terrainMod,
         infiltratorMod,
+        leaderMod,
         totalMod,
         summary: parts.join("、"),
       };
@@ -1415,8 +1513,24 @@
         }
       }
 
+      const oppSide = side === "red" ? "kmt" : "red";
       const mod = this.computeReconModifiers(side, target, tableKind);
       const roll = this.roll2d6();
+      let dieBoostNote = "";
+      if (st.leaderBuffs) {
+        if (st.leaderBuffs.reconPlus2 && st.leaderBuffs.reconPlus2[side]) {
+          st.leaderBuffs.reconPlus2[side] = false;
+          if (st.leaderBuffs.attackPlus2) st.leaderBuffs.attackPlus2[side] = false;
+        }
+        if (st.leaderBuffs.enemyReconMinus2 && st.leaderBuffs.enemyReconMinus2[oppSide]) st.leaderBuffs.enemyReconMinus2[oppSide] = false;
+        if (st.leaderBuffs.dieTo6 && st.leaderBuffs.dieTo6[side]) {
+          st.leaderBuffs.dieTo6[side] = false;
+          if (roll.red <= roll.blue) roll.red = 6;
+          else roll.blue = 6;
+          roll.sum = roll.red + roll.blue;
+          dieBoostNote = `・${side === "red" ? "朱德總座督戰" : "吳奇偉急進猛攻"}改一骰為6`;
+        }
+      }
       const natDouble6 = roll.red === 6 && roll.blue === 6;
       const rawTotal = roll.sum + mod.totalMod;
       const finalTotal = natDouble6 ? Math.max(11, rawTotal) : rawTotal;
@@ -1456,7 +1570,7 @@
             side,
             `🎯 【${tableTitle}】於 <b>${hexLabel(hexId)}</b> 擲出 <b>${roll.sum}</b>（${mod.summary} ＝ <b>${finalTotal}</b>${
               natDouble6 ? "・天然雙六必中" : ""
-            }）➔ <b>${outcome === "crit" ? "精準識破" : "查明虛實"}！</b>翻出敵方真實縱隊 <b>${flippedReal.name}</b>（${flippedReal.cubes} 塊）！${
+            }${dieBoostNote}）➔ <b>${outcome === "crit" ? "精準識破" : "查明虛實"}！</b>翻出敵方真實縱隊 <b>${flippedReal.name}</b>（${flippedReal.cubes} 塊）！${
               outcome === "crit" ? "<b>保留主動權！</b>" : "雙方進入<b>爭奪主動權（爭權）</b>！"
             }`,
             diceHtml
@@ -1729,8 +1843,8 @@
       const fasterAttacker = this.getUnitMP(att) > this.getUnitMP(def);
       const surprise = fasterAttacker && att.cubes <= def.cubes && this.d6() >= 5;
       const defSide = def.side;
-      const redCover = defSide === "red" && h && h.pass && !surprise ? 1 : 0;
-      const kmtCover = defSide === "kmt" && h && h.pass && !surprise ? 1 : 0;
+      let redCover = defSide === "red" && h && h.pass && !surprise ? 1 : 0;
+      let kmtCover = defSide === "kmt" && h && h.pass && !surprise ? 1 : 0;
 
       const buildEchelons = (u, initZone, cover) => {
         const out = [];
@@ -1756,6 +1870,22 @@
         }
         return out;
       };
+
+      // Leader automatic round-1 fortification: 周渾元【烏龜殼築碉】 / 何鍵【湘西鐵壁】
+      let kmtFortNote = "";
+      if (st.leaderBuffs && st.leaderBuffs.fortReady && st.leaderBuffs.fortReady.kmt) {
+        st.leaderBuffs.fortReady.kmt = false;
+        kmtCover += 2;
+        kmtFortNote = "｜🛡 築碉防禦（首輪敵火 −2）";
+      } else if (kmtU.leaders.includes("周渾元") && (st.leaderUses["周渾元"] || 0) > 0) {
+        st.leaderUses["周渾元"]--;
+        kmtCover += 2;
+        kmtFortNote = "｜🛡 周渾元【烏龜殼築碉】首輪敵火 −2";
+      } else if (kmtU.leaders.includes("何鍵") && (st.leaderUses["何鍵"] || 0) > 0) {
+        st.leaderUses["何鍵"]--;
+        kmtCover += 2;
+        kmtFortNote = "｜🛡 何鍵【湘西鐵壁】首輪敵火 −2";
+      }
 
       const redEchelons = buildEchelons(redU, surprise && att.side === "kmt" ? 1 : 0, redCover);
       const kmtEchelons = buildEchelons(kmtU, surprise && att.side === "red" ? 1 : 0, kmtCover);
@@ -1786,7 +1916,7 @@
         kmtEchelons,
         phase: "fire", // 'fire' | 'maneuver' | 'breakaway'
         roundLog: [
-          `⚔ <b>${hexLabel(hexId)}</b> 三區梯隊山地野戰開打（上限 ${maxRounds} 輪${surprise ? "｜★快軍奇襲先攻！" : ""}）：<b>${redU.name}</b>（${redU.cubes} 塊）對陣 <b>${kmtU.name}</b>（${kmtU.cubes} 塊）！`,
+          `⚔ <b>${hexLabel(hexId)}</b> 三區梯隊山地野戰開打（上限 ${maxRounds} 輪${surprise ? "｜★快軍奇襲先攻！" : ""}${kmtFortNote}）：<b>${redU.name}</b>（${redU.cubes} 塊）對陣 <b>${kmtU.name}</b>（${kmtU.cubes} 塊）！`,
         ],
       };
 
@@ -1823,6 +1953,8 @@
         const front = aliveEn.filter((e) => e.zone >= 1);
         const legal = front.length ? front : aliveEn;
 
+        let usedAttackPlus2 = false;
+        let usedDie6 = false;
         for (const e of myEchs) {
           if (e.cubes <= 0) continue;
           let tgt = legal.find((x) => x.id === e.targetId) || legal[0];
@@ -1830,10 +1962,26 @@
           let rollSum, diceHtml;
           if (rng.mode === "low2" || rng.mode === "high2") {
             const r3 = this.roll3d6Pick(rng.mode, myU.side === "red" ? "red" : "blue");
-            rollSum = r3.sum;
+            if (!usedDie6 && st.leaderBuffs && st.leaderBuffs.dieTo6 && st.leaderBuffs.dieTo6[myU.side]) {
+              st.leaderBuffs.dieTo6[myU.side] = false;
+              usedDie6 = true;
+              const vals = r3.dice.map((d) => d.value).sort((a, b) => a - b);
+              vals[0] = 6;
+              vals.sort((a, b) => a - b);
+              rollSum = rng.mode === "low2" ? vals[0] + vals[1] : vals[1] + vals[2];
+            } else {
+              rollSum = r3.sum;
+            }
             diceHtml = renderDiceStripHtml(r3.dice);
           } else {
             const r2 = this.roll2d6();
+            if (!usedDie6 && st.leaderBuffs && st.leaderBuffs.dieTo6 && st.leaderBuffs.dieTo6[myU.side]) {
+              st.leaderBuffs.dieTo6[myU.side] = false;
+              usedDie6 = true;
+              if (r2.red <= r2.blue) r2.red = 6;
+              else r2.blue = 6;
+              r2.sum = r2.red + r2.blue;
+            }
             rollSum = r2.sum;
             diceHtml = renderDiceStripHtml([
               { color: "red", value: r2.red },
@@ -1846,7 +1994,14 @@
           const whiteHomeMod = myU.color === "white" && h && this.getHomeProvince(myU) === h.prov ? 1 : 0;
           const coverPen = tgt.cover || 0;
           const sizeMod = e.cubes >= 3 ? 1 : 0;
-          const total = rollSum + tac + blueFireMod + redMeleeMod + whiteHomeMod + sizeMod - coverPen;
+          let skillFireMod = 0;
+          if (!usedAttackPlus2 && st.leaderBuffs && st.leaderBuffs.attackPlus2 && st.leaderBuffs.attackPlus2[myU.side]) {
+            st.leaderBuffs.attackPlus2[myU.side] = false;
+            if (st.leaderBuffs.reconPlus2) st.leaderBuffs.reconPlus2[myU.side] = false;
+            usedAttackPlus2 = true;
+            skillFireMod = 2;
+          }
+          const total = rollSum + tac + blueFireMod + redMeleeMod + whiteHomeMod + sizeMod + skillFireMod - coverPen;
 
           let dmg = 0;
           if (total >= rng.thresh + 3) dmg = 2;
@@ -1930,9 +2085,14 @@
         }
         const roll = this.roll2d6();
         const spdMod = this.getUnitMP(u) > this.getUnitMP(opp) ? 1 : this.getUnitMP(u) < this.getUnitMP(opp) ? -1 : 0;
-        const tot = roll.sum + spdMod;
+        const dongMod = u && u.leaders && u.leaders.includes("董振堂") ? 2 : 0;
+        const tot = roll.sum + spdMod + dongMod;
         if (tot >= 9) {
-          b.roundLog.push(`💨 <b>${u.name}</b> 擲脫離骰 <b>${roll.sum}</b>（速度修正 ${spdMod >= 0 ? "+" : ""}${spdMod} ＝ <b>${tot}</b>）➔ 脫離成功！`);
+          b.roundLog.push(
+            `💨 <b>${u.name}</b> 擲脫離骰 <b>${roll.sum}</b>（速度 ${spdMod >= 0 ? "+" : ""}${spdMod}${
+              dongMod ? "、董振堂殿後 +2" : ""
+            } ＝ <b>${tot}</b>）➔ 脫離成功！`
+          );
           this.finishBattle(`${u.name}成功脫離戰場`);
           return { ok: true, disengaged: true };
         }
@@ -1970,7 +2130,26 @@
 
     applyUnitDamage(u, dmg, reason) {
       if (!u || u.eliminated || dmg <= 0) return;
-      const actual = Math.min(u.cubes, dmg);
+      const st = this.state;
+      // Passive/Auto trigger: 董振堂【殿後鐵盾】減免本隊或同格紅軍友軍最多 2 顆兵力木塊戰損！
+      let effectiveDmg = dmg;
+      if (u.side === "red" && st) {
+        const dongUnit = st.units.find(
+          (o) => !o.eliminated && !o.completed && o.hex === u.hex && o.leaders && o.leaders.includes("董振堂")
+        );
+        const canShield =
+          (dongUnit && (st.leaderUses["董振堂"] || 0) > 0) ||
+          (st.leaderBuffs && st.leaderBuffs.shield2Ready && dongUnit);
+        if (canShield) {
+          if (st.leaderBuffs && st.leaderBuffs.shield2Ready) st.leaderBuffs.shield2Ready = false;
+          else st.leaderUses["董振堂"]--;
+          const blocked = Math.min(2, effectiveDmg);
+          effectiveDmg -= blocked;
+          this.log("將領特技", "red", `🛡 <b>董振堂【殿後鐵盾】</b>自動發動！為 <b>${u.name}</b> 擋下 <b>${blocked} 顆</b>紅木塊戰損！`);
+          if (effectiveDmg <= 0) return;
+        }
+      }
+      const actual = Math.min(u.cubes, effectiveDmg);
       u.cubes -= actual;
       const oppSide = u.side === "red" ? "kmt" : "red";
       // Award 1 VP per 2 cubes destroyed, +3 VP bonus on full unit elimination
@@ -2125,7 +2304,7 @@
       this.emit();
     }
 
-    resolveSI(attemptRoll = true, evasionUnitId = null) {
+    resolveSI(attemptRoll = true, evasionUnitId = null, opts = {}) {
       const st = this.state;
       const p = st && st.pendingInitiative;
       if (!p || p.kind !== "SI") return { ok: false };
@@ -2134,6 +2313,27 @@
       const activeSide = p.activeSide;
       const extra = p.extra;
       st.pendingInitiative = null;
+
+      // Special Leader Skill: 林彪【神速先鋒】自動奪權成功並獲 1 枚迴避標記！
+      if (opts && opts.useLinBiao && inactiveSide === "red" && this.canUseLeaderSkill("red", "林彪")) {
+        st.leaderUses["林彪"]--;
+        const linU = this.findLeaderUnit("red", "林彪");
+        if (linU) linU.evasive++;
+        st.stats.siSucceeded++;
+        st.initiative = "red";
+        st.failureCount = 0;
+        if (st.mode === "hotseat") {
+          st.hotseatViewer = "red";
+          st.hotseatCurtain = true;
+        }
+        this.log(
+          "將領特技",
+          "red",
+          `⚡ <b>林彪【神速先鋒】</b>發動！<b>奪取主動權自動成功</b>並獲 <b>＋1 迴避標記</b>（失敗計數歸零）！`
+        );
+        this.emit();
+        return { ok: true, stolen: true, usedLinBiao: true };
+      }
 
       if (!attemptRoll) {
         // Decline SI -> gain +1 evasion token on chosen friendly unit, active keeps Initiative!
@@ -2155,6 +2355,26 @@
       }
 
       const roll = this.roll2d6();
+      let dieSkillNote = "";
+      if (opts && opts.useDieTo6 && inactiveSide === "red" && this.canUseLeaderSkill("red", "朱德")) {
+        st.leaderUses["朱德"]--;
+        if (roll.red <= roll.blue) roll.red = 6;
+        else roll.blue = 6;
+        roll.sum = roll.red + roll.blue;
+        dieSkillNote = "［朱德改一骰為 6］";
+      } else if (opts && opts.useDieTo6 && inactiveSide === "kmt" && this.canUseLeaderSkill("kmt", "吳奇偉")) {
+        st.leaderUses["吳奇偉"]--;
+        if (roll.red <= roll.blue) roll.red = 6;
+        else roll.blue = 6;
+        roll.sum = roll.red + roll.blue;
+        dieSkillNote = "［吳奇偉改一骰為 6］";
+      } else if (st.leaderBuffs && st.leaderBuffs.dieTo6 && st.leaderBuffs.dieTo6[inactiveSide]) {
+        st.leaderBuffs.dieTo6[inactiveSide] = false;
+        if (roll.red <= roll.blue) roll.red = 6;
+        else roll.blue = 6;
+        roll.sum = roll.red + roll.blue;
+        dieSkillNote = `［${inactiveSide === "red" ? "朱德" : "吳奇偉"}改一骰為 6］`;
+      }
       const total = roll.sum + st.failureCount;
       const diceHtml = renderDiceStripHtml([
         { color: "red", value: roll.red },
@@ -2172,7 +2392,7 @@
         this.log(
           "奪權成功",
           inactiveSide,
-          `⚡ ${inactiveSide === "red" ? "紅方" : "藍方"}發動【奪權】擲 <b>${roll.sum}</b> ＋ 失敗計數 <b>${total - roll.sum}</b> ＝ <b>${total} ≥ 9</b> ➔ <b>奪權成功！</b>${
+          `⚡ ${inactiveSide === "red" ? "紅方" : "藍方"}發動【奪權】${dieSkillNote}擲 <b>${roll.sum}</b> ＋ 失敗計數 <b>${total - roll.sum}</b> ＝ <b>${total} ≥ 9</b> ➔ <b>奪權成功！</b>${
             extra && extra.breakoutUnitId ? "當場阻截紅軍突圍成功（獲 ＋2 勝利分）！" : ""
           }`,
           diceHtml
@@ -2188,7 +2408,7 @@
       this.log(
         "奪權失敗",
         inactiveSide,
-        `🎲 ${inactiveSide === "red" ? "紅方" : "藍方"}發動【奪權】擲 <b>${roll.sum}</b> ＋ 失敗計數 <b>${total - roll.sum}</b> ＝ <b>${total} ＜ 9</b> ➔ 奪權未成，${
+        `🎲 ${inactiveSide === "red" ? "紅方" : "藍方"}發動【奪權】${dieSkillNote}擲 <b>${roll.sum}</b> ＋ 失敗計數 <b>${total - roll.sum}</b> ＝ <b>${total} ＜ 9</b> ➔ 奪權未成，${
           activeSide === "red" ? "紅方" : "藍方"
         }保留主動權！`,
         diceHtml
@@ -2221,8 +2441,21 @@
       const inactiveSide = activeSide === "red" ? "kmt" : "red";
       st.pendingInitiative = null;
 
-      const rDie = this.d6();
-      const bDie = this.d6();
+      let rDie = this.d6();
+      let bDie = this.d6();
+      let vNote = "";
+      if (st.leaderBuffs && st.leaderBuffs.dieTo6) {
+        if (st.leaderBuffs.dieTo6.red) {
+          st.leaderBuffs.dieTo6.red = false;
+          rDie = 6;
+          vNote += "［朱德改紅骰為6］";
+        }
+        if (st.leaderBuffs.dieTo6.kmt) {
+          st.leaderBuffs.dieTo6.kmt = false;
+          bDie = 6;
+          vNote += "［吳奇偉改藍骰為6］";
+        }
+      }
       const actVal = activeSide === "red" ? rDie : bDie;
       const inactVal = inactiveSide === "red" ? rDie : bDie;
       const diceHtml = renderDiceStripHtml(
@@ -2243,7 +2476,7 @@
         this.log(
           "爭權易主",
           inactiveSide,
-          `⚔ 【爭奪主動權】紅骰 <b>${rDie}</b> 對 藍骰 <b>${bDie}</b> ➔ <b>${inactiveSide === "red" ? "紅方" : "藍方"}搶得主動權！</b>`,
+          `⚔ 【爭奪主動權】${vNote}紅骰 <b>${rDie}</b> 對 藍骰 <b>${bDie}</b> ➔ <b>${inactiveSide === "red" ? "紅方" : "藍方"}搶得主動權！</b>`,
           diceHtml
         );
         this.emit();
@@ -2253,11 +2486,440 @@
       this.log(
         "爭權保權",
         activeSide,
-        `⚔ 【爭奪主動權】紅骰 <b>${rDie}</b> 對 藍骰 <b>${bDie}</b>（平手原方優先）➔ <b>${activeSide === "red" ? "紅方" : "藍方"}穩保主動權！</b>`,
+        `⚔ 【爭奪主動權】${vNote}紅骰 <b>${rDie}</b> 對 藍骰 <b>${bDie}</b>（平手原方優先）➔ <b>${activeSide === "red" ? "紅方" : "藍方"}穩保主動權！</b>`,
         diceHtml
       );
       this.emit();
       return { ok: true, switched: false, rDie, bDie };
+    }
+
+    // ==================== LEADER SPECIAL ABILITIES (22 HISTORICAL COMMANDERS) ====================
+
+    findLeaderUnit(side, leaderName) {
+      if (!this.state) return null;
+      return (
+        this.state.units.find(
+          (u) => u.side === side && !u.eliminated && !u.completed && u.leaders && u.leaders.includes(leaderName)
+        ) || null
+      );
+    }
+
+    canUseLeaderSkill(side, leaderName) {
+      const st = this.state;
+      if (!st || st.ended) return false;
+      const ld = LEADERS[leaderName];
+      if (!ld || ld.side !== side) return false;
+      if ((st.leaderUses[leaderName] || 0) <= 0) return false;
+      if ((st.hqLeaders && st.hqLeaders[side] && st.hqLeaders[side].includes(leaderName))) return true;
+      return Boolean(this.findLeaderUnit(side, leaderName));
+    }
+
+    getAvailableLeaderSkills(side) {
+      const st = this.state;
+      if (!st) return [];
+      const seen = new Set();
+      const list = [];
+      for (const ln of (st.hqLeaders && st.hqLeaders[side]) || []) {
+        if (seen.has(ln) || !LEADERS[ln]) continue;
+        seen.add(ln);
+        list.push({
+          leaderName: ln,
+          leader: LEADERS[ln],
+          unit: this.findLeaderUnit(side, ln),
+          isHQ: true,
+          uses: st.leaderUses[ln] || 0,
+        });
+      }
+      for (const u of st.units) {
+        if (u.side !== side || u.eliminated || u.completed) continue;
+        for (const ln of u.leaders || []) {
+          if (seen.has(ln) || !LEADERS[ln]) continue;
+          seen.add(ln);
+          list.push({
+            leaderName: ln,
+            leader: LEADERS[ln],
+            unit: u,
+            isHQ: false,
+            uses: st.leaderUses[ln] || 0,
+          });
+        }
+      }
+      return list;
+    }
+
+    actionUseLeaderSkill(leaderName, opts = {}) {
+      const st = this.state;
+      if (!st || st.ended || st.battle || st.pendingInitiative || st.moveDraft) {
+        return { ok: false, msg: "請於己方正常行動階段發動將領特技（奪權特技請於奪權視窗直接點選）。" };
+      }
+      const side = st.initiative;
+      const oppSide = side === "red" ? "kmt" : "red";
+      const ld = LEADERS[leaderName];
+      if (!ld || !this.canUseLeaderSkill(side, leaderName)) {
+        return { ok: false, msg: `目前無法發動【${leaderName}】特技（次數已用罄或非本方存活將領）。` };
+      }
+      const u = this.findLeaderUnit(side, leaderName);
+      const t = ld.skillType;
+
+      if (t === "mao_scheme") {
+        st.leaderUses[leaderName]--;
+        st.leaderBuffs.reconPlus2.red = true;
+        st.leaderBuffs.enemyReconMinus2.red = true;
+        let hideNote = "";
+        if (u && u.revealed) {
+          this.actionHideAndFog(u.id);
+          hideNote = "，並將軍委縱隊原地免費蓋回問號補霧";
+        }
+        this.recordActionStat("leader_skill");
+        this.log(
+          "將領特技",
+          side,
+          `★ <b>毛澤東【四渡奇謀】</b>發動！紅方下一次偵查 ＋2、敵軍下一次對紅軍偵查強制 −2${hideNote}，<b>保留主動權</b>！`
+        );
+        this.emit();
+        return { ok: true };
+      }
+
+      if (t === "all_hide") {
+        const exposed = st.units.filter((x) => x.side === side && x.revealed && !x.eliminated && !x.completed);
+        const missingColors = [...new Set(st.units.filter((x) => x.side === side && !x.eliminated && !x.completed).map((x) => x.color))].filter(
+          (col) => this.getColorMissingBlanks(col) > 0
+        );
+        if (exposed.length === 0 && missingColors.length === 0) {
+          return { ok: false, msg: "目前全軍皆已隱匿且各色問號已滿額，無須發動全軍統籌／督整。" };
+        }
+        st.leaderUses[leaderName]--;
+        let flipped = 0;
+        let added = 0;
+        const touchedColors = new Set();
+        for (const eu of exposed) {
+          eu.revealed = false;
+          st.counters.push(this.makeCounter(eu.side, eu.color, eu.hex, true, eu.id));
+          flipped++;
+          touchedColors.add(eu.color);
+          const m = this.getColorMissingBlanks(eu.color);
+          for (let i = 0; i < m; i++) {
+            st.counters.push(this.makeCounter(eu.side, eu.color, eu.hex, false, null));
+            added++;
+          }
+        }
+        for (const col of missingColors) {
+          if (touchedColors.has(col)) continue;
+          const anchor = st.units.find((x) => x.side === side && x.color === col && !x.eliminated && !x.completed);
+          if (!anchor) continue;
+          const m = this.getColorMissingBlanks(col);
+          for (let i = 0; i < m; i++) {
+            st.counters.push(this.makeCounter(side, col, anchor.hex, false, null));
+            added++;
+          }
+        }
+        this.shuffleArray(st.counters);
+        this.recordActionStat("leader_skill");
+        this.log(
+          "將領特技",
+          side,
+          `★ <b>${leaderName}【${ld.skillName}】</b>發動！全軍共 <b>${flipped}</b> 支暴露縱隊一齊蓋回問號面並補齊 <b>${added}</b> 枚空白迷霧，<b>保留主動權</b>！`
+        );
+        this.emit();
+        return { ok: true };
+      }
+
+      if (t === "die_to_6") {
+        st.leaderUses[leaderName]--;
+        st.leaderBuffs.dieTo6[side] = true;
+        this.recordActionStat("leader_skill");
+        this.log(
+          "將領特技",
+          side,
+          `★ <b>${leaderName}【${ld.skillName}】</b>發動！下一次偵查掃雷、奪權、爭權或山地野戰開火其中 1 顆骰子直接改為 <b>6 點</b>，<b>保留主動權</b>！`
+        );
+        this.emit();
+        return { ok: true };
+      }
+
+      if (t === "lin_biao" || t === "boost_mp2") {
+        if (!u) return { ok: false, msg: `場上無存活之【${leaderName}】縱隊可加速。` };
+        st.leaderUses[leaderName]--;
+        st.leaderBuffs.mpBoostUnitId = u.id;
+        if (t === "lin_biao") st.leaderBuffs.linRiverAuto6 = true;
+        this.recordActionStat("leader_skill");
+        this.log(
+          "將領特技",
+          side,
+          `★ <b>${leaderName}【${ld.skillName}】</b>發動！<b>${u.name}</b>本輪行軍移動力額外 <b>＋2 點</b>${
+            t === "lin_biao" ? "（赤水無橋涉水免擲骰直取 6 點）" : ""
+          }，<b>保留主動權</b>！`
+        );
+        this.emit();
+        return { ok: true };
+      }
+
+      if (t === "attack_plus2") {
+        st.leaderUses[leaderName]--;
+        st.leaderBuffs.reconPlus2[side] = true;
+        st.leaderBuffs.attackPlus2[side] = true;
+        this.recordActionStat("leader_skill");
+        this.log(
+          "將領特技",
+          side,
+          `★ <b>${leaderName}【${ld.skillName}】</b>發動！本方下一次偵查掃雷或山地野戰主力梯隊開火獲得額外 <b>＋2</b> 加值，<b>保留主動權</b>！`
+        );
+        this.emit();
+        return { ok: true };
+      }
+
+      if (t === "shield_2") {
+        st.leaderUses[leaderName]--;
+        st.leaderBuffs.shield2Ready = true;
+        this.recordActionStat("leader_skill");
+        this.log(
+          "將領特技",
+          side,
+          `★ <b>董振堂【殿後鐵盾】</b>預備就緒！下一次本隊或同格紅軍友軍承受戰損時自動擋下最多 <b>2 顆</b>木塊損失，<b>保留主動權</b>！`
+        );
+        this.emit();
+        return { ok: true };
+      }
+
+      if (t === "decoy_lure") {
+        if (!u) return { ok: false, msg: "場上無存活之羅炳輝縱隊。" };
+        st.leaderUses[leaderName]--;
+        // Spawn 1 extra decoy counter on u.hex (temporarily exceeding quota by 1!) + intel-tag nearest enemy hex within 3 hexes
+        st.counters.push(this.makeCounter(u.side, u.color, u.hex, false, null));
+        this.shuffleArray(st.counters);
+        let bestHex = null;
+        let bestD = 99;
+        for (const ec of st.counters) {
+          if (ec.side !== oppSide) continue;
+          const d = hexDistance(u.hex, ec.hex);
+          if (d <= 3 && d < bestD) {
+            bestD = d;
+            bestHex = ec.hex;
+          }
+        }
+        let tagged = 0;
+        if (bestHex) {
+          for (const ec of st.counters) {
+            if (ec.side === oppSide && ec.hex === bestHex) {
+              ec.intel = true;
+              tagged++;
+            }
+          }
+        }
+        this.recordActionStat("leader_skill");
+        this.log(
+          "將領特技",
+          side,
+          `★ <b>羅炳輝【烏江空城計】</b>發動！暗中多撒出 <b>1 枚額外疑兵問號</b>誘敵${
+            bestHex ? `，同時鎖定 <b>${hexLabel(bestHex)}</b> 內 ${tagged} 枚敵問號掛上「情報」標記` : ""
+          }，<b>保留主動權</b>！`
+        );
+        this.emit();
+        return { ok: true };
+      }
+
+      if (t === "auto_boats") {
+        if (!u) return { ok: false, msg: "場上無存活之陳賡縱隊。" };
+        const h = HEXES[u.hex];
+        let targetEk = opts.edgeKey || null;
+        if (!targetEk && h) {
+          for (const nb of h.nb || []) {
+            const ek = edgeKey(u.hex, nb);
+            if (FERRIES[ek] && FERRIES[ek].breakout && !st.markers.boats.has(ek)) {
+              targetEk = ek;
+              break;
+            }
+          }
+        }
+        if (!targetEk || !FERRIES[targetEk]) {
+          return { ok: false, msg: "陳賡所在格旁目前沒有待奪取之★封江渡口！" };
+        }
+        st.leaderUses[leaderName]--;
+        this.revealRealUnit(u.id, "發動【陳賡・奇襲奪船】主動亮牌：", false);
+        st.markers.boats.add(targetEk);
+        this.recordActionStat("leader_skill");
+        this.log(
+          "將領特技",
+          side,
+          `★ <b>陳賡【奇襲奪船】</b>成功！於 <b>★${FERRIES[targetEk].name}</b> 閃電奪船並肅清江岸民團，開放紅軍跨江通道且<b>免觸發對手奪權、保留主動權</b>！`
+        );
+        this.emit();
+        return { ok: true };
+      }
+
+      if (t === "reveal_intel" || t === "xue_net") {
+        const oppQs = st.counters.filter((c) => c.side === oppSide);
+        if (oppQs.length === 0) return { ok: false, msg: "地圖上目前沒有未翻開的敵方問號可破密鎖定。" };
+        let targetHex = opts.targetHex;
+        if (!targetHex || !oppQs.some((c) => c.hex === targetHex)) {
+          // Pick hex with most unflagged enemy counters
+          const byHex = new Map();
+          for (const c of oppQs) byHex.set(c.hex, (byHex.get(c.hex) || 0) + (c.intel ? 0.5 : 2));
+          targetHex = [...byHex.entries()].sort((a, b) => b[1] - a[1])[0][0];
+        }
+        st.leaderUses[leaderName]--;
+        let tagged = 0;
+        for (const c of oppQs) {
+          if (c.hex === targetHex) {
+            c.intel = true;
+            tagged++;
+          }
+        }
+        if (t === "xue_net") st.leaderBuffs.reconPlus2[side] = true;
+        this.recordActionStat("leader_skill");
+        this.log(
+          "將領特技",
+          side,
+          `★ <b>${leaderName}【${ld.skillName}】</b>發動！鎖定 <b>${hexLabel(targetHex)}</b> 格內全部 <b>${tagged} 枚</b>敵方問號掛上「<b>情報</b>」標記${
+            t === "xue_net" ? "，且藍方下一次偵查掃雷／空軍偵照額外 ＋2" : ""
+          }，<b>保留主動權</b>！`
+        );
+        this.emit();
+        return { ok: true };
+      }
+
+      if (t === "free_ambush") {
+        if (!u) return { ok: false, msg: "場上無存活之徐策游擊隊。" };
+        const sameHexEnemyReal = st.units.find(
+          (e) => e.side === oppSide && e.revealed && !e.eliminated && !e.completed && e.hex === u.hex
+        );
+        const sameHexEnemyQ = st.counters.find((c) => c.side === oppSide && c.hex === u.hex);
+        if (!sameHexEnemyReal && !sameHexEnemyQ) {
+          return { ok: false, msg: "徐策所在格目前沒有同格敵方單位或問號可發動竹海伏擊！" };
+        }
+        st.leaderUses[leaderName]--;
+        this.recordActionStat("leader_skill");
+        if (sameHexEnemyReal) {
+          this.applyUnitDamage(sameHexEnemyReal, 1, "徐策竹海伏擊");
+          this.log(
+            "將領特技",
+            side,
+            `★ <b>徐策【竹海伏擊】</b>突襲 <b>${hexLabel(u.hex)}</b> 敵方暴露真身 <b>${sameHexEnemyReal.name}</b>，直損 <b>1 塊</b>木塊且敵軍無法反擊，<b>保留主動權</b>！`
+          );
+          this.checkEndConditions();
+          this.emit();
+          return { ok: true };
+        }
+        // Ambush hidden enemy counter with immediate +2 Table 3 infiltrate recon!
+        st.leaderBuffs.reconPlus2[side] = true;
+        this.log("將領特技", side, `★ <b>徐策【竹海伏擊】</b>自暗處發起 ＋2 滲透破霧突襲！`);
+        return this.executeRecon(sameHexEnemyQ.id, "infiltrate");
+      }
+
+      if (t === "sabotage_river") {
+        if (!u) return { ok: false, msg: "場上無存活之黔北游擊支隊。" };
+        st.leaderUses[leaderName]--;
+        st.leaderBuffs.enemyMovePenalty[oppSide] = 1;
+        let tagged = 0;
+        for (const c of st.counters) {
+          if (c.side === oppSide && hexDistance(u.hex, c.hex) <= 2) {
+            c.intel = true;
+            tagged++;
+          }
+        }
+        this.recordActionStat("leader_skill");
+        this.log(
+          "將領特技",
+          side,
+          `★ <b>黔北支隊【拆橋擾敵】</b>發動！砍斷渡索令藍方下一次行軍移動力強制 <b>−1 點</b>${
+            tagged > 0 ? `，並為周邊 2 格內 ${tagged} 枚藍方問號掛上「情報」標記` : ""
+          }，<b>保留主動權</b>！`
+        );
+        this.emit();
+        return { ok: true };
+      }
+
+      if (t === "auto_fort") {
+        st.leaderUses[leaderName]--;
+        st.leaderBuffs.fortReady[side] = true;
+        this.recordActionStat("leader_skill");
+        this.log(
+          "將領特技",
+          side,
+          `★ <b>${leaderName}【${ld.skillName}】</b>構築碉堡就緒！下一次山地野戰首輪敵方開火判定強制 <b>−2</b>，<b>保留主動權</b>！`
+        );
+        this.emit();
+        return { ok: true };
+      }
+
+      if (t === "river_block") {
+        if (!u) return { ok: false, msg: `場上無存活之【${leaderName}】縱隊。` };
+        st.leaderUses[leaderName]--;
+        // Try revoking an adjacent seized boat marker first; otherwise tag enemy `?` within 2 hexes!
+        const h = HEXES[u.hex];
+        let revokedName = null;
+        if (h) {
+          for (const nb of h.nb || []) {
+            const ek = edgeKey(u.hex, nb);
+            if (st.markers.boats.has(ek)) {
+              st.markers.boats.delete(ek);
+              revokedName = (FERRIES[ek] && FERRIES[ek].name) || ek;
+              break;
+            }
+          }
+        }
+        let tagged = 0;
+        if (!revokedName) {
+          for (const c of st.counters) {
+            if (c.side === oppSide && hexDistance(u.hex, c.hex) <= 2) {
+              c.intel = true;
+              tagged++;
+            }
+          }
+        }
+        this.recordActionStat("leader_skill");
+        this.log(
+          "將領特技",
+          side,
+          revokedName
+            ? `★ <b>${leaderName}【${ld.skillName}】</b>發動！焚毀收繳 <b>★${revokedName}</b> 渡船重新封江，<b>保留主動權</b>！`
+            : `★ <b>${leaderName}【${ld.skillName}】</b>沿江戒嚴搜查！為 2 格內 <b>${tagged} 枚</b>紅軍問號掛上「情報」標記，<b>保留主動權</b>！`
+        );
+        this.emit();
+        return { ok: true };
+      }
+
+      if (t === "evade_token") {
+        if (!u) return { ok: false, msg: "場上無存活之王家烈縱隊。" };
+        st.leaderUses[leaderName]--;
+        u.evasive++;
+        let hid = false;
+        if (u.revealed) {
+          this.actionHideAndFog(u.id);
+          hid = true;
+        }
+        this.recordActionStat("leader_skill");
+        this.log(
+          "將領特技",
+          side,
+          `★ <b>王家烈【黔軍急退】</b>發動！立即獲得 <b>＋1 迴避機動標記</b>${hid ? "並原地緊急蓋回問號避戰" : ""}，<b>保留主動權</b>！`
+        );
+        this.emit();
+        return { ok: true };
+      }
+
+      if (t === "clear_intel") {
+        if (!u) return { ok: false, msg: "場上無存活之孫渡縱隊。" };
+        st.leaderUses[leaderName]--;
+        u.evasive++;
+        let cleared = 0;
+        for (const c of st.counters) {
+          if (c.side === side && c.hex === u.hex && c.intel) {
+            c.intel = false;
+            cleared++;
+          }
+        }
+        this.recordActionStat("leader_skill");
+        this.log(
+          "將領特技",
+          side,
+          `★ <b>孫渡【輕騎脫困】</b>發動！清除同格 <b>${cleared} 枚</b>己方「情報」標記並獲 <b>＋1 迴避機動標記</b>，<b>保留主動權</b>！`
+        );
+        this.emit();
+        return { ok: true };
+      }
+
+      return { ok: false, msg: "未知的將領特技類型。" };
     }
 
     // ==================== VICTORY & END-OF-CAMPAIGN CHECKS ====================

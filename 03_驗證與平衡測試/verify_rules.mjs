@@ -232,4 +232,33 @@ check("9. 純繁體中文零英文縮寫檢核（網頁介面與劇本資料）"
   }
 });
 
+check("10. 二十二位將領頭像、總部督戰與主動／被動特技（二局破密、橫刀立馬、神速先鋒、殿後鐵盾）", () => {
+  const leaders = DATA.leaders;
+  assert.strictEqual(Object.keys(leaders).length, 22, "應完整收錄 22 位史實將領");
+  for (const [k, ld] of Object.entries(leaders)) {
+    assert.ok(ld.img && fs.existsSync(`${WEB}/assets/portraits/${ld.img}`), `將領 ${k} 缺少頭像檔 ${ld.img}`);
+    assert.ok(ld.skillName && ld.desc && !/軌跡|航跡|木條|時間推移/.test(ld.desc), `將領 ${k} 特技說明殘留木條術語：${ld.desc}`);
+  }
+  ENG.loadScenario(12, { mode: "solitaire", seed: 1010 });
+  assert.ok(ENG.state.hqLeaders.red.includes("曾希聖") && ENG.state.hqLeaders.kmt.includes("蔣介石"), "劇本 #12 應具雙方總部將領");
+  const rZeng = ENG.actionUseLeaderSkill("曾希聖");
+  assert.strictEqual(rZeng.ok, true, "曾希聖【二局破密】應成功發動");
+  assert.strictEqual(ENG.state.initiative, "red", "曾希聖發動後應保留主動權");
+  assert.ok(ENG.state.counters.some((c) => c.side === "kmt" && c.intel), "曾希聖應對至少 1 枚藍方問號掛上情報");
+  const rPeng = ENG.actionUseLeaderSkill("彭德懷");
+  assert.strictEqual(rPeng.ok, true, "彭德懷【橫刀立馬】應成功發動");
+  assert.strictEqual(ENG.state.leaderBuffs.reconPlus2.red, true, "彭德懷應啟動偵查 +2 增益");
+  // Test Lin Biao auto-SI steal
+  ENG.state.initiative = "kmt";
+  ENG.promptInitiative("SI", "測試林彪特技奪權");
+  const rLinSI = ENG.resolveSI(true, null, { useLinBiao: true });
+  assert.strictEqual(rLinSI.stolen, true, "林彪【神速先鋒】發動奪權應自動成功");
+  assert.strictEqual(ENG.state.initiative, "red", "林彪奪權後主動權應轉歸紅方");
+  // Test Dong Zhentang auto-shield
+  const dongU = ENG.state.units.find((u) => u.leaders.includes("董振堂"));
+  const beforeCubes = dongU.cubes;
+  ENG.applyUnitDamage(dongU, 2, "測試殿後鐵盾");
+  assert.strictEqual(dongU.cubes, beforeCubes, "董振堂【殿後鐵盾】應自動擋下 2 顆紅木塊戰損");
+});
+
 console.log(`\n✅ 全部 ${passed} 項核心規則與語文紅線驗證全數通過！`);
