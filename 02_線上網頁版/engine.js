@@ -35,11 +35,12 @@
   const DIE_FACES = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
 
   const COLOR_META = {
-    red: { name: "紅軍正規", short: "紅", side: "red", troopPerCube: 1000 },
-    black: { name: "黑游擊隊", short: "黑", side: "red", troopPerCube: 300 },
-    blue: { name: "藍中央軍", short: "藍", side: "kmt", troopPerCube: 3000 },
-    white: { name: "白軍閥保安", short: "白", side: "kmt", troopPerCube: 2500 },
+    red: { name: "紅軍正規", short: "紅", side: "red", troopPerCube: 1000, maxSlots: 5 },
+    black: { name: "黑游擊隊", short: "黑", side: "red", troopPerCube: 300, maxSlots: 2 },
+    blue: { name: "藍中央軍", short: "藍", side: "kmt", troopPerCube: 3000, maxSlots: 3 },
+    white: { name: "白軍閥保安", short: "白", side: "kmt", troopPerCube: 2500, maxSlots: 6 },
   };
+  const MAX_SIDE_UNITS = 8;
 
   function edgeKey(a, b) {
     return a < b ? `${a}-${b}` : `${b}-${a}`;
@@ -661,7 +662,7 @@
     /**
      * 翻開一個真實縱隊（由主動暴露或敵軍偵查觸發），並立即檢查【同色全真身暴露清場】！
      */
-    revealRealUnit(unitId, reasonText = "") {
+    revealRealUnit(unitId, reasonText = "", awardWipeVp = true) {
       const u = this.getUnit(unitId);
       if (!u || u.eliminated || u.completed) return { ok: false, wipedCount: 0 };
       if (u.revealed) return { ok: true, alreadyRevealed: true, wipedCount: 0 };
@@ -682,15 +683,16 @@
         );
       }
 
-      const wipedCount = this.checkColorFullRevealWipe(u.color);
+      const wipedCount = this.checkColorFullRevealWipe(u.color, awardWipeVp);
       return { ok: true, wipedCount, unit: u };
     }
 
     /**
      * 核心鐵律：唯有該顏色的全部存活真身同時翻開暴露時，才一次清除地圖上該色全部空白問號！
      * 絕不波及其他顏色（紅全揭不清黑，藍全揭不清白）。
+     * 僅由敵方偵查／殲滅促成之全色清場頒發勝利分，己方主動整編／亮牌不白送敵方清場分。
      */
-    checkColorFullRevealWipe(color) {
+    checkColorFullRevealWipe(color, awardVp = true) {
       const living = this.getColorLivingUnits(color);
       const blanks = this.state.counters.filter((c) => c.color === color && !c.isReal);
       if (blanks.length === 0) return 0;
@@ -703,23 +705,24 @@
 
       const colorSide = COLOR_META[color].side;
       const oppSide = colorSide === "red" ? "kmt" : "red";
-      this.state.stats.fullColorWipes[oppSide]++;
-
-      const wipeTimes = (this.state.fullColorWipeCountByColor[color] || 0) + 1;
-      this.state.fullColorWipeCountByColor[color] = wipeTimes;
-      const wipePts = wipeTimes === 1 ? 2 : 1;
 
       this.log(
         "全色清場",
         oppSide,
         `💥 <b>【全色迷霧崩盤】</b>${COLOR_META[color].name}全部存活真身皆已同時暴露！地圖上剩餘 <b>${blanks.length}</b> 枚${COLOR_META[color].short}色空白問號瞬間全數清除！（其他顏色問號不受影響）`
       );
-      this.addVP(oppSide, wipePts, `全數揭破${COLOR_META[color].name}迷霧清場`);
 
-      // Check KMT special directive "wipe_red"
-      if (color === "red" && this.state.directives.kmt && !this.state.directives.kmt.done && this.state.directives.kmt.special === "wipe_red") {
-        this.state.directives.kmt.done = true;
-        this.addVP("kmt", this.state.directives.kmt.vp, `達成動態目標【${this.state.directives.kmt.title}】`);
+      if (awardVp) {
+        this.state.stats.fullColorWipes[oppSide]++;
+        const wipeTimes = (this.state.fullColorWipeCountByColor[color] || 0) + 1;
+        this.state.fullColorWipeCountByColor[color] = wipeTimes;
+        const wipePts = wipeTimes === 1 ? 2 : 1;
+        this.addVP(oppSide, wipePts, `全數揭破${COLOR_META[color].name}迷霧清場`);
+
+        if (color === "red" && this.state.directives.kmt && !this.state.directives.kmt.done && this.state.directives.kmt.special === "wipe_red") {
+          this.state.directives.kmt.done = true;
+          this.addVP("kmt", this.state.directives.kmt.vp, `達成動態目標【${this.state.directives.kmt.title}】`);
+        }
       }
 
       return blanks.length;
@@ -748,11 +751,14 @@
         return { ok: false, msg: "目前無法執行【1. 隱匿佈霧】（須於己方主動權、選擇暴露真身或有缺額問號之同色縱隊）。" };
       }
       const u = this.getUnit(unitId);
-      const wasRevealed = u.revealed;
-
-      if (wasRevealed) {
-        u.revealed = false;
-        st.counters.push(this.makeCounter(u.side, u.color, u.hex, true, u.id));
+      // Flip target revealed unit AND any co-located revealed units of the SAME color back to ? together!
+      const coExposed = st.units.filter(
+        (x) => x.side === u.side && x.color === u.color && x.hex === u.hex && x.revealed && !x.eliminated && !x.completed
+      );
+      const wasRevealed = coExposed.length > 0;
+      for (const eu of coExposed) {
+        eu.revealed = false;
+        st.counters.push(this.makeCounter(eu.side, eu.color, eu.hex, true, eu.id));
       }
 
       // Replenish missing same-color blanks DIRECTLY ON THE SAME HEX (同格!)
@@ -1080,29 +1086,56 @@
       return res;
     }
 
-    // ==================== ACTION 3: 整編／會合（須暴露真身） ====================
+    // ==================== ACTION 3: 整編／會合（須暴露真身、受固定縱隊編制上限約束、分合後交出主動權） ====================
 
-    actionSplitUnit(unitId, splitCubes, newName) {
+    canSplitUnit(unitId) {
       const st = this.state;
       if (!st || st.ended || st.battle || st.pendingInitiative || st.moveDraft) {
-        return { ok: false, msg: "目前無法執行拆分。" };
+        return { ok: false, reason: "目前無法執行拆分。" };
       }
       const u = this.getUnit(unitId);
       if (!u || u.side !== st.initiative || u.eliminated || u.completed) {
-        return { ok: false, msg: "找不到合法己方縱隊。" };
+        return { ok: false, reason: "找不到合法己方縱隊。" };
       }
+      if (u.cubes < 2) {
+        return { ok: false, reason: "至少須有 2 顆木塊方可拆出分隊。" };
+      }
+      const sideActive = st.units.filter((x) => x.side === u.side && !x.eliminated && !x.completed).length;
+      if (sideActive >= MAX_SIDE_UNITS) {
+        return { ok: false, reason: `己方在場縱隊數已達固定上限（${MAX_SIDE_UNITS} 支）。` };
+      }
+      const colorCap = (COLOR_META[u.color] && COLOR_META[u.color].maxSlots) || 5;
+      const colorActive = st.units.filter((x) => x.color === u.color && !x.eliminated && !x.completed).length;
+      if (colorActive >= colorCap) {
+        return { ok: false, reason: `${COLOR_META[u.color].name}已達固定縱隊編制上限（${colorCap} 支），無空餘番號可拆分。` };
+      }
+      if (u.isSecurityCorps) {
+        const secActive = st.units.filter((x) => x.isSecurityCorps && !x.eliminated && !x.completed).length;
+        if (secActive >= 1) {
+          return { ok: false, reason: "地方保安團編制僅限 1 支，不可再往下拆分。" };
+        }
+      }
+      return { ok: true, maxSplit: u.cubes - 1, colorRemainingSlots: colorCap - colorActive };
+    }
+
+    actionSplitUnit(unitId, splitCubes, newName) {
+      const st = this.state;
+      const chk = this.canSplitUnit(unitId);
+      if (!chk.ok) return { ok: false, msg: chk.reason };
+      const u = this.getUnit(unitId);
       const amt = Math.floor(Number(splitCubes) || 0);
       if (amt < 1 || amt >= u.cubes) {
         return { ok: false, msg: "拆分木塊數須介於 1 至現有木塊減 1 之間。" };
       }
-      // Rule: MUST reveal real unit to split!
-      this.revealRealUnit(u.id, "執行【拆分縱隊】主動亮牌：");
+      // Rule: MUST reveal real unit to split, AND handover Initiative right after splitting!
+      this.revealRealUnit(u.id, "執行【拆分縱隊】主動亮牌：", false);
       u.cubes -= amt;
 
       const subIdx = st.units.filter((x) => x.color === u.color).length + 1;
+      const baseName = u.name.replace(/分隊$/, "");
       const newUnit = {
         id: `${u.id}-S${subIdx}`,
-        name: newName || `${u.name}分隊`,
+        name: newName || `${baseName}分隊`,
         side: u.side,
         color: u.color,
         isSecurityCorps: u.isSecurityCorps,
@@ -1116,16 +1149,20 @@
         eliminated: false,
         completed: false,
         evasive: 0,
+        firstReconScored: false,
       };
       st.units.push(newUnit);
 
-      this.recordActionStat("reorg");
+      this.recordActionStat("reorg_split");
+      const newQuotaTotal = this.getColorQuotaTotal(u.color);
       this.log(
         "整編拆分",
         u.side,
-        `✂ <b>${u.name}</b> 於 <b>${hexLabel(u.hex)}</b> 拆分出 <b>${newUnit.name}</b>（${amt} 塊・移動力 ${this.getUnitMP(newUnit)}），本隊餘 ${u.cubes} 塊（移動力 ${this.getUnitMP(u)}），保留主動權！`
+        `✂ <b>${u.name}</b> 於 <b>${hexLabel(u.hex)}</b> 拆出 <b>${newUnit.name}</b>（${amt} 塊・移動力 ${this.getUnitMP(newUnit)}），本隊餘 ${u.cubes} 塊（移動力 ${this.getUnitMP(
+          u
+        )}），${COLOR_META[u.color].name}問號上限升至 <b>${newQuotaTotal} 枚</b>！因雙隊暴露整編，<b>交換主動權</b>！`
       );
-      this.emit();
+      this.handoverInitiative("完成拆分縱隊（雙隊現形整編），主動權移交對手");
       return { ok: true, newUnit };
     }
 
@@ -1142,9 +1179,9 @@
       if (a.eliminated || b.eliminated || a.completed || b.completed || a.hex !== b.hex) {
         return { ok: false, msg: "兩支縱隊必須位於同一六角格內！" };
       }
-      // Rule: MUST reveal BOTH real units to merge/transfer!
-      this.revealRealUnit(a.id, "執行【合併調撥】主動亮牌：");
-      this.revealRealUnit(b.id, "執行【合併調撥】主動亮牌：");
+      // Rule: MUST reveal BOTH real units to merge/transfer, AND handover Initiative!
+      this.revealRealUnit(a.id, "執行【合併調撥】主動亮牌：", false);
+      this.revealRealUnit(b.id, "執行【合併調撥】主動亮牌：", false);
 
       const amt = transferCubes == null ? a.cubes : Math.max(1, Math.min(a.cubes, Math.floor(transferCubes)));
       const maxB = this.getMaxCubes(b.color, b.isSecurityCorps);
@@ -1160,15 +1197,15 @@
 
       // Trim excess blank counters if quota shrunk
       this.trimExcessBlanksForColor(b.color);
-      this.checkColorFullRevealWipe(b.color);
+      this.checkColorFullRevealWipe(b.color, false);
 
-      this.recordActionStat("reorg");
+      this.recordActionStat("reorg_merge");
       this.log(
         "整編會合",
         b.side,
-        `🤝 於 <b>${hexLabel(b.hex)}</b> 將 <b>${a.name}</b> ${amt} 塊調撥併入 <b>${b.name}</b>（現 ${b.cubes} 塊・移動力 ${this.getUnitMP(b)}），保留主動權！`
+        `🤝 於 <b>${hexLabel(b.hex)}</b> 將 <b>${a.name}</b> ${amt} 塊調撥併入 <b>${b.name}</b>（現 ${b.cubes} 塊・移動力 ${this.getUnitMP(b)}），<b>交換主動權</b>！`
       );
-      this.emit();
+      this.handoverInitiative("完成合併整編，主動權移交對手");
       return { ok: true };
     }
 
@@ -1406,7 +1443,7 @@
         outcome = finalTotal >= 11 ? "crit" : "hit";
 
         if (target.isReal) {
-          const rev = this.revealRealUnit(target.realUnitId, "");
+          const rev = this.revealRealUnit(target.realUnitId, "", true);
           flippedReal = rev.unit;
           wipedCount = rev.wipedCount || 0;
           st.stats.realsRevealed[side]++;

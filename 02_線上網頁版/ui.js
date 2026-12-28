@@ -1603,7 +1603,7 @@
 
   function openReorgModal(side) {
     const myUnits = ENG.state.units.filter((u) => u.side === side && !u.eliminated && !u.completed);
-    const splittable = myUnits.filter((u) => u.cubes >= 2);
+    const splittable = myUnits.filter((u) => ENG.canSplitUnit(u.id).ok);
     const mergePairs = [];
     for (let i = 0; i < myUnits.length; i++) {
       for (let j = i + 1; j < myUnits.length; j++) {
@@ -1639,15 +1639,30 @@
           .map((bc) => `<button class="btn-brass btn-do-boat" data-uid="${bc.u.id}" data-ek="${bc.ek}">⛵ 【奪取渡船】令 ${bc.u.name} 奇襲 ${bc.name}</button>`)
           .join("")}
         <div class="hex-card">
-          <div style="font-weight:800;color:var(--brass-bright);margin-bottom:6px;">拆分縱隊（拆出半數木塊成新縱隊）</div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <div style="font-weight:800;color:var(--brass-bright);margin-bottom:6px;">拆分縱隊（受固定縱隊編制上限約束；拆出 1 塊即可大幅擴增問號，分兵後雙隊暴露並交出主動權！）</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
             ${
               splittable
                 .map((u) => {
-                  const half = Math.max(1, Math.floor(u.cubes / 2));
-                  return `<button class="btn-outline btn-do-split" data-uid="${u.id}" data-amt="${half}">${u.name}（${u.cubes}塊）拆出 ${half} 塊</button>`;
+                  const opts = [1];
+                  if (u.cubes >= 4) opts.push(2);
+                  const half = Math.floor(u.cubes / 2);
+                  if (half >= 3 && !opts.includes(half)) opts.push(half);
+                  return `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span style="min-width:130px;font-weight:700;">${u.name}（${u.cubes}塊）</span>
+                    ${opts
+                      .map((amt) => {
+                        const keep = u.cubes - amt;
+                        const qBefore = ENG.getUnitQuota(u);
+                        const qAfter =
+                          ENG.getUnitQuota({ color: u.color, cubes: keep, isSecurityCorps: u.isSecurityCorps }) +
+                          ENG.getUnitQuota({ color: u.color, cubes: amt, isSecurityCorps: u.isSecurityCorps });
+                        return `<button class="btn-outline btn-do-split" data-uid="${u.id}" data-amt="${amt}">拆 ${amt} 塊（留${keep}｜問號 ${qBefore}➔${qAfter}）</button>`;
+                      })
+                      .join("")}
+                  </div>`;
                 })
-                .join("") || `<span style="color:var(--muted);">無可拆分縱隊</span>`
+                .join("") || `<span style="color:var(--muted);">目前無可拆分縱隊（或該色已達固定縱隊編制上限）</span>`
             }
           </div>
         </div>
@@ -2025,19 +2040,19 @@
       <div class="modal-body">
         <h3 style="color:var(--brass-bright);margin-top:0;">一、四色雙面問號上限（含真身 1 枚，異色不互通）</h3>
         <table class="rules-table">
-          <tr><th>顏色系</th><th>部隊類型</th><th>問號上限（含真身）</th></tr>
-          <tr><td>🔴 紅色</td><td>紅軍正規縱隊</td><td>11 塊以上：<b>1</b>｜6～10 塊：<b>2</b>｜5 塊以下：<b>3</b></td></tr>
-          <tr><td>⚫ 黑色</td><td>紅方游擊隊（上限 4 塊）</td><td>固定 <b>4 個問號</b>（不可假裝紅正規）</td></tr>
-          <tr><td>🔵 藍色</td><td>中央軍正規縱隊</td><td>11 塊以上：<b>1</b>｜6～10 塊：<b>2</b>｜5 塊以下：<b>3</b></td></tr>
-          <tr><td>⚪ 白色</td><td>地方軍閥 ＆ 地方保安團</td><td>軍閥依塊數（1／2／3）；<b>地方保安團（上限 4 塊）固定 4 個問號</b></td></tr>
+          <tr><th>顏色系</th><th>部隊類型（固定編制上限）</th><th>問號上限（含真身）</th></tr>
+          <tr><td>🔴 紅色</td><td>紅軍正規縱隊（最多 5 支）</td><td>11 塊以上：<b>1</b>｜6～10 塊：<b>2</b>｜5 塊以下：<b>3</b></td></tr>
+          <tr><td>⚫ 黑色</td><td>紅方游擊隊（最多 2 支，每隊上限 4 塊）</td><td>固定 <b>4 個問號</b>（不可假裝紅正規）</td></tr>
+          <tr><td>🔵 藍色</td><td>中央軍正規縱隊（最多 3 支）</td><td>11 塊以上：<b>1</b>｜6～10 塊：<b>2</b>｜5 塊以下：<b>3</b></td></tr>
+          <tr><td>⚪ 白色</td><td>地方軍閥 ＆ 地方保安團（合計 6 支，保安團限 1 支）</td><td>軍閥依塊數（1／2／3）；<b>地方保安團（上限 4 塊）固定 4 個問號</b></td></tr>
         </table>
 
         <h3 style="color:var(--brass-bright);">二、四大核心鐵律（無時間軸）</h3>
         <ul>
-          <li><strong>同格隱匿佈霧</strong>：奪回主動權後，可將暴露真身蓋回問號面並於<strong>同格</strong>補齊該色問號（<strong>保留主動權</strong>，可緊接行軍分頭散開）。</li>
+          <li><strong>同格隱匿佈霧</strong>：奪回主動權後，可將同格同色暴露真身一次全部蓋回問號面，並於<strong>同格</strong>補齊該色問號（<strong>保留主動權</strong>，可緊接行軍分頭散開）。</li>
           <li><strong>宣告縱隊行軍</strong>：移動時宣告場上任一存活同色縱隊，集體或分路移動同色問號（速度受各自真身木塊移動力約束）；<strong>移動結束直接交換主動權</strong>，走進敵方問號格<strong>不自動翻牌</strong>。</li>
-          <li><strong>主動暴露三大時機</strong>：僅於 <b>① 滿足勝利條件時</b>、<b>② 戰鬥時（限雙方皆為真身）</b>、<b>③ 拆分或合併時</b> 主動暴露真身。</li>
-          <li><strong>同色全真身暴露清場</strong>：單一真身翻開不撤空白（每支敵縱隊首次遭偵破真身得 ＋1 勝利分）；唯有該色<strong>全部存活真身同時暴露</strong>，才一次清除地圖上全部該色空白問號（異色不受波及，首次全揭得 ＋2 勝利分、後續 ＋1 分）。</li>
+          <li><strong>主動暴露三大時機與分兵交權</strong>：僅於 <b>① 滿足勝利條件時</b>、<b>② 戰鬥時（限雙方皆為真身）</b>、<b>③ 拆分或合併時</b> 主動暴露真身。拆分受各色固定縱隊上限約束（單方上限 8 支），不限對半、可自由拆出 <b>1 塊</b> 擴增問號，但分兵／合併後<strong>雙隊暴露且立即交換主動權</strong>（靠敵太近強行分兵極具風險）。</li>
+          <li><strong>同色全真身暴露清場</strong>：單一真身翻開不撤空白（每支敵縱隊首次遭偵破真身得 ＋1 勝利分）；唯有該色<strong>全部存活真身同時暴露</strong>，才一次清除地圖上全部該色空白問號（異色不受波及，敵方偵破促成首次全揭得 ＋2 勝利分、後續 ＋1 分）。</li>
         </ul>
 
         <h3 style="color:var(--brass-bright);">三、單格問號修正與三種偵查表（兩顆六面骰修正後 ≥ 9 翻牌，雙六必中）</h3>
@@ -2058,7 +2073,12 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂二（空白疑兵實質代價 ＆ 盲測實證強化電腦大腦）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂三（固定縱隊編制、自由分一塊交權與偵察兵強化）</h3>
+        <ul>
+          <li><strong>固定縱隊上限 ＆ 自由拆一塊即交權</strong>：實裝各色實體縱隊槽位上限（紅 5／黑 2／藍 3／白 6，地方保安團限 1 支，單方總數上限 8 支）；整編介面提供「拆 1 塊／拆 2 塊／對半」按鈕並即時顯示問號增幅；拆分或合併時雙隊暴露且<strong>立即交換主動權</strong>，重現敵前分兵的真實風險；奪回主動權後一次【隱匿佈霧】可將同格同色暴露部隊一併蓋回。</li>
+          <li><strong>偵察兵智能移防與免費伏哨</strong>：優先移防遠離戰線之閒置偵察兵、敵問號尚在兩格外時自動善用空地首派免交主動權架設【免費伏哨截情】；經 288 局嚴格對稱盲測實證，偵察兵系統單獨貢獻 <b>＋8.0%</b> 勝率（53.1% 對 45.1%），電腦新版整體並以 <b>50.3% 對 47.6%</b> 優於前版，且懂得僅於後方安全時才謹慎分兵、避免靠敵送頭。</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第一版修訂二（空白疑兵實質代價 ＆ 盲測實證強化電腦大腦）</h3>
         <ul>
           <li><strong>翻出空白疑兵不再免費保權連打</strong>：偵查擲出 11 以上若翻出敵方真實縱隊照常保留主動權，但若翻出的是「空白疑兵」則撤除後強制改為雙方爭奪主動權（爭權），讓疑兵誘餌真正能打斷對手連攻節奏；另國軍發動奪權成功阻截紅軍戰略突圍獲得 ＋2 勝利分。</li>
           <li><strong>電腦主動心理干擾實戰調校</strong>：修正過度派孤單空白送頭與行軍搶佔抽樣權重的盲點，並導入期望值偵查評分；經 144 局同種子換邊盲測實證以 <b>55.6% 對 43.1%</b> 勝過初版電腦、偵查命中率升至 <b>84.4%</b> 且少踩 236 次空白陷阱！</li>

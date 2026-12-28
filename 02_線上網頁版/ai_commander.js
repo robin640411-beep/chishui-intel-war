@@ -52,7 +52,7 @@
     constructor() {
       this.coreBySide = { red: "rule", kmt: "tree" };
       this.doctrineBySide = { red: DOCTRINES.red[0], kmt: DOCTRINES.kmt[0] };
-      this.lastMatchSeed = null;
+      this.lastStateRef = null;
       this.publicHideHexes = { red: new Map(), kmt: new Map() }; // hex -> actionCount (purely public memory!)
       this.tacticCounts = {};
     }
@@ -71,11 +71,11 @@
     }
 
     ensureDoctrinesForMatch(eng) {
-      const seed = eng.state ? eng.state.seed : 0;
-      if (this.lastMatchSeed !== seed) {
-        this.lastMatchSeed = seed;
-        const rIdx = Math.floor(eng.rng() * DOCTRINES.red.length);
-        const kIdx = Math.floor(eng.rng() * DOCTRINES.kmt.length);
+      if (this.lastStateRef !== eng.state) {
+        this.lastStateRef = eng.state;
+        const seed = (eng.state && eng.state.seed) || 1;
+        const rIdx = Math.abs((seed * 2654435761) >>> 0) % DOCTRINES.red.length;
+        const kIdx = Math.abs(((seed + 17) * 2246822519) >>> 0) % DOCTRINES.kmt.length;
         this.doctrineBySide.red = DOCTRINES.red[rIdx];
         this.doctrineBySide.kmt = DOCTRINES.kmt[kIdx];
         this.publicHideHexes = { red: new Map(), kmt: new Map() };
@@ -953,10 +953,12 @@
         pushReconCandidate(c, "infiltrate", "7. 滲透偵查", doc.scoutW || 1);
       }
 
-      // ---- 5. ACTION 7: 佈設／移防偵察兵 ----
+      // ---- 5. ACTION 7: 佈設／移防偵察兵（前沿鎖霧直接破盾＋空餘兵力免費伏哨截情＋智能移防閒置哨！） ----
       const scoutRem = pub.scoutCap - pub.scouts[side].length;
       const legalScouts = eng.getLegalScoutDeployHexes(side);
-      if (legalScouts.length > 0 && !(lastLog && lastLog.tag === "偵察佈哨" && lastLog.side === side)) {
+      const justScouted = lastLog && lastLog.tag === "偵察佈哨" && lastLog.side === side;
+      const justEmptyScouted = justScouted && String(lastLog.html || "").includes("潛伏佈設");
+      if (legalScouts.length > 0 && (!justScouted || justEmptyScouted)) {
         const hotHexes = legalScouts.filter((h) => pub.enemyCountersPublic.some((c) => c.hex === h && !c.intel));
         if (hotHexes.length > 0) {
           const bestH = hotHexes.sort((a, b) => {
@@ -964,43 +966,69 @@
             const cb = pub.enemyCountersPublic.filter((c) => c.hex === b && !c.intel).length;
             return cb - ca;
           })[0];
-          const fromHex = scoutRem > 0 ? null : pub.scouts[side][0].hex;
+          const stackInH = pub.enemyCountersPublic.filter((c) => c.hex === bestH && !c.intel).length;
+          // Smart FIFO relocation when at cap: pull a far-behind empty-hex scout (dist >= 3 from all enemies) first, otherwise rotate oldest scout!
+          let fromHex = null;
+          if (scoutRem <= 0 && pub.scouts[side].length > 0) {
+            const abandonedSc = pub.scouts[side].find((sc) => {
+              if (pub.enemyCountersPublic.some((c) => c.hex === sc.hex)) return false;
+              let minD = 99;
+              for (const c of pub.enemyCountersPublic) {
+                const d = root.INTEL_HELPERS.hexDistance(sc.hex, c.hex);
+                if (d < minD) minD = d;
+              }
+              return minD >= 3;
+            });
+            fromHex = abandonedSc ? abandonedSc.hex : pub.scouts[side][0].hex;
+          }
           candidates.push({
             kind: "scout",
             tacticTag: "前沿鎖霧",
             score: (60 + (scoutRem > 0 ? 8 : 0)) * (doc.scoutW || 1),
             actionName: "7. 派出偵察兵",
-            choiceText: `於 ${root.INTEL_HELPERS.hexLabel(bestH)} 佈設偵察兵，當場對格內敵方問號掛上「情報」標記！`,
-            purposeText: "先掛上情報標記（＋2）與同格偵察兵（＋1），大幅壓制敵方厚霧護盾！",
+            choiceText: `於 ${root.INTEL_HELPERS.hexLabel(bestH)} ${fromHex ? "移防閒置偵察兵" : "佈設偵察兵"}，當場對格內 ${stackInH} 枚敵方問號掛上「情報」標記！`,
+            purposeText: "先掛上情報標記（＋2）與同格偵察兵（＋1）共 ＋3 破盾，大幅提高後續掃雷命中與保權率！",
             exec: () => eng.actionDeployScout(bestH, fromHex),
           });
-        } else if (scoutRem > 0 && pub.enemyCountersPublic.length > 0) {
+        } else if (!justEmptyScouted && scoutRem > 0 && pub.enemyCountersPublic.length > 0) {
+          // When no enemy `?` is inside 2-hex range yet, drop a FREE Initiative-keeping tripwire scout on an adjacent choke point!
+          const scSt = eng.state.scenario.structured;
+          const keySet = new Set([
+            ...(scSt.breakoutHexes || []),
+            ...(scSt.rvHexes || []),
+            ...(scSt.goalCities || []),
+          ]);
           let bestH = null;
-          let bestD = 99;
+          let bestS = -1e9;
           for (const lh of legalScouts) {
+            let minD = 99;
             for (const ec of pub.enemyCountersPublic) {
               const d = root.INTEL_HELPERS.hexDistance(lh, ec.hex);
-              if (d < bestD) {
-                bestD = d;
-                bestH = lh;
-              }
+              if (d < minD) minD = d;
+            }
+            if (minD > 2) continue;
+            const hObj = HEXES[lh];
+            const s = (minD === 1 ? 14 : 6) + (keySet.has(lh) ? 8 : 0) + (hObj && hObj.hw ? 4 : 0) + (hObj && hObj.pass ? 3 : 0);
+            if (s > bestS) {
+              bestS = s;
+              bestH = lh;
             }
           }
-          if (bestH && bestD <= 2) {
+          if (bestH) {
             candidates.push({
               kind: "scout",
-              tacticTag: "伏哨截情",
-              score: 36 * (doc.scoutW || 1),
+              tacticTag: "免費伏哨截情",
+              score: Math.min(64, 56 * (doc.scoutW || 1)),
               actionName: "7. 派出偵察兵",
-              choiceText: `於前沿要衝 ${root.INTEL_HELPERS.hexLabel(bestH)} 潛伏佈哨偵察兵（保留主動權）！`,
-              purposeText: "預先卡位敵軍問號必經之路，敵軍一旦經過將自動觸發情報標記。",
+              choiceText: `趁敵問號尚在兩格外且空地首派免交主動權，於前沿要衝 ${root.INTEL_HELPERS.hexLabel(bestH)} 潛伏佈設偵察兵（保留主動權）！`,
+              purposeText: "零成本架設前沿伏哨並保留主動權繼續行軍，敵軍問號一旦經過立即自動掛上「情報（＋2）」標記！",
               exec: () => eng.actionDeployScout(bestH, null),
             });
           }
         }
       }
 
-      // ---- 6. ACTION 3: 整編（奪船／扎西整編） ----
+      // ---- 6. ACTION 3: 整編（扎西整編、奪船、安全分兵擴霧、殘血合併收攏！） ----
       if (side === "red") {
         for (const u of myLiving) {
           if (!pub.zhaxiDone && u.hex === "1206") {
@@ -1029,6 +1057,110 @@
               });
             }
           }
+        }
+      }
+
+      // 6B. 【安全分兵擴霧】：深知分兵會強制暴露雙隊並立即交出主動權（靠敵太近極危險！），
+      //     因此僅於「開局後方安全（遠離敵軍 ≥4 格、無空襲威脅、敵未逼近決勝點）或已暴露縱隊無額外失霧成本」且能暴增 ＋4 枚以上問號時才謹慎出招！
+      const enemyAllHexes = [
+        ...pub.enemyCountersPublic.map((c) => c.hex),
+        ...pub.enemyUnitsPublic.filter((e) => e.revealed && !e.eliminated && !e.completed && e.hex).map((e) => e.hex),
+      ];
+      const scStSplit = eng.state.scenario.structured;
+      const redThreateningWin =
+        side === "kmt" &&
+        enemyAllHexes.some((eh) =>
+          [...(scStSplit.breakoutHexes || []), ...(scStSplit.rvHexes || []).filter((h) => !pub.markers.rvClaimed.has(h))].some(
+            (oh) => root.INTEL_HELPERS.hexDistance(eh, oh) <= 2
+          )
+        );
+      const maxSplitStep = side === "red" ? 16 : 12;
+
+      if (pub.actionCount <= maxSplitStep && !redThreateningWin) {
+        for (const u of myLiving) {
+          const chk = eng.canSplitUnit(u.id);
+          if (!chk.ok || u.cubes < 6) continue;
+
+          let minEnemyDist = 99;
+          for (const eh of enemyAllHexes) {
+            const d = root.INTEL_HELPERS.hexDistance(u.hex, eh);
+            if (d < minEnemyDist) minEnemyDist = d;
+          }
+          const nearRevealedEnemy = enRevealed.some((e) => root.INTEL_HELPERS.hexDistance(u.hex, e.hex) <= 3);
+          const underAirThreat = side === "red" && HEXES[u.hex] && !HEXES[u.hex].fog && eng.isWithinAirRange(u.hex);
+          if (nearRevealedEnemy || underAirThreat) continue;
+
+          // Truly safe rear only: >=4 hexes if still hidden (or >=3 if ALREADY revealed so zero extra fog is lost!)
+          const requiredSafeDist = u.revealed ? 3 : 4;
+          if (minEnemyDist < requiredSafeDist) continue;
+
+          const sameColUnits = myLiving.filter((x) => x.color === u.color);
+          const hiddenSameCol = sameColUnits.filter((x) => !x.revealed).length;
+          const activeBlanksSameCol = pub.friendlyCounters.filter((c) => c.color === u.color && !c.isReal).length;
+          if (!u.revealed && hiddenSameCol === 1 && activeBlanksSameCol >= 2) continue;
+
+          const minAmt = side === "red" ? 1 : 2;
+          const tryAmts = [1, 2, u.cubes - 5].filter((a) => a >= minAmt && a < u.cubes);
+          const uniqueAmts = [...new Set(tryAmts)];
+          let bestSplit = null;
+          let bestSplitVal = -1e9;
+          const qBefore = eng.getUnitQuota(u);
+          const mpBefore = u.mp;
+
+          for (const amt of uniqueAmts) {
+            const keep = u.cubes - amt;
+            const qAfter =
+              eng.getUnitQuota({ color: u.color, cubes: keep, isSecurityCorps: u.isSecurityCorps }) +
+              eng.getUnitQuota({ color: u.color, cubes: amt, isSecurityCorps: u.isSecurityCorps });
+            const qGain = qAfter - qBefore;
+            if (qGain < 4) continue; // Strictly require +4 `?` jump (e.g. 6->5+1, 8->5+3, 12->10+2) to justify handing over Initiative!
+            const keepMP = eng.getUnitMP({ color: u.color, cubes: keep, hasBaggage: u.hasBaggage });
+            const splitMP = eng.getUnitMP({ color: u.color, cubes: amt, hasBaggage: false });
+            const mpGain = Math.max(0, keepMP - mpBefore) + Math.max(0, splitMP - mpBefore);
+            const val = qGain * 8 + mpGain * 4 + (u.revealed ? 12 : 0);
+            if (val > bestSplitVal) {
+              bestSplitVal = val;
+              bestSplit = { amt, keep, qBefore, qAfter, qGain };
+            }
+          }
+
+          if (bestSplit) {
+            const score = u.revealed ? 64 : 60;
+            candidates.push({
+              kind: "reorg_split",
+              tacticTag: "安全分兵擴霧",
+              score,
+              actionName: "3. 整編／會合",
+              choiceText: `【安全分兵擴霧】確認敵軍遠在 ${minEnemyDist} 格以外且無急迫威脅，將【${u.name}（${u.cubes}塊）】拆出 ${bestSplit.amt} 塊輕裝分隊（留 ${bestSplit.keep} 塊），問號額度由 ${bestSplit.qBefore} 枚躍升至 ${bestSplit.qAfter} 枚（交出主動權）！`,
+              purposeText: `評估敵距安全後以暫交一次主動權換取 ＋${bestSplit.qGain} 枚問號迷霧與輕裝提速，次輪即可同格隱匿佈霧鋪開大迷陣！`,
+              exec: () => eng.actionSplitUnit(u.id, bestSplit.amt),
+            });
+          }
+        }
+      }
+
+      // 6C. 【殘血合併收編】：若脆弱殘血小隊（≤2塊）已暴露且與同色大隊同格、又有敵軍逼近，主動合併防遭秒殺送 3 勝利分！
+      for (const small of myLiving) {
+        if (!small.revealed || small.cubes > 2) continue;
+        const nearEnemy = enemyAllHexes.some((eh) => root.INTEL_HELPERS.hexDistance(small.hex, eh) <= 2);
+        if (!nearEnemy) continue;
+        const partner = myLiving.find(
+          (other) =>
+            other.id !== small.id &&
+            other.color === small.color &&
+            other.hex === small.hex &&
+            other.cubes + small.cubes <= other.maxCubes
+        );
+        if (partner) {
+          candidates.push({
+            kind: "reorg_merge",
+            tacticTag: "殘血合併防殲",
+            score: 65,
+            actionName: "3. 整編／會合",
+            choiceText: `【殘血合併防殲】於 ${root.INTEL_HELPERS.hexLabel(small.hex)} 將脆弱殘部【${small.name}（${small.cubes}塊）】併入【${partner.name}】並交換主動權！`,
+            purposeText: "敵軍逼近在即，主動收編殘部防範遭對手一輪全殲白送 3 勝利分！",
+            exec: () => eng.actionMergeUnits(small.id, partner.id, small.cubes),
+          });
         }
       }
 

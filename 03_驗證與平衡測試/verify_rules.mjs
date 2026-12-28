@@ -172,14 +172,27 @@ check("6. 【5. 圍殲交戰】鐵律：僅雙方皆為已翻開真身且同格�
   assert.ok(ENG.state.pendingInitiative || ENG.state.ended);
 });
 
-check("7. 【3. 整編拆分／合併】與【8. 亮牌宣告】皆強制暴露真身", () => {
+check("7. 【3. 整編拆分／合併】固定縱隊編制上限、自由拆 1 塊擴增問號、強制暴露真身並交換主動權", () => {
   ENG.loadScenario(0, { seed: 77 });
   const r4 = ENG.getUnit("TF-R4");
   assert.strictEqual(r4.revealed, false);
-  const sp = ENG.actionSplitUnit("TF-R4", 2);
-  assert.strictEqual(sp.ok, true);
+  const sp = ENG.actionSplitUnit("TF-R4", 1);
+  assert.strictEqual(sp.ok, true, "Should allow splitting just 1 block!");
   assert.strictEqual(r4.revealed, true, "Split MUST expose real unit");
   assert.strictEqual(sp.newUnit.revealed, true);
+  assert.strictEqual(sp.newUnit.cubes, 1);
+  assert.strictEqual(ENG.state.initiative, "kmt", "Split MUST hand over Initiative to opponent!");
+
+  // Verify fixed color slot cap (red max 5 slots) prevents infinite splitting!
+  ENG.state.initiative = "red";
+  ENG.actionSplitUnit("TF-R1", 1); // 3rd red
+  ENG.state.initiative = "red";
+  ENG.actionSplitUnit("TF-R1", 1); // 4th red
+  ENG.state.initiative = "red";
+  ENG.actionSplitUnit("TF-R1", 1); // 5th red (at cap!)
+  ENG.state.initiative = "red";
+  const overCap = ENG.actionSplitUnit("TF-R1", 1);
+  assert.strictEqual(overCap.ok, false, "MUST block splitting past fixed color corps slot cap (5)!");
 });
 
 check("8. 十步互動教學全流程與全部 12 場正式劇本健全開局", () => {
