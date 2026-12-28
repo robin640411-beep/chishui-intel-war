@@ -212,11 +212,11 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
 .hourglass-spin { display: inline-block; animation: spinHourglass 1.2s linear infinite; font-size: 20px; }
 @keyframes spinHourglass { 0% { transform: rotate(0deg); } 50% { transform: rotate(180deg); } 100% { transform: rotate(360deg); } }
 
-/* BOTTOM 8-ACTION DOCK */
+/* BOTTOM 9-ACTION DOCK */
 .action-dock {
   background: linear-gradient(180deg, #271f17 0%, #19140f 100%);
   border-top: 2px solid var(--brass); padding: 8px 10px;
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; z-index: 26; flex-shrink: 0;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; z-index: 26; flex-shrink: 0;
 }
 .action-dock.dock-strip-mode {
   display: flex; align-items: center; overflow-x: auto;

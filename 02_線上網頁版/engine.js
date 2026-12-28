@@ -232,18 +232,122 @@
       return this.state.units.filter((u) => u.color === color && !u.eliminated && !u.completed && u.revealed);
     }
 
+    getUnitBlankCap(u) {
+      return Math.max(0, this.getUnitQuota(u) - 1);
+    }
+
     getColorLivingUnits(color) {
       if (!this.state) return [];
       return this.state.units.filter((u) => u.color === color && !u.eliminated && !u.completed);
     }
 
     /**
-     * 該顏色尚可補放幾枚空白問號（含真身 1 枚及已暴露真身計入該色總額度內）
+     * 該顏色各存活縱隊「本隊空白儲備」總和
+     */
+    getColorTotalBlankReserve(color) {
+      return this.getColorLivingUnits(color).reduce((acc, u) => acc + Math.max(0, u.blankReserve || 0), 0);
+    }
+
+    /**
+     * 該顏色尚可補放幾枚空白問號（回傳各存活縱隊本隊儲備總數，供相容查詢）
      */
     getColorMissingBlanks(color) {
-      const cap = this.getColorQuotaTotal(color);
-      const curTotal = this.getColorActiveCounters(color).length + this.getColorRevealedUnits(color).length;
-      return Math.max(0, cap - curTotal);
+      return this.getColorTotalBlankReserve(color);
+    }
+
+    /**
+     * 取得該色仍具空白儲備空位之存活縱隊（受各隊本隊上限約束）
+     */
+    getBlankReturnEligibleUnits(side, color) {
+      if (!this.state) return [];
+      return this.state.units.filter(
+        (u) => u.side === side && u.color === color && !u.eliminated && !u.completed && (u.blankReserve || 0) < this.getUnitBlankCap(u)
+      );
+    }
+
+    /**
+     * 電腦／自動選擇最需要空白儲備之同色存活縱隊（優先給已暴露準備蓋霧或靠近前線之縱隊）
+     */
+    pickDefaultBlankReturnUnit(side, color) {
+      const elig = this.getBlankReturnEligibleUnits(side, color);
+      if (elig.length === 0) return null;
+      const oppSide = side === "red" ? "kmt" : "red";
+      const oppHexes = [
+        ...this.state.counters.filter((c) => c.side === oppSide).map((c) => c.hex),
+        ...this.state.units.filter((e) => e.side === oppSide && e.revealed && !e.eliminated && !e.completed).map((e) => e.hex),
+      ];
+      return [...elig].sort((a, b) => {
+        if (a.revealed !== b.revealed) return a.revealed ? -1 : 1;
+        const da = oppHexes.length ? Math.min(...oppHexes.map((h) => hexDistance(a.hex, h))) : 9;
+        const db = oppHexes.length ? Math.min(...oppHexes.map((h) => hexDistance(b.hex, h))) : 9;
+        if (da !== db) return da - db;
+        const freeA = this.getUnitBlankCap(a) - (a.blankReserve || 0);
+        const freeB = this.getUnitBlankCap(b) - (b.blankReserve || 0);
+        return freeB - freeA;
+      })[0];
+    }
+
+    /**
+     * 當場上空白問號遭移除離開地圖時，安排歸入同色存活縱隊本隊儲備：
+     *  - 若為人類持有方且有 ≥2 支同色縱隊尚有空位 ➔ 彈出視窗由玩家自由指定歸隊縱隊！
+     *  - 若僅 1 支縱隊有空位、或屬電腦／快推模式 ➔ 自動歸入最適合之存活縱隊並緊接執行後續主動權判定。
+     */
+    handleRemovedBlankReturn(ownerSide, color, afterPrompt = null) {
+      const st = this.state;
+      if (!st || st.ended) return false;
+      const elig = this.getBlankReturnEligibleUnits(ownerSide, color);
+      if (elig.length === 0) {
+        if (afterPrompt) this.promptInitiative(afterPrompt.kind, afterPrompt.reason, afterPrompt.extra || null);
+        return false;
+      }
+      const isHumanOwner =
+        st.mode === "hotseat" || (st.mode === "solitaire" && st.playerSide === ownerSide);
+      if (elig.length === 1 || !isHumanOwner) {
+        const chosen = elig.length === 1 ? elig[0] : this.pickDefaultBlankReturnUnit(ownerSide, color);
+        if (chosen) {
+          chosen.blankReserve = Math.min(this.getUnitBlankCap(chosen), (chosen.blankReserve || 0) + 1);
+          this.log(
+            "空白歸隊",
+            ownerSide,
+            `📥 撤離地圖之${COLOR_META[color].short}色空白問號歸入 <b>【${chosen.name}】</b> 本隊儲備（現 ${chosen.blankReserve}/${this.getUnitBlankCap(chosen)}）。`
+          );
+        }
+        if (afterPrompt) this.promptInitiative(afterPrompt.kind, afterPrompt.reason, afterPrompt.extra || null);
+        return true;
+      }
+      st.pendingBlankReturn = {
+        ownerSide,
+        color,
+        count: 1,
+        reason: `敵方掃雷撤除 1 枚${COLOR_META[color].name}空白問號，請自由選擇歸入哪一支同色存活縱隊之本隊儲備！`,
+        afterPrompt: afterPrompt || null,
+      };
+      this.emit();
+      return true;
+    }
+
+    resolveBlankReturn(targetUnitId) {
+      const st = this.state;
+      const p = st && st.pendingBlankReturn;
+      if (!p) return { ok: false, msg: "目前沒有待分配的空白問號。" };
+      const elig = this.getBlankReturnEligibleUnits(p.ownerSide, p.color);
+      const chosen = elig.find((u) => u.id === targetUnitId) || elig[0] || null;
+      const after = p.afterPrompt;
+      st.pendingBlankReturn = null;
+      if (chosen) {
+        chosen.blankReserve = Math.min(this.getUnitBlankCap(chosen), (chosen.blankReserve || 0) + 1);
+        this.log(
+          "空白歸隊",
+          p.ownerSide,
+          `📥 ${p.ownerSide === "red" ? "紅方" : "藍方"}選擇將撤除之${COLOR_META[p.color].short}色空白問號歸入 <b>【${chosen.name}】</b> 本隊儲備（現 ${chosen.blankReserve}/${this.getUnitBlankCap(chosen)}）！`
+        );
+      }
+      if (after && !st.ended) {
+        this.promptInitiative(after.kind, after.reason, after.extra || null);
+      } else {
+        this.emit();
+      }
+      return { ok: true, unit: chosen };
     }
 
     /**
@@ -457,6 +561,7 @@
           completed: false,
           evasive: 0,
           firstReconScored: false,
+          blankReserve: 0,
         };
         units.push(u);
 
@@ -481,7 +586,8 @@
           }
         } else {
           // Revealed at start (e.g., #00 tutorial 紅一軍團 starts revealed so player practices 【1. 隱匿佈霧】!)
-          // Any remaining quota blanks can be replenished when hiding
+          // Its blank allowance starts inside its OWN corps reserve!
+          u.blankReserve = this.getUnitBlankCap(u);
         }
       }
 
@@ -590,6 +696,7 @@
         ),
         moveDraft: null,
         pendingInitiative: null,
+        pendingBlankReturn: null,
         battle: null,
         lastReconAnim: null,
         lastCommentary: null,
@@ -611,6 +718,7 @@
           siSucceeded: 0,
           vforiTriggered: 0,
           hidesUsed: { red: 0, kmt: 0 },
+          blanksRecalled: { red: 0, kmt: 0 },
         },
         logs: [],
       };
@@ -718,6 +826,8 @@
           maxCubes: u.maxCubes,
           mp: this.getUnitMP(u),
           quota: this.getUnitQuota(u),
+          blankReserve: u.blankReserve || 0,
+          blankCap: this.getUnitBlankCap(u),
           leaders: [...u.leaders],
           revealed: u.revealed,
           hex: u.hex,
@@ -739,6 +849,8 @@
           cubes: u.cubes,
           mp: this.getUnitMP(u),
           quota: this.getUnitQuota(u),
+          blankReserve: u.blankReserve || 0,
+          blankCap: this.getUnitBlankCap(u),
           leaders: [...u.leaders],
           revealed: u.revealed,
           hex: u.revealed ? u.hex : null, // NEVER expose hidden enemy unit's hex!
@@ -823,6 +935,7 @@
           Object.entries(st.airbaseGarrisons || {}).map(([hx, g]) => [hx, { ...g }])
         ),
         pendingInitiative: st.pendingInitiative ? { ...st.pendingInitiative } : null,
+        pendingBlankReturn: st.pendingBlankReturn ? { ...st.pendingBlankReturn } : null,
         battle: st.battle ? { round: st.battle.round, phase: st.battle.phase, hexId: st.battle.hexId } : null,
         ended: st.ended,
       };
@@ -986,13 +1099,18 @@
       // Remove ALL blank counters of THIS color only!
       this.state.counters = this.state.counters.filter((c) => !(c.color === color && !c.isReal));
 
+      // 全色清場撤回之空白問號全數歸還該色各存活縱隊本隊儲備（各隊填滿至本隊上限）！
+      for (const u of living) {
+        u.blankReserve = this.getUnitBlankCap(u);
+      }
+
       const colorSide = COLOR_META[color].side;
       const oppSide = colorSide === "red" ? "kmt" : "red";
 
       this.log(
         "全色清場",
         oppSide,
-        `💥 <b>【全色迷霧崩盤】</b>${COLOR_META[color].name}全部存活真身皆已同時暴露！地圖上剩餘 <b>${blanks.length}</b> 枚${COLOR_META[color].short}色空白問號瞬間全數清除！（其他顏色問號不受影響）`
+        `💥 <b>【全色迷霧崩盤】</b>${COLOR_META[color].name}全部存活真身皆已同時暴露！地圖上剩餘 <b>${blanks.length}</b> 枚${COLOR_META[color].short}色空白問號全數撤離並歸還各存活縱隊本隊儲備！（其他顏色問號不受影響）`
       );
 
       if (awardVp) {
@@ -1011,27 +1129,28 @@
       return blanks.length;
     }
 
-    // ==================== ACTION 1: 隱匿佈霧 ====================
+    // ==================== ACTION 1: 隱匿佈霧（嚴格僅動用本隊儲備空白！） ====================
 
     canHideOrReplenish(unitId) {
       const st = this.state;
-      if (!st || st.ended || st.battle || st.pendingInitiative || st.moveDraft) return false;
+      if (!st || st.ended || st.battle || st.pendingInitiative || st.pendingBlankReturn || st.moveDraft) return false;
       const u = this.getUnit(unitId);
       if (!u || u.side !== st.initiative || u.eliminated || u.completed) return false;
       if (u.revealed) return true;
-      return this.getColorMissingBlanks(u.color) > 0;
+      return (u.blankReserve || 0) > 0;
     }
 
     /**
      * 【1. 隱匿佈霧】：
-     *  - 若目標縱隊已暴露，將其翻回問號面置於原格；
-     *  - 同時於【同格】補齊該色尚缺的空白問號（至該色總額上限）；
+     *  - 若目標縱隊已暴露，將其（及同格同色已暴露友軍）翻回問號面置於原格；
+     *  - 嚴格僅能將「存在自己縱隊本隊儲備欄」內之空白問號補充放到真身所在格，絕不從地圖上抽回、亦不挪用其他縱隊儲備！
+     *  - 若本隊儲備為 0，仍可單純翻回 1 枚真身問號（0 空白）；
      *  - 保留主動權！
      */
     actionHideAndFog(unitId) {
       const st = this.state;
       if (!this.canHideOrReplenish(unitId)) {
-        return { ok: false, msg: "目前無法執行【1. 隱匿佈霧】（須於己方主動權、選擇暴露真身或有缺額問號之同色縱隊）。" };
+        return { ok: false, msg: "目前無法執行【1. 隱匿佈霧】（須於己方主動權、選擇已暴露真身或本隊儲備尚有空白之縱隊）。" };
       }
       const u = this.getUnit(unitId);
       // Flip target revealed unit AND any co-located revealed units of the SAME color back to ? together!
@@ -1040,18 +1159,31 @@
       );
       const wasAirbaseCtrl = u.side === "red" && AIRBASES.includes(u.hex) && this.isAirbaseControlledByRed(u.hex);
       const wasRevealed = coExposed.length > 0;
-      for (const eu of coExposed) {
-        eu.revealed = false;
-        st.counters.push(this.makeCounter(eu.side, eu.color, eu.hex, true, eu.id));
-      }
-      if (wasAirbaseCtrl && !this.isAirbaseControlledByRed(u.hex)) {
-        this.log("機場復飛", "kmt", `✈ 紅軍於 <b>${hexLabel(u.hex)}</b> 蓋回問號隱匿撤出控制，該國軍機場恢復起降運作！`);
+      let addedBlanks = 0;
+
+      if (wasRevealed) {
+        for (const eu of coExposed) {
+          eu.revealed = false;
+          st.counters.push(this.makeCounter(eu.side, eu.color, eu.hex, true, eu.id));
+          const give = Math.min(eu.blankReserve || 0, this.getUnitBlankCap(eu));
+          for (let i = 0; i < give; i++) {
+            st.counters.push(this.makeCounter(eu.side, eu.color, eu.hex, false, null));
+          }
+          eu.blankReserve = Math.max(0, (eu.blankReserve || 0) - give);
+          addedBlanks += give;
+        }
+      } else {
+        // Hidden unit deploying ONLY its own reserved blanks onto its own hex
+        const give = Math.min(u.blankReserve || 0, this.getUnitBlankCap(u));
+        for (let i = 0; i < give; i++) {
+          st.counters.push(this.makeCounter(u.side, u.color, u.hex, false, null));
+        }
+        u.blankReserve = Math.max(0, (u.blankReserve || 0) - give);
+        addedBlanks += give;
       }
 
-      // Replenish missing same-color blanks DIRECTLY ON THE SAME HEX (同格!)
-      const missing = this.getColorMissingBlanks(u.color);
-      for (let i = 0; i < missing; i++) {
-        st.counters.push(this.makeCounter(u.side, u.color, u.hex, false, null));
+      if (wasAirbaseCtrl && !this.isAirbaseControlledByRed(u.hex)) {
+        this.log("機場復飛", "kmt", `✈ 紅軍於 <b>${hexLabel(u.hex)}</b> 蓋回問號隱匿撤出控制，該國軍機場恢復起降運作！`);
       }
 
       // Shuffle counter ordering in this hex so opponent cannot track which slot is real!
@@ -1064,15 +1196,75 @@
       st.stats.hidesUsed[u.side]++;
 
       const totalNow = this.getColorActiveCounters(u.color).length;
+      const flippedNames = wasRevealed ? coExposed.map((x) => x.name).join("、") : u.name;
       this.log(
         "隱匿佈霧",
         u.side,
         wasRevealed
-          ? `🌫 <b>${COLOR_META[u.color].name}</b> 於 <b>${hexLabel(u.hex)}</b> 將暴露真身重新蓋回問號面，並於同格補放 <b>${missing}</b> 枚空白問號（該色現共 ${totalNow} 枚問號），<b>保留主動權</b>！`
-          : `🌫 <b>${COLOR_META[u.color].name}</b> 於 <b>${hexLabel(u.hex)}</b> 同格增補 <b>${missing}</b> 枚空白問號（該色現共 ${totalNow} 枚問號），<b>保留主動權</b>！`
+          ? addedBlanks > 0
+            ? `🌫 <b>${flippedNames}</b> 於 <b>${hexLabel(u.hex)}</b> 翻回問號面，並從<b>本隊儲備</b>補放 <b>${addedBlanks}</b> 枚空白問號（該色場上現共 ${totalNow} 枚問號），<b>保留主動權</b>！`
+            : `🌫 <b>${flippedNames}</b> 於 <b>${hexLabel(u.hex)}</b> 單獨翻回問號面（本隊空白儲備為 0，未補放空白問號），<b>保留主動權</b>！`
+          : `🌫 <b>${u.name}</b> 於 <b>${hexLabel(u.hex)}</b> 從<b>本隊儲備</b>同格投放 <b>${addedBlanks}</b> 枚空白問號（該色場上現共 ${totalNow} 枚問號），<b>保留主動權</b>！`
       );
       this.emit();
-      return { ok: true, wasRevealed, addedBlanks: missing, hex: u.hex };
+      return { ok: true, wasRevealed, addedBlanks, hex: u.hex };
+    }
+
+    // ==================== ACTION 9: 回收空白（公開示牌確認為空白後歸隊・不觸發任何主動權檢定！） ====================
+
+    getLegalRecallBlankOptions(side) {
+      const st = this.state;
+      if (!st || st.ended || st.battle || st.pendingInitiative || st.pendingBlankReturn || st.moveDraft) return [];
+      const myBlanks = st.counters.filter((c) => c.side === side && !c.isReal);
+      if (myBlanks.length === 0) return [];
+      const out = [];
+      for (const c of myBlanks) {
+        const receivers = this.getBlankReturnEligibleUnits(side, c.color).filter((u) => u.hex !== c.hex);
+        if (receivers.length > 0) {
+          out.push({ counter: c, receivers });
+        }
+      }
+      return out;
+    }
+
+    actionRecallBlank(counterId, targetUnitId) {
+      const st = this.state;
+      if (!st || st.ended || st.battle || st.pendingInitiative || st.pendingBlankReturn || st.moveDraft) {
+        return { ok: false, msg: "目前無法執行【9. 回收空白】。" };
+      }
+      const side = st.initiative;
+      const c = this.getCounter(counterId);
+      if (!c || c.side !== side) {
+        return { ok: false, msg: "找不到合法的己方地圖問號。" };
+      }
+      if (c.isReal) {
+        return { ok: false, msg: "防作弊鐵律：回收時須公開翻面展示為【空白疑兵】，真實縱隊絕不可透過【9. 回收空白】收走！" };
+      }
+      const u = this.getUnit(targetUnitId);
+      if (!u || u.side !== side || u.color !== c.color || u.eliminated || u.completed) {
+        return { ok: false, msg: "必須歸入一支場上存活的同色真實縱隊！" };
+      }
+      const cap = this.getUnitBlankCap(u);
+      if ((u.blankReserve || 0) >= cap) {
+        return { ok: false, msg: `【${u.name}】本隊空白儲備已達上限（${cap}/${cap}），無法再收進更多空白問號。` };
+      }
+      if (c.hex === u.hex) {
+        return { ok: false, msg: "該枚空白問號已與目標縱隊位於同一格，無須公開掀牌收回。" };
+      }
+
+      const fromHex = c.hex;
+      st.counters = st.counters.filter((x) => x.id !== c.id);
+      u.blankReserve = (u.blankReserve || 0) + 1;
+      this.recordActionStat("recall_blank");
+      if (st.stats && st.stats.blanksRecalled) st.stats.blanksRecalled[side]++;
+
+      this.log(
+        "回收空白",
+        side,
+        `📥 <b>【9. 回收空白・公開示牌】</b>${side === "red" ? "紅方" : "藍方"}自 <b>${hexLabel(fromHex)}</b> 撤回 1 枚${COLOR_META[c.color].short}色問號，<b>向對手公開翻面確認為【空白疑兵】</b>後歸入 <b>【${u.name}】</b> 本隊儲備（現 ${u.blankReserve}/${cap}），<b>保留主動權</b>！`
+      );
+      this.emit();
+      return { ok: true, fromHex, targetUnit: u, reserveNow: u.blankReserve, cap };
     }
 
     // ==================== ACTION 2: 行軍移動（宣告同縱隊集體移動） ====================
@@ -1452,8 +1644,13 @@
         return { ok: false, msg: "拆分木塊數須介於 1 至現有木塊減 1 之間。" };
       }
       // Rule: MUST reveal real unit to split, then enter VforI (爭奪主動權) instead of automatic handover!
+      const oldBlankCapU = this.getUnitBlankCap(u);
       this.revealRealUnit(u.id, "執行【拆分縱隊】主動亮牌：", false);
       u.cubes -= amt;
+      const newBlankCapU = this.getUnitBlankCap(u);
+      if (newBlankCapU > oldBlankCapU) {
+        u.blankReserve = Math.min(newBlankCapU, (u.blankReserve || 0) + (newBlankCapU - oldBlankCapU));
+      }
 
       const subIdx = st.units.filter((x) => x.color === u.color).length + 1;
       const baseName = u.name.replace(/分隊$/, "");
@@ -1475,7 +1672,9 @@
         completed: false,
         evasive: 0,
         firstReconScored: false,
+        blankReserve: 0,
       };
+      newUnit.blankReserve = this.getUnitBlankCap(newUnit);
       st.units.push(newUnit);
 
       this.recordActionStat("reorg_split");
@@ -1839,6 +2038,7 @@
         completed: false,
         evasive: 0,
         firstReconScored: false,
+        blankReserve: 0,
       };
       st.units.push(newUnit);
       const quota = this.getUnitQuota(newUnit);
@@ -1968,15 +2168,28 @@
     }
 
     trimExcessBlanksForColor(color) {
-      const cap = this.getColorQuotaTotal(color);
-      const revealed = this.getColorRevealedUnits(color).length;
-      const cur = this.getColorActiveCounters(color);
-      let excess = cur.length + revealed - cap;
+      // 1. 先將離場單位儲備歸零、存活單位儲備夾緊於各自本隊上限
+      const living = this.getColorLivingUnits(color);
+      for (const u of this.state.units.filter((x) => x.color === color)) {
+        if (u.eliminated || u.completed) u.blankReserve = 0;
+        else u.blankReserve = Math.max(0, Math.min(u.blankReserve || 0, this.getUnitBlankCap(u)));
+      }
+      // 2. 守恆校正：地圖上空白 ＋ 各存活縱隊本隊儲備 絕不可超過全色存活空白上限總和
+      const totalBlankCap = living.reduce((acc, u) => acc + this.getUnitBlankCap(u), 0);
+      let mapBlanks = this.state.counters.filter((c) => c.color === color && !c.isReal).length;
+      let totalRes = living.reduce((acc, u) => acc + (u.blankReserve || 0), 0);
+      let excess = mapBlanks + totalRes - totalBlankCap;
       while (excess > 0) {
-        const idx = this.state.counters.findIndex((c) => c.color === color && !c.isReal);
-        if (idx < 0) break;
-        this.state.counters.splice(idx, 1);
-        excess--;
+        const resHolder = living.find((u) => (u.blankReserve || 0) > 0);
+        if (resHolder) {
+          resHolder.blankReserve--;
+          excess--;
+        } else {
+          const idx = this.state.counters.findIndex((c) => c.color === color && !c.isReal);
+          if (idx < 0) break;
+          this.state.counters.splice(idx, 1);
+          excess--;
+        }
       }
     }
 
@@ -2274,7 +2487,11 @@
         this.checkEndConditions();
         if (!st.ended) {
           if (flippedBlank) {
-            this.promptInitiative("VforI", "偵查翻出空白疑兵（無法保權連打），雙方爭奪主動權");
+            // 撤除之空白問號由持有方自由指定歸入哪一支同色存活縱隊本隊儲備，完成後緊接進入爭權！
+            this.handleRemovedBlankReturn(target.side, targetColor, {
+              kind: "VforI",
+              reason: "偵查翻出空白疑兵（無法保權連打），雙方爭奪主動權",
+            });
           } else if (outcome === "hit") {
             this.promptInitiative("VforI", "偵查揪出真實縱隊後雙方爭奪主動權");
           } else {
@@ -3092,6 +3309,7 @@
           if (effectiveDmg <= 0) return;
         }
       }
+      const oldBlankCap = this.getUnitBlankCap(u);
       const actual = Math.min(u.cubes, effectiveDmg);
       u.cubes -= actual;
       const oppSide = u.side === "red" ? "kmt" : "red";
@@ -3099,12 +3317,17 @@
       if (u.cubes <= 0) {
         u.cubes = 0;
         u.eliminated = true;
+        u.blankReserve = 0;
         // Remove any hidden counter just in case
         this.state.counters = this.state.counters.filter((c) => !(c.isReal && c.realUnitId === u.id));
         this.addVP(oppSide, 3, `全殲敵方【${u.name}】（${reason}）`);
         this.trimExcessBlanksForColor(u.color);
         this.checkColorFullRevealWipe(u.color);
       } else {
+        const newBlankCap = this.getUnitBlankCap(u);
+        if (newBlankCap > oldBlankCap) {
+          u.blankReserve = Math.min(newBlankCap, (u.blankReserve || 0) + (newBlankCap - oldBlankCap));
+        }
         if (actual >= 2) this.addVP(oppSide, 1, `重創敵方【${u.name}】${actual} 塊`);
         this.trimExcessBlanksForColor(u.color);
       }
@@ -3588,43 +3811,38 @@
 
       if (t === "all_hide") {
         const exposed = st.units.filter((x) => x.side === side && x.revealed && !x.eliminated && !x.completed);
-        const missingColors = [...new Set(st.units.filter((x) => x.side === side && !x.eliminated && !x.completed).map((x) => x.color))].filter(
-          (col) => this.getColorMissingBlanks(col) > 0
-        );
-        if (exposed.length === 0 && missingColors.length === 0) {
-          return { ok: false, msg: "目前全軍皆已隱匿且各色問號已滿額，無須發動全軍統籌／督整。" };
+        const withReserve = st.units.filter((x) => x.side === side && !x.revealed && !x.eliminated && !x.completed && (x.blankReserve || 0) > 0);
+        if (exposed.length === 0 && withReserve.length === 0) {
+          return { ok: false, msg: "目前全軍皆已隱匿且各隊空白儲備皆已佈放完畢，無須發動全軍統籌／督整。" };
         }
         st.leaderUses[leaderName]--;
         let flipped = 0;
         let added = 0;
-        const touchedColors = new Set();
         for (const eu of exposed) {
           eu.revealed = false;
           st.counters.push(this.makeCounter(eu.side, eu.color, eu.hex, true, eu.id));
           flipped++;
-          touchedColors.add(eu.color);
-          const m = this.getColorMissingBlanks(eu.color);
-          for (let i = 0; i < m; i++) {
+          const give = Math.min(eu.blankReserve || 0, this.getUnitBlankCap(eu));
+          for (let i = 0; i < give; i++) {
             st.counters.push(this.makeCounter(eu.side, eu.color, eu.hex, false, null));
             added++;
           }
+          eu.blankReserve = Math.max(0, (eu.blankReserve || 0) - give);
         }
-        for (const col of missingColors) {
-          if (touchedColors.has(col)) continue;
-          const anchor = st.units.find((x) => x.side === side && x.color === col && !x.eliminated && !x.completed);
-          if (!anchor) continue;
-          const m = this.getColorMissingBlanks(col);
-          for (let i = 0; i < m; i++) {
-            st.counters.push(this.makeCounter(side, col, anchor.hex, false, null));
+        for (const hu of withReserve) {
+          const give = Math.min(hu.blankReserve || 0, this.getUnitBlankCap(hu));
+          for (let i = 0; i < give; i++) {
+            st.counters.push(this.makeCounter(hu.side, hu.color, hu.hex, false, null));
             added++;
           }
+          hu.blankReserve = Math.max(0, (hu.blankReserve || 0) - give);
         }
         this.shuffleArray(st.counters);
         this.recordActionStat("leader_skill");
         this.log(
           "將領特技",
           side,
-          `★ <b>${leaderName}【${ld.skillName}】</b>發動！全軍共 <b>${flipped}</b> 支暴露縱隊一齊蓋回問號面並補齊 <b>${added}</b> 枚空白迷霧，<b>保留主動權</b>！`
+          `★ <b>${leaderName}【${ld.skillName}】</b>發動！全軍共 <b>${flipped}</b> 支暴露縱隊一齊蓋回問號面，並各自投入本隊儲備共 <b>${added}</b> 枚空白迷霧，<b>保留主動權</b>！`
         );
         this.emit();
         return { ok: true };

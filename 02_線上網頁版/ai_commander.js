@@ -277,6 +277,12 @@
       this.syncPublicMemory(eng);
 
       if (st.battle) return this.stepBattle(eng);
+      if (st.pendingBlankReturn) {
+        const p = st.pendingBlankReturn;
+        const chosen = eng.pickDefaultBlankReturnUnit(p.ownerSide, p.color);
+        eng.resolveBlankReturn(chosen ? chosen.id : null);
+        return { ok: true, action: "blank_return" };
+      }
       if (st.pendingInitiative) return this.stepInitiative(eng);
 
       const side = st.initiative;
@@ -1043,9 +1049,62 @@
         });
       }
 
-      // ---- 3. ACTION 1: 隱匿佈霧（暴露真身翻回問號＋同格補齊，保留主動權！） ----
+      // ---- 3. ACTION 1: 隱匿佈霧（嚴格僅動用本隊儲備空白！）＆ ACTION 9: 回收空白（示牌歸隊・保權） ----
       const lastLog = eng.state.logs[0];
       const justHid = lastLog && lastLog.tag === "隱匿佈霧" && lastLog.side === side;
+      let recallsInRow = 0;
+      for (const l of eng.state.logs) {
+        if (l.side === side && l.tag === "回收空白") recallsInRow++;
+        else break;
+      }
+
+      // 3A. 【9. 回收空白】：當某支已暴露縱隊準備翻回問號面但本隊儲備為 0（或受威脅真身缺掩護）時，
+      //     把遠方孤立無用（不在友軍真身同格、亦不在敵軍問號同格）的空白公開示牌收回給該隊，保留主動權緊接蓋霧！
+      if (recallsInRow < 2 && !justHid) {
+        const recallOpts = eng.getLegalRecallBlankOptions(side);
+        if (recallOpts.length > 0) {
+          const enemyQHexes = new Set(pub.enemyCountersPublic.map((ec) => ec.hex));
+          const friendlyRealHexes = new Set(myLiving.map((u) => u.hex));
+          let bestRecall = null;
+          let bestRScore = -1e9;
+          for (const opt of recallOpts) {
+            const c = opt.counter;
+            // 絕不掀掉正在幫己方真身撐護盾、或正在幫我方同格＋1助搜敵人的空白！
+            if (friendlyRealHexes.has(c.hex) || enemyQHexes.has(c.hex)) continue;
+            for (const recv of opt.receivers) {
+              const recvRes = recv.blankReserve || 0;
+              const recvCap = eng.getUnitBlankCap(recv);
+              if (recvRes >= recvCap) continue;
+              const recvStack = pub.friendlyCounters.filter((f) => f.hex === recv.hex && f.color === recv.color).length;
+              // 最有價值：目標縱隊目前暴露真身且儲備為 0（先收空白、下一步立刻蓋牌帶空白護盾！）
+              const needsForHide = recv.revealed && recvRes === 0;
+              const needsForShield = !recv.revealed && recvStack <= 1 && recvRes === 0 && (recv.intel || enRevealed.some((e) => root.INTEL_HELPERS.hexDistance(e.hex, recv.hex) <= 2));
+              if (!needsForHide && !needsForShield) continue;
+              const s = (needsForHide ? 82 : 58) + (recv.cubes >= 5 ? 6 : 0) - recvRes * 10;
+              if (s > bestRScore) {
+                bestRScore = s;
+                bestRecall = { counter: c, receiver: recv, needsForHide };
+              }
+            }
+          }
+          if (bestRecall) {
+            const c = bestRecall.counter;
+            const recv = bestRecall.receiver;
+            candidates.push({
+              kind: "recall_blank",
+              tacticTag: "示牌收霧備逃",
+              score: bestRScore * (doc.hideW || 1),
+              actionName: "9. 回收空白",
+              choiceText: `自 ${root.INTEL_HELPERS.hexLabel(c.hex)} 公開展示並回收 1 枚孤立空白問號歸入【${recv.name}】本隊儲備（保留主動權）！`,
+              purposeText: bestRecall.needsForHide
+                ? `【${recv.name}】目前暴露且本隊儲備為 0；先將遠方閒置空白示牌收回充實本隊儲備，緊接立刻執行【1. 隱匿佈霧】帶霧逃脫！`
+                : `把遠方閒置空白調回前線【${recv.name}】本隊儲備，準備同格增厚迷霧護盾！`,
+              exec: () => eng.actionRecallBlank(c.id, recv.id),
+            });
+          }
+        }
+      }
+
       if (!justHid) {
         for (const u of myLiving) {
           if (!eng.canHideOrReplenish(u.id)) continue;
@@ -1054,7 +1113,7 @@
           const otherHiddenSameCol = sameColLiving.filter((x) => !x.revealed);
           const bestOtherHiddenMP = otherHiddenSameCol.length > 0 ? Math.max(...otherHiddenSameCol.map((x) => x.mp)) : 0;
           const umbrellaRestoreGain = u.revealed && otherHiddenSameCol.length > 0 ? Math.max(0, u.mp - bestOtherHiddenMP) : 0;
-          const missing = eng.getColorMissingBlanks(u.color);
+          const ownRes = u.blankReserve || 0;
           const threatened = enRevealed.some((e) => e.hex === u.hex && e.cubes >= u.cubes * 0.8);
           const preventsWipe = u.revealed && exposedCount >= Math.max(1, sameColLiving.length - 1);
 
@@ -1065,25 +1124,29 @@
 
           let score = 0;
           if (u.revealed) {
-            score = (56 + (threatened ? 26 : 0) + (preventsWipe ? 20 : 0) + missing * 5 + umbrellaRestoreGain * 7 - (holdingCapturedAirbase && !threatened && !preventsWipe ? 34 : 0)) * (doc.hideW || 1);
-          } else if (missing >= 2) {
-            score = (42 + missing * 7) * (doc.hideW || 1);
+            score = (52 + (threatened ? 26 : 0) + (preventsWipe ? 22 : 0) + ownRes * 8 + umbrellaRestoreGain * 7 - (holdingCapturedAirbase && !threatened && !preventsWipe ? 34 : 0)) * (doc.hideW || 1);
+          } else if (ownRes >= 1) {
+            score = (44 + ownRes * 8) * (doc.hideW || 1);
           }
           if (score > 25) {
             candidates.push({
               kind: "hide",
-              tacticTag: preventsWipe ? "急蓋保霧" : umbrellaRestoreGain >= 1 ? "重張高速傘" : "同格補霧",
+              tacticTag: preventsWipe ? "急蓋保霧" : umbrellaRestoreGain >= 1 ? "重張高速傘" : ownRes > 0 ? "本隊儲備補霧" : "單身蓋牌",
               score,
               preventsWipe,
               actionName: "1. 隱匿佈霧",
               choiceText: u.revealed
-                ? `將已暴露的【${u.name}】於 ${root.INTEL_HELPERS.hexLabel(u.hex)} 重新翻回問號面，並同格補放 ${missing} 枚空白問號！`
-                : `於 ${root.INTEL_HELPERS.hexLabel(u.hex)} 同格補齊 ${missing} 枚空白問號重整迷霧！`,
+                ? ownRes > 0
+                  ? `將已暴露的【${u.name}】於 ${root.INTEL_HELPERS.hexLabel(u.hex)} 重新翻回問號面，並投入本隊儲備 ${ownRes} 枚空白問號！`
+                  : `將已暴露的【${u.name}】於 ${root.INTEL_HELPERS.hexLabel(u.hex)} 單獨翻回問號面（本隊儲備 0 枚空白）！`
+                : `令【${u.name}】於 ${root.INTEL_HELPERS.hexLabel(u.hex)} 從本隊儲備同格投放 ${ownRes} 枚空白問號！`,
               purposeText: preventsWipe
                 ? "防止敵軍掀翻同色全部真身觸發全色清場，立刻蓋牌化影並保留主動權，緊接準備金蟬脫殼分頭撤離！"
                 : umbrellaRestoreGain >= 1
                 ? `此高速編隊先前暴露導致同色問號被迫退回宣告移動力 ${bestOtherHiddenMP}；立刻蓋回問號面，重新恢復全色問號 ${u.mp} 點高速宣告資格！`
-                : "加厚同格問號護盾並保留主動權，準備下一步展開空白拉網或分路佯動。",
+                : ownRes > 0
+                ? "動用本隊儲備空白加厚同格問號護盾並保留主動權，準備下一步展開空白拉網或分路佯動。"
+                : "本隊尚無空白儲備，但先將真身蓋回問號免遭直接圍殲，再設法與場上既有問號會合！",
               exec: () => eng.actionHideAndFog(u.id),
             });
           }

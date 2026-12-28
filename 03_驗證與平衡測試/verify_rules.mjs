@@ -86,17 +86,19 @@ check("2. 單格偵查修正公式（1敵+3，每多1枚-1，上限封頂-3；�
   assert.strictEqual(mInfilFog.totalMod, mGroundFog.totalMod + 2);
 });
 
-check("3. 【1. 隱匿佈霧】同格蓋牌補齊問號並保留主動權", () => {
+check("3. 【1. 隱匿佈霧】同格蓋牌並嚴格僅動用本隊儲備空白且保留主動權", () => {
   ENG.loadScenario(0, { seed: 7 });
   const r1 = ENG.getUnit("TF-R1");
   assert.strictEqual(r1.revealed, true);
+  assert.strictEqual(r1.blankReserve, 1, "教學開局已暴露的 8 塊紅一軍團，其 1 枚空白應存於本隊儲備中");
   const origHex = r1.hex;
   const beforeCount = ENG.getColorActiveCounters("red").length;
   const res = ENG.actionHideAndFog("TF-R1");
   assert.strictEqual(res.ok, true);
   assert.strictEqual(r1.revealed, false);
+  assert.strictEqual(r1.blankReserve, 0, "補放後本隊儲備應歸零");
   assert.strictEqual(ENG.state.initiative, "red", "Hide MUST keep Initiative");
-  assert.strictEqual(ENG.getColorActiveCounters("red").length, beforeCount + 2, "Adds real + 1 blank for 8-cube unit");
+  assert.strictEqual(ENG.getColorActiveCounters("red").length, beforeCount + 2, "Adds real + 1 blank from R1's own reserve");
   const newOnHex = ENG.state.counters.filter((c) => c.color === "red" && c.hex === origHex);
   assert.ok(newOnHex.length >= 2, "New hidden real + blank MUST be placed on the EXACT SAME HEX");
 });
@@ -398,6 +400,57 @@ check("12. 五大機場預設藍軍守軍（大城3塊／小城2塊）、圍殲�
   ENG.actionHideAndFog(r1.id);
   assert.strictEqual(ENG.isAirbaseControlledByRed("1104"), false, "紅軍蓋回問號不再明牌留駐時，應失去機場控制權！");
   assert.strictEqual(ENG.isAirbaseActive("1104"), true, "失去紅軍真身留駐後，該國軍機場必須立即恢復起降！");
+});
+
+check("13. 分隊空白儲備欄（受本隊上限約束）、掃雷空白自由歸隊、蓋牌絕不偷拿場上空白與【9. 回收空白】示牌保權", () => {
+  ENG.loadScenario(0, { mode: "hotseat", seed: 1313 });
+  ENG.actionHideAndFog("TF-R1"); // Now R1(8塊, 上限1空, 儲備0) & R4(4塊, 上限2空, 儲備0) both hidden; 3 red blanks on map!
+  const r1 = ENG.getUnit("TF-R1");
+  const r4 = ENG.getUnit("TF-R4");
+  assert.strictEqual(r1.blankReserve, 0);
+  assert.strictEqual(r4.blankReserve, 0);
+
+  // 1. Reveal ONLY R1 (does NOT recall any blanks from map!) -> R1 hides with 0 reserve -> adds 0 blanks!
+  ENG.revealRealUnit("TF-R1");
+  assert.strictEqual(r1.blankReserve, 0, "單隊暴露絕不可從場上自動收回空白");
+  const mapBlanksBefore = ENG.state.counters.filter((c) => c.color === "red" && !c.isReal).length;
+  assert.strictEqual(mapBlanksBefore, 3);
+  const hideEmpty = ENG.actionHideAndFog("TF-R1");
+  assert.strictEqual(hideEmpty.ok, true);
+  assert.strictEqual(hideEmpty.addedBlanks, 0, "本隊儲備為 0 時翻回問號面只能單身蓋牌，絕不可從場上抽空白！");
+
+  // 2. Action 9 【9. 回收空白】: strictly rejects real counter (anti-cheat!), accepts blank -> keeps Initiative, NO SI/VforI!
+  const realR4Counter = ENG.getRealCounterForUnit("TF-R4");
+  assert.strictEqual(ENG.actionRecallBlank(realR4Counter.id, "TF-R1").ok, false, "防作弊鐵律：真實縱隊問號不可被回收！");
+  const farBlank = ENG.state.counters.find((c) => c.color === "red" && !c.isReal && c.hex !== r1.hex);
+  assert.ok(farBlank, "應存在異格紅方空白問號");
+  const recRes = ENG.actionRecallBlank(farBlank.id, "TF-R1");
+  assert.strictEqual(recRes.ok, true, "公開示牌回收空白歸入紅一軍團儲備應成功");
+  assert.strictEqual(r1.blankReserve, 1, "紅一軍團本隊儲備應升至 1/1");
+  assert.strictEqual(ENG.state.initiative, "red", "【9. 回收空白】絕不移交主動權");
+  assert.strictEqual(ENG.state.pendingInitiative, null, "【9. 回收空白】絕不觸發任何奪權或爭權");
+
+  // 3. Per-corps cap (甲): R1 (8 cubes -> max 1 blank) MUST reject a 2nd blank!
+  const anotherBlank = ENG.state.counters.find((c) => c.color === "red" && !c.isReal && c.hex !== r1.hex);
+  assert.strictEqual(ENG.actionRecallBlank(anotherBlank.id, "TF-R1").ok, false, "超出本隊空白上限（1/1）應被拒絕");
+
+  // 4. R4 cannot steal R1's blankReserve when R4 hides; R1 deploys ONLY its own 1 blank!
+  ENG.revealRealUnit("TF-R4");
+  assert.strictEqual(r4.blankReserve, 0);
+  const hideR4 = ENG.actionHideAndFog("TF-R4");
+  assert.strictEqual(hideR4.addedBlanks, 0, "紅九軍團不可挪用紅一軍團儲備裡的那枚空白！");
+  assert.strictEqual(r1.blankReserve, 1, "紅一軍團儲備應絲毫未減");
+  const hideR1Deploy = ENG.actionHideAndFog("TF-R1");
+  assert.strictEqual(hideR1Deploy.addedBlanks, 1, "紅一軍團可將自己儲備裡的 1 枚空白投放至本隊所在格");
+  assert.strictEqual(r1.blankReserve, 0);
+
+  // 5. Swept blank return: in hotseat when both R1(0/1) & R4(0/2) have space, player chooses freely!
+  ENG.handleRemovedBlankReturn("red", "red", { kind: "VforI", reason: "測試掃雷歸隊後爭權" });
+  assert.ok(ENG.state.pendingBlankReturn, "兩隊皆有空位時應觸發由玩家自由指定歸隊縱隊");
+  ENG.resolveBlankReturn("TF-R4");
+  assert.strictEqual(r4.blankReserve, 1, "玩家指定歸入紅九軍團後，紅九儲備應 ＋1");
+  assert.strictEqual(ENG.state.pendingBlankReturn, null);
+  assert.ok(ENG.state.pendingInitiative && ENG.state.pendingInitiative.kind === "VforI", "完成歸隊選擇後應緊接進入爭權！");
 });
 
 console.log(`\n✅ 全部 ${passed} 項核心規則與語文紅線驗證全數通過！`);

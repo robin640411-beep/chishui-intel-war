@@ -98,6 +98,9 @@
     if (st.mode === "spectator" || st.mode === "fast") return false;
     if (st.mode === "hotseat") return !st.hotseatCurtain;
     // solitaire
+    if (st.pendingBlankReturn) {
+      return st.pendingBlankReturn.ownerSide === st.playerSide;
+    }
     if (st.pendingInitiative) {
       return st.pendingInitiative.deciderSide === st.playerSide || st.pendingInitiative.kind === "VforI";
     }
@@ -1339,9 +1342,11 @@
             ? `<span class="unit-badge badge-revealed">真身暴露</span>`
             : `<span class="unit-badge badge-hidden">迷霧隱匿</span>`;
 
+          const blankCap = ENG.getUnitBlankCap(u);
+          const blankRes = u.blankReserve || 0;
           const locText = visibleTruth
-            ? `${H.hexLabel(u.hex)}｜移 ${ENG.getUnitMP(u)}｜問號額度 ${ENG.getUnitQuota(u)}`
-            : `位置保密（隱身於${stc.label}問號中）｜移 ${ENG.getUnitMP(u)}`;
+            ? `${H.hexLabel(u.hex)}｜移 ${ENG.getUnitMP(u)}｜儲備空白 ${blankRes}/${blankCap}`
+            : `位置保密（隱身於${stc.label}問號中）｜移 ${ENG.getUnitMP(u)}｜儲備空白 ${blankRes}/${blankCap}`;
 
           const pips = Array.from({ length: u.cubes }, () => `<span class="cube-pip pip-${u.color}"></span>`).join("");
 
@@ -1751,6 +1756,7 @@
     }
 
     const canHideAny = st.units.some((u) => ENG.canHideOrReplenish(u.id));
+    const recallOptions = ENG.getLegalRecallBlankOptions(side);
     const groundReconTargets = ENG.getLegalGroundReconTargets(side);
     const engagePairs = ENG.getLegalEngagePairs(side);
     const airReconTargets = side === "kmt" ? ENG.getLegalAirReconTargets() : [];
@@ -1765,7 +1771,7 @@
       {
         id: "hide",
         name: "1. 隱匿佈霧",
-        sub: canHideAny ? "同格蓋牌補問號（保權）" : "問號皆滿額",
+        sub: canHideAny ? "蓋牌／投本隊儲備（保權）" : "皆已隱匿且無儲備",
         enabled: canHideAny,
         fn: () => {
           UI.actionMode = null;
@@ -1851,6 +1857,13 @@
         enabled: objActions.length > 0,
         fn: () => openObjectiveModal(objActions),
       },
+      {
+        id: "recall_blank",
+        name: "9. 回收空白",
+        sub: recallOptions.length ? `可示牌收回 ${recallOptions.length} 枚（保權）` : "無可回收空白或儲備滿",
+        enabled: recallOptions.length > 0,
+        fn: () => openRecallBlankModal(side, recallOptions),
+      },
     ];
 
     for (const a of actions) {
@@ -1870,14 +1883,15 @@
     openModal(`
       <div class="modal-hdr"><h2>🌫 選擇執行【1. 隱匿佈霧】之縱隊</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body" style="display:flex;flex-direction:column;gap:8px;">
-        <p>選中縱隊若已暴露將翻回問號面，並於<strong>同格</strong>自動補齊該色缺額問號，執行後<strong>保留主動權</strong>！</p>
+        <p style="margin-top:0;">選中縱隊若已暴露將翻回問號面，並<strong>僅能將存在自己縱隊儲備欄內的空白問號</strong>補充到同格（絕不從地圖上或友軍儲備抽拿），執行後<strong>保留主動權</strong>！若本隊儲備為 0，建議先執行【9. 回收空白】示牌收回再蓋霧。</p>
         ${elig
-          .map(
-            (u) =>
-              `<button class="btn-brass btn-do-hide" data-uid="${u.id}" style="padding:11px;text-align:left;"><b>${u.name}</b>（${
-                COUNTER_STYLES[u.color].label
-              }｜${H.hexLabel(u.hex)}）➔ ${u.revealed ? "翻回問號面＋" : ""}同格補齊 ${ENG.getColorMissingBlanks(u.color)} 枚空白</button>`
-          )
+          .map((u) => {
+            const ownRes = u.blankReserve || 0;
+            const cap = ENG.getUnitBlankCap(u);
+            return `<button class="btn-brass btn-do-hide" data-uid="${u.id}" style="padding:11px;text-align:left;"><b>${u.name}</b>（${
+              COUNTER_STYLES[u.color].label
+            }｜${H.hexLabel(u.hex)}）➔ ${u.revealed ? "翻回問號面＋" : ""}投入本隊儲備 <b>${ownRes}/${cap}</b> 枚空白</button>`;
+          })
           .join("")}
       </div>
     `);
@@ -1887,6 +1901,55 @@
         const r = ENG.actionHideAndFog(b.getAttribute("data-uid"));
         closeModal();
         if (r.ok) TUT.onActionPerformed("hide");
+        renderAll();
+      };
+    });
+  }
+
+  function openRecallBlankModal(side, recallOptions) {
+    const st = ENG.state;
+    const rows = recallOptions
+      .map((opt) => {
+        const c = opt.counter;
+        const hasRealFriendHere = st.units.some(
+          (u) => u.side === side && !u.eliminated && !u.completed && u.hex === c.hex
+        );
+        const warn = hasRealFriendHere
+          ? `<span style="color:#ffb4a2;font-size:12px;"> ⚠ 提醒：此格亦有己方真實縱隊，掀走空白將削弱該格護盾！</span>`
+          : "";
+        return `
+          <div class="hex-card">
+            <div style="font-weight:800;color:var(--brass-bright);margin-bottom:6px;">
+              📍 自 <b>${H.hexLabel(c.hex)}</b> 拿起 1 枚【${COUNTER_STYLES[c.color].label}・空白疑兵】${warn}
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              ${opt.receivers
+                .map((u) => {
+                  const res = u.blankReserve || 0;
+                  const cap = ENG.getUnitBlankCap(u);
+                  return `<button class="btn-outline btn-do-recall" data-cid="${c.id}" data-uid="${u.id}">示牌收回 ➔ 歸入【<b>${u.name}</b>】儲備（${res}➔${res + 1}/${cap}${u.revealed ? "・目前暴露" : ""}）</button>`;
+                })
+                .join("")}
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    openModal(`
+      <div class="modal-hdr"><h2>📥 9. 回收空白（公開示牌歸隊・保留主動權）</h2><button class="btn-outline" id="mClose">取消</button></div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:8px;">
+        <p style="margin-top:0;">從地圖上回收 1 枚己方<strong>空白問號</strong>，收回時須<strong>向對手公開翻面展示確認為空白（防作弊）</strong>，再歸入任一支尚有儲備空位之同色存活縱隊（受各隊上限約束）。此為獨立行動、<strong>不觸發任何主動權易手／奪權／爭權（保留主動權）</strong>！</p>
+        ${rows || `<div style="color:var(--muted);">目前沒有可回收的空白問號，或所有存活縱隊本隊儲備皆已滿額。</div>`}
+      </div>
+    `);
+    $("mClose").onclick = closeModal;
+    document.querySelectorAll(".btn-do-recall").forEach((b) => {
+      b.onclick = () => {
+        const r = ENG.actionRecallBlank(b.getAttribute("data-cid"), b.getAttribute("data-uid"));
+        closeModal();
+        if (!r.ok && r.msg) showBanner(r.msg, true);
+        else showBanner(`📥 已公開展示為空白並歸入【${r.targetUnit.name}】本隊儲備（${r.reserveNow}/${r.cap}），保留主動權！`);
         renderAll();
       };
     });
@@ -2456,6 +2519,12 @@
       curEl.classList.add("hidden");
     }
 
+    // Active Blank Return Allocation Modal (when enemy swept a human player's blank & 2+ same-color corps have space!)
+    if (st.pendingBlankReturn && isHumanTurn(st)) {
+      renderBlankReturnModal(st);
+      return;
+    }
+
     // Active Battle Modal (for human modes)
     if (st.battle && isHumanTurn(st)) {
       renderBattleModal(st);
@@ -2467,6 +2536,35 @@
       renderInitiativeModal(st);
       return;
     }
+  }
+
+  function renderBlankReturnModal(st) {
+    const p = st.pendingBlankReturn;
+    if (!p) return;
+    const elig = ENG.getBlankReturnEligibleUnits(p.ownerSide, p.color);
+    openModal(`
+      <div class="modal-hdr"><h2>📥 選擇撤除之空白問號歸隊縱隊</h2></div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <p style="margin:0;">${p.reason}</p>
+        <p style="margin:0;font-size:12.5px;color:var(--muted);">日後某支縱隊執行【1. 隱匿佈霧】時，<strong>僅能動用存在自己縱隊儲備裡的空白問號</strong>，請慎選歸隊對象！</p>
+        ${elig
+          .map((u) => {
+            const res = u.blankReserve || 0;
+            const cap = ENG.getUnitBlankCap(u);
+            return `<button class="btn-brass btn-pick-blank-ret" data-uid="${u.id}" style="padding:11px;text-align:left;">
+              歸入 <b>【${u.name}】</b>（${H.hexLabel(u.hex)}｜${u.revealed ? "⚠ 目前真身暴露" : "迷霧隱匿中"}｜本隊儲備 ${res}➔<b>${res + 1}/${cap}</b>）
+            </button>`;
+          })
+          .join("")}
+      </div>
+    `);
+    document.querySelectorAll(".btn-pick-blank-ret").forEach((b) => {
+      b.onclick = () => {
+        closeModal();
+        ENG.resolveBlankReturn(b.getAttribute("data-uid"));
+        renderAll();
+      };
+    });
   }
 
   function renderBattleModal(st) {
@@ -2809,7 +2907,7 @@
         <p style="margin-top:0;">本作無時間軸與固定回合，握有【主動權】者可連續行動，直至觸發以下結尾機制：</p>
         <table class="rules-table">
           <tr><th>結尾機制</th><th>擲骰與判定規則</th><th>失敗計數與迴避</th><th>主要觸發時機</th></tr>
-          <tr><td><strong>保留主動權（保權）</strong></td><td><b>不擲骰</b>，原方直接繼續行動（100% 保權）</td><td>皆不變</td><td>隱匿佈霧、偵查 <b>11+ 翻出敵真身</b>、空地首派偵察兵、增援成功、拆浮橋、多數將領特技</td></tr>
+          <tr><td><strong>保留主動權（保權）</strong></td><td><b>不擲骰</b>，原方直接繼續行動（100% 保權）</td><td>皆不變</td><td>隱匿佈霧、<b>9. 回收空白（公開示牌歸隊）</b>、偵查 <b>11+ 翻出敵真身</b>、空地首派偵察兵、增援成功、拆浮橋、多數將領特技</td></tr>
           <tr><td><strong>移交主動權（直接交權）</strong></td><td><b>不擲骰、無條件換邊</b>（0% 保權）</td><td><b>失敗計數歸零</b>，不領迴避</td><td><b>行軍移動結束</b>、奪船檢定失敗、增援檢定未果、主動讓權</td></tr>
           <tr><td><strong>奪取主動權（奪權）</strong></td><td><b>非主動方二選一</b>：<br/>① <b>放棄奪權</b>：不擲骰，改領 <b>＋1 迴避</b>，原方保權；<br/>② <b>發動奪權</b>：擲<b>兩顆六面骰＋失敗計數＋可耗迴避</b>，<b>≥ 9</b> 奪權成功，≤ 8 失敗（基礎保權率 <b>72.2%</b>）</td><td>成功歸零（阻截突圍再 <b>＋2 分</b>）；失敗 <b>計數 ＋1</b>；放棄不變且實拿 <b>＋1 迴避</b></td><td>偵查 <b>7～8（掛情報）</b>或 <b>≤ 6（撲空先＋1計數）</b>、偵察兵踩敵掛情報、空襲、亮牌宣告（要點／會合／任務／突圍）、奪船成功、扎西、架浮橋、築碉、城鎮擴紅整補</td></tr>
           <tr><td><strong>爭奪主動權（爭權）</strong></td><td><b>強制雙方對擲，不可改領迴避！</b><br/>各擲<b>一顆六面骰</b>（非主動方加<b>失敗計數＋可耗迴避</b>），須<b>嚴格大於</b>原方始搶權，<b>平手原方保權</b>（基礎保權率 <b>58.3%</b>）</td><td>易主歸零；原方保權則 <b>計數 ＋1</b>；<b>無放棄領迴避選項</b></td><td><b>拆分縱隊、合併調撥</b>、偵查 <b>9～10</b>、偵查 <b>11+ 卻翻出空白疑兵</b>、黑游擊伏擊、山地野戰結束</td></tr>
@@ -2817,7 +2915,7 @@
 
         <h3 style="color:var(--brass-bright);">三、四大核心鐵律（無時間軸）</h3>
         <ul>
-          <li><strong>同格隱匿佈霧</strong>：奪回主動權後，可將同格同色暴露真身一次全部蓋回問號面，並於<strong>同格</strong>補齊該色問號（<strong>保留主動權</strong>，可緊接行軍分頭散開）。</li>
+          <li><strong>分隊空白儲備與【1. 隱匿佈霧】／【9. 回收空白】</strong>：每支存活縱隊各自擁有獨立的「本隊空白儲備」（上限 ＝ 該隊問號額度 − 1：11 塊以上 0、6～10 塊 1、5 塊以下 2、黑游擊與白保安團 3）。單一真身翻開時<strong>絕不從場上自動收回空白</strong>；空白被敵方掃雷撤除時，持有方可自由指定放回<strong>任一支尚有儲備空位之同色存活縱隊</strong>。日後翻回隱蔽面（【1. 隱匿佈霧】）時<strong>只能把存在自己本隊儲備內的空白放到真身格</strong>，不可從場上抽拿！若想主動把場上閒置空白調回某隊儲備，須執行獨立行動<strong>【9. 回收空白】</strong>——<strong>必須向對手公開翻面確認為空白（防作弊）</strong>後歸隊，且<strong>不觸發任何主動權易手／奪權／爭權（保留主動權）</strong>！</li>
           <li><strong>宣告未發現真身編隊・高速傘攻防</strong>：移動時地圖上的問號<strong>僅能宣告「場上仍存活、且目前尚未被發現真身（仍處於問號面）」的同色編隊</strong>，宣告後該色全部問號即<strong>統一獲得該編隊之移動力</strong>，無須記牌亦不靠速度洩密！若您原計畫拆出 1 塊輕裝高速分隊來帶動全色問號疾行，但該分隊遭敵軍偵查翻開真身（或殲滅），剩餘問號便立刻失去宣告資格、被迫退回宣告尚未被發現的重裝編隊，不僅計畫受挫更當場拖慢節奏（須奪回主動權再【隱匿佈霧】蓋回方可恢復高速傘）！<strong>移動結束直接移交主動權</strong>，走進敵格不自動翻牌。</li>
           <li><strong>主動暴露三大時機與分兵爭權</strong>：僅於 <b>① 滿足勝利條件時</b>、<b>② 戰鬥時（限雙方皆為真身）</b>、<b>③ 拆分或合併時</b> 主動暴露真身。拆分受各色固定縱隊上限約束（單方上限 8 支），不限對半、可自由拆出 <b>1 塊</b> 擴增問號；分兵／合併後雙隊暴露並進入<strong>【爭奪主動權（爭權）】</strong>——保權成功可立刻【隱匿佈霧】化霧分流，爭權失利則須承受敵軍乘虛圍殲風險！</li>
           <li><strong>同色全真身暴露清場</strong>：單一真身翻開不撤空白（每支敵縱隊首次遭偵破真身得 ＋1 勝利分）；唯有該色<strong>全部存活真身同時暴露</strong>，才一次清除地圖上全部該色空白問號（異色不受波及，敵方偵破促成首次全揭得 ＋2 勝利分、後續 ＋1 分）。</li>
@@ -2848,7 +2946,12 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂十（五大機場預設藍軍警備守軍 🟦・圍殲奪城與留駐癱瘓機制）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂十一（分隊空白儲備欄・自由歸隊分配・新增第九行動【9. 回收空白】）</h3>
+        <ul>
+          <li><strong>空白問號改採「分隊獨立儲備欄（受各隊上限約束）」</strong>：真身暴露時絕不從場上回收空白；當空白問號遭敵掃雷撤除時，玩家可自由指定放進任一支尚有空位的同色存活縱隊儲備內。執行【1. 隱匿佈霧】時嚴格僅能投放「本隊儲備」內現有之空白（無儲備則僅孤身蓋牌），左側縱隊名冊即時顯示各隊 <code>儲備空白 現值/上限</code>！</li>
+          <li><strong>新增獨立行動【9. 回收空白（示牌歸隊）】</strong>：隨時可將場上己方空白問號<strong>向對手公開翻面確認為空白（防作弊）</strong>後撤離地圖並歸入任一支同色未滿額縱隊儲備，<strong>完全不觸發任何主動權判定（保留主動權）</strong>；雙腦電腦亦已學會先回收遠方閒置空白充實暴露主力儲備，再緊接【1. 隱匿佈霧】帶霧脫身！</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第一版修訂十（五大機場預設藍軍警備守軍 🟦・圍殲奪城與留駐癱瘓機制）</h3>
         <ul>
           <li><strong>機場預設藍軍木塊守軍印繪於格內</strong>：三大省會機場（重慶、貴陽、昆明）開局常駐 <b>3 塊藍木塊（🟦🟦🟦）</b>、川南兩小城機場（瀘州、宜賓）常駐 <b>2 塊藍木塊（🟦🟦）</b>，享首輪城防掩護 −1、死守不退、不佔國軍編制上限。</li>
           <li><strong>沿用【5. 圍殲交戰】攻堅與留駐控制停飛</strong>：紅軍問號進格不自動翻牌（可佯攻誘敵），須主動亮出真身發動【5. 圍殲交戰】打贏全部警備守軍且格內無國軍真身，方正式控制城市（首占 ＋3 勝利分）並癱瘓機場起降；紅軍真身一旦撤離該城或蓋回問號，機場即自動恢復運作！</li>
