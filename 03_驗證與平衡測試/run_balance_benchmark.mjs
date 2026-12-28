@@ -32,6 +32,8 @@ console.log(`=== 《赤水情報戰》十二劇本平衡基準（每劇本 ${gam
 const totalActionsByType = {};
 let grandRed = 0, grandKmt = 0, grandDraw = 0;
 let grandWipes = 0, grandBattles = 0, grandSI = 0, grandVforI = 0;
+const grandAirAssault = { total: 0, redRegular: 0, redSplit: 0, blackGuerrilla: 0 };
+const grandAirCap = { total: 0, byHex: {} };
 const rows = [];
 
 for (let sc = 1; sc <= 12; sc++) {
@@ -58,6 +60,18 @@ for (let sc = 1; sc <= 12; sc++) {
     sumHit += st.stats.reconHits.red + st.stats.reconHits.kmt;
     grandSI += st.stats.siTriggered;
     grandVforI += st.stats.vforiTriggered;
+    if (st.stats.airbaseAssaults) {
+      grandAirAssault.total += st.stats.airbaseAssaults.total;
+      grandAirAssault.redRegular += st.stats.airbaseAssaults.redRegular;
+      grandAirAssault.redSplit += st.stats.airbaseAssaults.redSplit;
+      grandAirAssault.blackGuerrilla += st.stats.airbaseAssaults.blackGuerrilla;
+    }
+    if (st.stats.airbasesCaptured) {
+      grandAirCap.total += st.stats.airbasesCaptured.total;
+      for (const [hx, cnt] of Object.entries(st.stats.airbasesCaptured.byHex || {})) {
+        grandAirCap.byHex[hx] = (grandAirCap.byHex[hx] || 0) + cnt;
+      }
+    }
     for (const [k, v] of Object.entries(st.stats.actionsByType)) {
       totalActionsByType[k] = (totalActionsByType[k] || 0) + v;
     }
@@ -88,5 +102,7 @@ console.log(
   )}%）｜和局 ${grandDraw}`
 );
 console.log(`全色清場總次 ${grandWipes}｜山地野戰總次 ${grandBattles}｜奪權觸發 ${grandSI}｜爭權觸發 ${grandVforI}`);
+console.log("紅軍強攻機場統計：", grandAirAssault);
+console.log("紅軍攻克並癱瘓機場統計：", grandAirCap);
 console.log("各類行動觸發總數：", totalActionsByType);
 if (AI.tacticCounts) console.log("主動心理干擾戰術觸發總數：", AI.tacticCounts);

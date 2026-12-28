@@ -354,4 +354,50 @@ check("11. 原版第五版五大戰略規則、民團封鎖、增援、山區天
   assert.strictEqual(ENG.canRedCloseAssault(ENG.state.battle), true, "林彪於近區應可觸發紅軍近戰穿插手榴彈突擊");
 });
 
+check("12. 五大機場預設藍軍守軍（大城3塊／小城2塊）、圍殲攻堅與留駐控制癱瘓機場（撤離即復飛）", () => {
+  ENG.loadScenario(12, { mode: "solitaire", seed: 1212 });
+  // Verify 5 historical airbase garrisons: Big cities (重慶/貴陽/昆明)=3, Small cities (瀘州/宜賓)=2
+  assert.strictEqual(ENG.getAirbaseGarrison("1602").cubes, 3, "重慶大城開局應為 3 塊藍木塊");
+  assert.strictEqual(ENG.getAirbaseGarrison("1610").cubes, 3, "貴陽大城開局應為 3 塊藍木塊");
+  assert.strictEqual(ENG.getAirbaseGarrison("0515").cubes, 3, "昆明大城開局應為 3 塊藍木塊");
+  assert.strictEqual(ENG.getAirbaseGarrison("1304").cubes, 2, "瀘州小城開局應為 2 塊藍木塊");
+  assert.strictEqual(ENG.getAirbaseGarrison("1104").cubes, 2, "宜賓小城開局應為 2 塊藍木塊");
+
+  // Clear any KMT field unit on 1104 (宜賓) and place hidden Red unit TF-R1 there
+  const r1 = ENG.getUnit("TF-R1");
+  const r1Cnt = ENG.getRealCounterForUnit("TF-R1");
+  r1.hex = "1104";
+  if (r1Cnt) r1Cnt.hex = "1104";
+  assert.strictEqual(r1.revealed, false);
+  assert.strictEqual(ENG.isAirbaseActive("1104"), true, "未擊潰機場守軍前，紅軍進格絕不可癱瘓機場！");
+  assert.strictEqual(ENG.isAirbaseControlledByRed("1104"), false);
+
+  // Even revealing Red unit without beating the 2 blue garrison cubes MUST NOT disable airbase!
+  ENG.state.initiative = "red";
+  const pairs = ENG.getLegalEngagePairs("red").filter((p) => p.isAirbaseAssault && p.hexId === "1104");
+  assert.ok(pairs.length >= 1, "紅軍真身（即使蓋著問號）於機場格應可選取強攻【機場警備團】");
+
+  // Launch battle via 【5. 圍殲交戰】 -> MUST auto-reveal Red attacker & apply garrison battle!
+  const vpBefore = ENG.state.vp.red;
+  const engRes = ENG.actionEngage(r1.id, "GARR:1104");
+  assert.strictEqual(engRes.ok, true);
+  assert.strictEqual(r1.revealed, true, "強攻機場警備團須依戰鬥鐵律自動翻開紅軍真身！");
+  assert.strictEqual(ENG.state.battle.kmtId, "GARR:1104");
+
+  // Defeat the 2 garrison blocks directly & finish battle -> Red controls 1104, +3 VP, airbase disabled!
+  ENG.applyUnitDamage(ENG.getAirbaseGarrison("1104"), 2, "測試擊潰機場警備團");
+  ENG.finishBattle("測試攻克機場");
+  assert.strictEqual(ENG.getAirbaseGarrison("1104").cubes, 0);
+  assert.strictEqual(ENG.isAirbaseControlledByRed("1104"), true, "擊潰守軍且紅軍真身留駐應正式控制機場！");
+  assert.strictEqual(ENG.isAirbaseActive("1104"), false, "紅軍控制機場期間該機場必須停飛！");
+  assert.strictEqual(ENG.state.vp.red, vpBefore + 3, "首次攻克機場應獲 ＋3 勝利分（不重複計守軍滅隊分）");
+
+  // Requirement #3 (甲：須留駐控制): When Red hides back under `?` or leaves 1104 -> airbase MUST resume!
+  ENG.state.pendingInitiative = null;
+  ENG.state.initiative = "red";
+  ENG.actionHideAndFog(r1.id);
+  assert.strictEqual(ENG.isAirbaseControlledByRed("1104"), false, "紅軍蓋回問號不再明牌留駐時，應失去機場控制權！");
+  assert.strictEqual(ENG.isAirbaseActive("1104"), true, "失去紅軍真身留駐後，該國軍機場必須立即恢復起降！");
+});
+
 console.log(`\n✅ 全部 ${passed} 項核心規則與語文紅線驗證全數通過！`);

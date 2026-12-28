@@ -31,6 +31,14 @@
   const HIGHWAYS = new Set(DATA.highways || []);
   const LEADERS = DATA.leaders || {};
   const AIRBASES = (DATA.meta && DATA.meta.airbases) || [];
+  // 五大史實機場預設藍軍守軍（大城三省會 3 塊藍木塊 🟦🟦🟦、川南兩小城 2 塊藍木塊 🟦🟦）
+  const AIRBASE_GARRISON_CUBES = {
+    "1602": 3, // 重慶（大城）
+    "1610": 3, // 貴陽（大城）
+    "0515": 3, // 昆明（大城）
+    "1304": 2, // 瀘州（小城）
+    "1104": 2, // 宜賓（小城）
+  };
 
   const DIE_FACES = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
 
@@ -243,6 +251,7 @@
      */
     getUnitMP(u) {
       if (!u) return 2;
+      if (u.isGarrison) return 2;
       let base;
       if (u.hasBaggage && !this.state.zhaxiDone) base = 2;
       else {
@@ -306,14 +315,60 @@
       return Boolean(home && h && h.prov && home !== h.prov);
     }
 
+    getAirbaseGarrison(hexId) {
+      if (!this.state || !this.state.airbaseGarrisons) return null;
+      return this.state.airbaseGarrisons[hexId] || null;
+    }
+
+    getCombatant(id) {
+      if (!this.state || !id) return null;
+      if (String(id).startsWith("GARR:")) {
+        return this.getAirbaseGarrison(String(id).slice(5));
+      }
+      return this.getUnit(id);
+    }
+
+    /**
+     * 紅軍是否正式控制該國軍機場：
+     *  1) 該機場預設藍軍警備團已遭擊潰（0 塊）；
+     *  2) 格內現有至少 1 支已暴露明牌的紅軍真實編隊留駐（方案甲：撤離或蓋回問號即失去控制）；
+     *  3) 格內無已暴露之國軍機動真身抗衡。
+     */
+    isAirbaseControlledByRed(abHex) {
+      const st = this.state;
+      if (!st || !AIRBASES.includes(abHex)) return false;
+      const g = this.getAirbaseGarrison(abHex);
+      if (g && !g.eliminated && g.cubes > 0) return false;
+      const redOcc = st.units.some((u) => u.side === "red" && u.revealed && !u.eliminated && !u.completed && u.hex === abHex);
+      const kmtOcc = st.units.some((u) => u.side === "kmt" && u.revealed && !u.eliminated && !u.completed && u.hex === abHex);
+      return redOcc && !kmtOcc;
+    }
+
     isAirbaseActive(abHex) {
       const st = this.state;
       if (!st) return true;
       if (st.weather && st.weather.airGrounded) return false;
-      // Disabled if Red has a revealed real unit occupying the airbase with NO revealed KMT unit!
-      const redOcc = st.units.some((u) => u.side === "red" && u.revealed && !u.eliminated && !u.completed && u.hex === abHex);
-      const kmtOcc = st.units.some((u) => u.side === "kmt" && u.revealed && !u.eliminated && !u.completed && u.hex === abHex);
-      return !(redOcc && !kmtOcc);
+      return !this.isAirbaseControlledByRed(abHex);
+    }
+
+    checkAirbaseControlAward(abHex) {
+      const st = this.state;
+      if (!st || !AIRBASES.includes(abHex)) return false;
+      if (!this.isAirbaseControlledByRed(abHex)) return false;
+      if (!st.markers.airbaseCaptured.has(abHex)) {
+        st.markers.airbaseCaptured.add(abHex);
+        if (st.stats && st.stats.airbasesCaptured) {
+          st.stats.airbasesCaptured.total++;
+          st.stats.airbasesCaptured.byHex[abHex] = (st.stats.airbasesCaptured.byHex[abHex] || 0) + 1;
+        }
+        this.addVP("red", 3, `擊潰守軍並佔領癱瘓國軍機場 ${hexLabel(abHex)}`);
+        this.log(
+          "機場癱瘓",
+          "red",
+          `🚩 <b>紅軍擊潰警備守軍並正式控制 ${hexLabel(abHex)}！</b>該國軍機場即刻停飛（須紅軍真身留駐維持控制；撤離則恢復起降）！`
+        );
+      }
+      return true;
     }
 
     isWithinAirRange(hexId) {
@@ -506,6 +561,33 @@
           recruitedTowns: new Set(),
           airbaseCaptured: new Set(),
         },
+        airbaseGarrisons: Object.fromEntries(
+          AIRBASES.map((abHex) => {
+            const initCubes = AIRBASE_GARRISON_CUBES[abHex] || 2;
+            const cityName = (HEXES[abHex] && HEXES[abHex].name) || abHex;
+            return [
+              abHex,
+              {
+                id: `GARR:${abHex}`,
+                isGarrison: true,
+                side: "kmt",
+                color: "blue",
+                name: `${cityName}機場警備團`,
+                hex: abHex,
+                cubes: initCubes,
+                maxCubes: initCubes,
+                revealed: true,
+                eliminated: false,
+                completed: false,
+                leaders: [],
+                evasive: 0,
+                isSecurityCorps: false,
+                hasBaggage: false,
+                isHQ: false,
+              },
+            ];
+          })
+        ),
         moveDraft: null,
         pendingInitiative: null,
         battle: null,
@@ -523,6 +605,8 @@
           realsRevealed: { red: 0, kmt: 0 },
           fullColorWipes: { red: 0, kmt: 0 },
           battlesFought: 0,
+          airbaseAssaults: { total: 0, redRegular: 0, redSplit: 0, blackGuerrilla: 0 },
+          airbasesCaptured: { total: 0, byHex: {} },
           siTriggered: 0,
           siSucceeded: 0,
           vforiTriggered: 0,
@@ -733,7 +817,11 @@
             red: new Set(st.markers.cityClaimed.red),
             kmt: new Set(st.markers.cityClaimed.kmt),
           },
+          airbaseCaptured: new Set(st.markers.airbaseCaptured || []),
         },
+        airbaseGarrisons: Object.fromEntries(
+          Object.entries(st.airbaseGarrisons || {}).map(([hx, g]) => [hx, { ...g }])
+        ),
         pendingInitiative: st.pendingInitiative ? { ...st.pendingInitiative } : null,
         battle: st.battle ? { round: st.battle.round, phase: st.battle.phase, hexId: st.battle.hexId } : null,
         ended: st.ended,
@@ -813,10 +901,9 @@
           st.markers.militia.delete(hexId);
           this.log("肅清民團", "red", `🚩 紅軍真身進駐 <b>${hexLabel(hexId)}</b>，一舉擊潰當地反動民團封鎖！`);
         }
-        // 4. Red revealed unit captures & disables KMT airbase (+3 VP once if not already scored)
-        if (AIRBASES.includes(hexId) && !st.markers.airbaseCaptured.has(hexId)) {
-          st.markers.airbaseCaptured.add(hexId);
-          this.addVP("red", 3, `奇襲攻佔並癱瘓國軍航空基地 ${hexLabel(hexId)}`);
+        // 4. Red revealed unit captures & disables KMT airbase ONLY AFTER defeating the airbase garrison!
+        if (AIRBASES.includes(hexId)) {
+          this.checkAirbaseControlAward(hexId);
         }
       }
     }
@@ -951,10 +1038,14 @@
       const coExposed = st.units.filter(
         (x) => x.side === u.side && x.color === u.color && x.hex === u.hex && x.revealed && !x.eliminated && !x.completed
       );
+      const wasAirbaseCtrl = u.side === "red" && AIRBASES.includes(u.hex) && this.isAirbaseControlledByRed(u.hex);
       const wasRevealed = coExposed.length > 0;
       for (const eu of coExposed) {
         eu.revealed = false;
         st.counters.push(this.makeCounter(eu.side, eu.color, eu.hex, true, eu.id));
+      }
+      if (wasAirbaseCtrl && !this.isAirbaseControlledByRed(u.hex)) {
+        this.log("機場復飛", "kmt", `✈ 紅軍於 <b>${hexLabel(u.hex)}</b> 蓋回問號隱匿撤出控制，該國軍機場恢復起降運作！`);
       }
 
       // Replenish missing same-color blanks DIRECTLY ON THE SAME HEX (同格!)
@@ -1250,7 +1341,11 @@
         } else {
           const u = this.getUnit(tok.unitId);
           if (u) {
+            const wasAirCtrl = u.side === "red" && AIRBASES.includes(tok.origHex) && this.isAirbaseControlledByRed(tok.origHex);
             u.hex = tok.curHex;
+            if (wasAirCtrl && !this.isAirbaseControlledByRed(tok.origHex)) {
+              this.log("機場復飛", "kmt", `✈ 紅軍撤離 <b>${hexLabel(tok.origHex)}</b>，該國軍機場恢復起降運作！`);
+            }
             this.onRealUnitPresenceAt(u.side, u.hex);
             movedUnits++;
           }
@@ -1373,6 +1468,7 @@
         leaders: u.leaders.length > 1 ? [u.leaders.pop()] : [],
         hasBaggage: false,
         isHQ: false,
+        isSplitDetachment: true,
         revealed: true,
         hex: u.hex,
         eliminated: false,
@@ -2355,7 +2451,7 @@
       return { ok: true, spotted };
     }
 
-    // ==================== ACTION 5: 圍殲交戰（僅限雙方皆為已翻開真身且同格！） ====================
+    // ==================== ACTION 5: 圍殲交戰（僅限雙方皆為已翻開真身且同格；紅軍可亮牌強攻明牌機場警備團！） ====================
 
     getLegalEngagePairs(side) {
       const st = this.state;
@@ -2366,7 +2462,23 @@
       const pairs = [];
       for (const a of myReals) {
         for (const d of oppReals) {
-          if (a.hex === d.hex) pairs.push({ attacker: a, defender: d, hexId: a.hex });
+          if (a.hex === d.hex) pairs.push({ attacker: a, defender: d, hexId: a.hex, isAirbaseAssault: false });
+        }
+      }
+      // 紅軍真實編隊（即使尚蓋在問號面，強攻時將依鐵律自動亮牌暴露）於國軍機場格可強攻【機場警備團】！
+      if (side === "red" && st.airbaseGarrisons) {
+        const myLivingRed = st.units.filter((u) => u.side === "red" && !u.eliminated && !u.completed);
+        for (const a of myLivingRed) {
+          const g = this.getAirbaseGarrison(a.hex);
+          if (g && !g.eliminated && g.cubes > 0) {
+            pairs.push({
+              attacker: a,
+              defender: g,
+              hexId: a.hex,
+              isAirbaseAssault: true,
+              willRevealAttacker: !a.revealed,
+            });
+          }
         }
       }
       return pairs;
@@ -2377,21 +2489,34 @@
       if (!st || st.ended || st.battle || st.pendingInitiative || st.moveDraft) {
         return { ok: false, msg: "目前無法發動圍殲交戰。" };
       }
-      const att = this.getUnit(attUnitId);
-      const def = this.getUnit(defUnitId);
-      if (!att || !def || att.side !== st.initiative || def.side === st.initiative) {
-        return { ok: false, msg: "須由己方主動權縱隊指定敵方縱隊開戰。" };
+      const att = this.getCombatant(attUnitId);
+      const def = this.getCombatant(defUnitId);
+      if (!att || !def || att.isGarrison || att.side !== st.initiative || def.side === st.initiative) {
+        return { ok: false, msg: "須由己方主動權縱隊指定敵方縱隊或機場警備團開戰。" };
       }
-      // STRICT RULE: ONLY when BOTH sides are revealed real columns in the same hex!
-      if (!att.revealed || !def.revealed) {
+      if (!def.revealed) {
         return { ok: false, msg: "戰鬥鐵律：必須雙方皆為已翻開的真實縱隊，才可發起【5. 圍殲交戰】！" };
       }
       if (att.eliminated || def.eliminated || att.completed || def.completed || att.hex !== def.hex) {
         return { ok: false, msg: "攻守雙方真實縱隊必須位於同一六角格內！" };
       }
+      // 攻打明牌機場警備團時，若紅軍真身尚在問號面，須先依「戰鬥暴露鐵律」主動翻開真身！
+      if (!att.revealed) {
+        if (def.isGarrison) {
+          this.revealRealUnit(att.id, "強攻國軍機場主動亮牌：");
+        } else {
+          return { ok: false, msg: "戰鬥鐵律：必須雙方皆為已翻開的真實縱隊，才可發起【5. 圍殲交戰】！" };
+        }
+      }
 
       this.recordActionStat("engage");
       st.stats.battlesFought++;
+      if (def.isGarrison && st.stats.airbaseAssaults) {
+        st.stats.airbaseAssaults.total++;
+        if (att.color === "black") st.stats.airbaseAssaults.blackGuerrilla++;
+        else if (att.isSplitDetachment) st.stats.airbaseAssaults.redSplit++;
+        else st.stats.airbaseAssaults.redRegular++;
+      }
 
       const redU = att.side === "red" ? att : def;
       const kmtU = att.side === "kmt" ? att : def;
@@ -2403,6 +2528,7 @@
       const defSide = def.side;
       let redCover = defSide === "red" && h && h.pass && !surprise ? 1 : 0;
       let kmtCover = defSide === "kmt" && h && h.pass && !surprise ? 1 : 0;
+      if (def.isGarrison && !surprise) kmtCover = Math.min(2, kmtCover + 1); // 機場城防掩護 −1！
       const hasPillbox = Boolean(st.markers.pillboxes && st.markers.pillboxes.has(hexId) && !surprise);
       if (hasPillbox) kmtCover = Math.min(2, kmtCover + 1);
       if (st.scenarioNum === 4 && hexId === "1707" && redU.leaders.includes("彭德懷")) {
@@ -2579,8 +2705,8 @@
       const b = st && st.battle;
       if (!b || b.phase !== "fire") return { ok: false };
 
-      const redU = this.getUnit(b.redId);
-      const kmtU = this.getUnit(b.kmtId);
+      const redU = this.getCombatant(b.redId);
+      const kmtU = this.getCombatant(b.kmtId);
       const h = HEXES[b.hexId];
 
       const fireSide = (myEchs, enemyEchs, fallbackMyU, fallbackEnU) => {
@@ -2593,10 +2719,10 @@
         let usedDie6 = false;
         for (const e of myEchs) {
           if (e.cubes <= 0) continue;
-          const myU = this.getUnit(e.ownerId) || fallbackMyU;
+          const myU = this.getCombatant(e.ownerId) || fallbackMyU;
           let tgt = legal.find((x) => x.id === e.targetId && x.cubes > 0) || legal.find((x) => x.cubes > 0);
           if (!tgt) continue;
-          const enU = this.getUnit(tgt.ownerId) || fallbackEnU;
+          const enU = this.getCombatant(tgt.ownerId) || fallbackEnU;
           const rng = this.getBattleRangeInfo(e.zone, tgt.zone);
           let rollSum, diceObjs, diceHtml;
           if (rng.mode === "low2" || rng.mode === "high2") {
@@ -2699,7 +2825,7 @@
         }
         let totalLost = 0;
         for (const [uid, lost] of lossByUnit.entries()) {
-          const u = this.getUnit(uid);
+          const u = this.getCombatant(uid);
           if (u) this.applyUnitDamage(u, lost, `第 ${b.round} 輪山地野戰`);
           totalLost += lost;
         }
@@ -2736,7 +2862,7 @@
             const tgt = assaultTgtPool.find((x) => x.cubes > 0);
             if (!tgt) break;
             e.flankUsed = true;
-            const enU = this.getUnit(tgt.ownerId) || kmtU;
+            const enU = this.getCombatant(tgt.ownerId) || kmtU;
             const enMP = this.getUnitMP(enU);
             const r2 = this.roll2d6();
             const slowMod = enMP <= 2 ? 2 : enMP === 3 ? 1 : 0;
@@ -2780,6 +2906,8 @@
     resolveBattleManeuver(redDelta = 0, kmtDelta = 0, opts = {}) {
       const b = this.state && this.state.battle;
       if (!b || b.phase !== "maneuver") return { ok: false };
+      const kmtU = this.getCombatant(b.kmtId);
+      const effKmtDelta = kmtU && kmtU.isGarrison ? 0 : kmtDelta;
       for (const e of b.redEchelons) {
         if (e.cubes <= 0) continue;
         const oldZ = e.zone;
@@ -2790,7 +2918,8 @@
       for (const e of b.kmtEchelons) {
         if (e.cubes <= 0) continue;
         const oldZ = e.zone;
-        e.zone = Math.max(0, Math.min(2, e.zone + kmtDelta));
+        const d = String(e.ownerId).startsWith("GARR:") ? 0 : effKmtDelta;
+        e.zone = Math.max(0, Math.min(2, e.zone + d));
         e.movedLastRound = e.zone !== oldZ;
         if (opts && opts.kmtCover) e.cover = 1;
       }
@@ -2813,8 +2942,12 @@
       if (!b || b.phase !== "breakaway") return { ok: false };
 
       if (sideAttempting) {
-        const u = this.getUnit(sideAttempting === "red" ? b.redId : b.kmtId);
-        const opp = this.getUnit(sideAttempting === "red" ? b.kmtId : b.redId);
+        const u = this.getCombatant(sideAttempting === "red" ? b.redId : b.kmtId);
+        const opp = this.getCombatant(sideAttempting === "red" ? b.kmtId : b.redId);
+        if (u && u.isGarrison) {
+          // 機場警備團死守城防，不可脫離戰場！
+          sideAttempting = null;
+        } else {
         const myEchs = sideAttempting === "red" ? b.redEchelons : b.kmtEchelons;
         const enEchs = sideAttempting === "red" ? b.kmtEchelons : b.redEchelons;
 
@@ -2854,6 +2987,7 @@
             return { ok: true, disengaged: true };
           }
           b.roundLog.push(`⛔ <b>${u.name}</b> 嘗試脫離擲總和 <b>${tot} ＜ 9</b> 失敗，被迫續戰！`);
+        }
         }
       }
 
@@ -2906,17 +3040,19 @@
       const st = this.state;
       const b = st && st.battle;
       if (!b) return;
-      const redU = this.getUnit(b.redId);
-      const kmtU = this.getUnit(b.kmtId);
+      const hexId = b.hexId;
+      const redU = this.getCombatant(b.redId);
+      const kmtU = this.getCombatant(b.kmtId);
       this.log(
         "野戰結束",
         b.attackerSide,
-        `🏁 <b>${hexLabel(b.hexId)}</b> 野戰結束（${reason}）｜${redU.name}餘 ${redU.cubes} 塊、${kmtU.name}餘 ${kmtU.cubes} 塊。`
+        `🏁 <b>${hexLabel(hexId)}</b> 野戰結束（${reason}）｜${redU.name}餘 ${redU.cubes} 塊、${kmtU.name}餘 ${kmtU.cubes} 塊。`
       );
       st.battle = null;
 
-      this.checkColorFullRevealWipe(redU.color);
-      this.checkColorFullRevealWipe(kmtU.color);
+      if (!redU.isGarrison) this.checkColorFullRevealWipe(redU.color);
+      if (!kmtU.isGarrison) this.checkColorFullRevealWipe(kmtU.color);
+      if (AIRBASES.includes(hexId)) this.checkAirbaseControlAward(hexId);
       this.checkEndConditions();
       if (!st.ended) {
         this.promptInitiative("VforI", "圍殲野戰結束，雙方爭奪主動權");
@@ -2928,6 +3064,16 @@
     applyUnitDamage(u, dmg, reason) {
       if (!u || u.eliminated || dmg <= 0) return;
       const st = this.state;
+      if (u.isGarrison) {
+        const actualG = Math.min(u.cubes, dmg);
+        u.cubes -= actualG;
+        if (u.cubes <= 0) {
+          u.cubes = 0;
+          u.eliminated = true;
+          this.log("機場守軍覆滅", "red", `💥 紅軍徹底擊潰 <b>${u.name}</b>（${reason}）！`);
+        }
+        return;
+      }
       // Passive/Auto trigger: 董振堂【殿後鐵盾】減免本隊或同格紅軍友軍最多 2 顆兵力木塊戰損！
       let effectiveDmg = dmg;
       if (u.side === "red" && st) {

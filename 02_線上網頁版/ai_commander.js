@@ -353,26 +353,26 @@
         return { ok: true, action: "battle_fire" };
       }
       if (b.phase === "maneuver") {
-        const redU = eng.getUnit(b.redId);
-        const kmtU = eng.getUnit(b.kmtId);
+        const redU = eng.getCombatant(b.redId);
+        const kmtU = eng.getCombatant(b.kmtId);
         const redDelta = redU.cubes >= kmtU.cubes * 0.7 ? 1 : -1;
-        const kmtDelta = kmtU.color === "blue" ? -1 : kmtU.cubes >= redU.cubes ? 1 : -1;
+        const kmtDelta = kmtU.isGarrison ? 0 : kmtU.color === "blue" ? -1 : kmtU.cubes >= redU.cubes ? 1 : -1;
         const opts = {
           redCover: redDelta === 0 && redU.cubes <= 3,
-          kmtCover: kmtDelta === 0 && kmtU.cubes <= 4,
+          kmtCover: kmtDelta === 0 && (kmtU.isGarrison || kmtU.cubes <= 4),
         };
         eng.resolveBattleManeuver(redDelta, kmtDelta, opts);
         return { ok: true, action: "battle_maneuver" };
       }
       if (b.phase === "breakaway") {
-        const redU = eng.getUnit(b.redId);
-        const kmtU = eng.getUnit(b.kmtId);
+        const redU = eng.getCombatant(b.redId);
+        const kmtU = eng.getCombatant(b.kmtId);
         let attempt = null;
         let useEv = false;
-        if (redU.cubes <= 2 && kmtU.cubes >= 4) {
+        if (redU.cubes <= 2 && kmtU.cubes >= 3) {
           attempt = "red";
           useEv = redU.evasive > 0;
-        } else if (kmtU.cubes <= 2 && redU.cubes >= 4) {
+        } else if (!kmtU.isGarrison && kmtU.cubes <= 2 && redU.cubes >= 4) {
           attempt = "kmt";
           useEv = kmtU.evasive > 0;
         }
@@ -992,10 +992,35 @@
         });
       }
 
-      // ---- 2. ACTION 5: 圍殲交戰（限雙方皆已翻開真身且同格！） ----
+      // ---- 2. ACTION 5: 圍殲交戰（限雙方皆已翻開真身且同格；紅軍亦會精算勝算強攻機場警備團！） ----
       for (const pair of eng.getLegalEngagePairs(side)) {
         const att = pair.attacker;
         const def = pair.defender;
+        if (pair.isAirbaseAssault) {
+          // 評估紅軍強攻國軍機場警備團（藍 2～3 塊＋城防掩護 −1）：
+          // 1～2 塊小分隊硬碰藍警備團送頭必避；黑游擊 3～4 塊打 2 塊小城（瀘州／宜賓）或正規 4+ 塊攻城才果斷出手！
+          const kmtFieldHere = enRevealed.some((e) => e.hex === def.hex && e.cubes >= 3);
+          if (kmtFieldHere) continue;
+          const effAtt = att.color === "black" ? att.cubes * 0.72 : att.cubes;
+          const neededEff = def.cubes >= 3 ? 3.5 : 2.1;
+          if (effAtt < neededEff) continue;
+          const uncapturedBonus = !(pub.markers.airbaseCaptured && pub.markers.airbaseCaptured.has(def.hex)) ? 14 : 4;
+          const redNearAir =
+            pub.friendlyCounters.filter((c) => root.INTEL_HELPERS.hexDistance(c.hex, def.hex) <= 3).length +
+            myLiving.filter((u) => u.revealed && root.INTEL_HELPERS.hexDistance(u.hex, def.hex) <= 3).length;
+          const score = Math.min(88, (54 + (effAtt / Math.max(1, def.cubes)) * 12 + uncapturedBonus + Math.min(10, redNearAir * 2)) * (doc.aggro || 1));
+          candidates.push({
+            kind: "engage",
+            tacticTag: att.color === "black" ? "游擊奇襲機場" : att.isSplitDetachment ? "分兵強奪機場" : "主力攻克機場",
+            score,
+            advantage: effAtt >= def.cubes * 1.15,
+            actionName: "5. 圍殲交戰",
+            choiceText: `令【${att.name}（${att.cubes}塊）】${pair.willRevealAttacker ? "主動亮牌" : ""}於 ${root.INTEL_HELPERS.hexLabel(def.hex)} 強攻【${def.name}（🟦×${def.cubes}）】！`,
+            purposeText: "擊潰機場預設藍軍警備守軍即可佔領城市並癱瘓機場起降，徹底解除周邊空偵與空襲威脅！",
+            exec: () => eng.actionEngage(att.id, def.id),
+          });
+          continue;
+        }
         const ratio = att.cubes / Math.max(1, def.cubes);
         if (ratio < 0.55) continue;
         const oppOtherHidden = pub.enemyUnitsPublic.filter(
@@ -1035,10 +1060,12 @@
 
           const canKillHere = u.revealed && enRevealed.some((e) => e.hex === u.hex && u.cubes > e.cubes * 1.15);
           if (canKillHere) continue;
+          // 若紅軍真身正在留駐控制剛奪下的國軍機場（方案甲：蓋牌將令機場復飛！），除非受重威脅或瀕臨清場否則優先留守不輕易蓋牌！
+          const holdingCapturedAirbase = u.side === "red" && u.revealed && eng.isAirbaseControlledByRed(u.hex);
 
           let score = 0;
           if (u.revealed) {
-            score = (56 + (threatened ? 26 : 0) + (preventsWipe ? 20 : 0) + missing * 5 + umbrellaRestoreGain * 7) * (doc.hideW || 1);
+            score = (56 + (threatened ? 26 : 0) + (preventsWipe ? 20 : 0) + missing * 5 + umbrellaRestoreGain * 7 - (holdingCapturedAirbase && !threatened && !preventsWipe ? 34 : 0)) * (doc.hideW || 1);
           } else if (missing >= 2) {
             score = (42 + missing * 7) * (doc.hideW || 1);
           }
@@ -1368,7 +1395,16 @@
           if (!u.revealed && hiddenSameCol === 1 && activeBlanksSameCol >= 3) continue;
 
           const minAmt = side === "red" ? 1 : 2;
-          const tryAmts = [1, 2, u.cubes - 5].filter((a) => a >= minAmt && a < u.cubes);
+          // 紅軍靠近可奪之國軍機場（≤4格）時，亦納入拆出 3～4 塊突擊分隊強攻機場之選項（1 塊打不贏藍警備團！）
+          const nearTargetAirbase =
+            side === "red" &&
+            (DATA.meta.airbases || []).some((ab) => {
+              const g = pub.airbaseGarrisons && pub.airbaseGarrisons[ab];
+              return eng.isAirbaseActive(ab) && root.INTEL_HELPERS.hexDistance(u.hex, ab) <= 4 && (!g || g.cubes <= 2 || u.cubes >= 8);
+            });
+          const tryAmts = [1, 2, u.cubes - 5, ...(nearTargetAirbase && u.cubes >= 7 ? [3, 4] : [])].filter(
+            (a) => a >= minAmt && a < u.cubes
+          );
           const uniqueAmts = [...new Set(tryAmts)];
           let bestSplit = null;
           let bestSplitVal = -1e9;
@@ -1381,30 +1417,37 @@
               eng.getUnitQuota({ color: u.color, cubes: keep, isSecurityCorps: u.isSecurityCorps }) +
               eng.getUnitQuota({ color: u.color, cubes: amt, isSecurityCorps: u.isSecurityCorps });
             const qGain = qAfter - qBefore;
-            if (qGain < 4) continue; // Require +4 `?` jump (e.g. 6->5+1, 7->5+2, 8->5+3, 12->10+2)
+            const airRaidSplit = nearTargetAirbase && amt >= 3 && keep >= 3 && qGain >= 2;
+            if (qGain < 4 && !airRaidSplit) continue; // Require +4 `?` jump OR viable 3-4 block airbase-assault detachment!
             const keepMP = eng.getUnitMP({ color: u.color, cubes: keep, hasBaggage: u.hasBaggage });
             const splitMP = eng.getUnitMP({ color: u.color, cubes: amt, hasBaggage: false });
             const umbrellaMpGain = Math.max(0, splitMP - curColorMaxHiddenMP);
             const mpGain = Math.max(0, keepMP - mpBefore) + Math.max(0, splitMP - mpBefore);
-            const val = qGain * 8 + mpGain * 4 + umbrellaMpGain * 6 + (u.revealed ? 12 : 0) + (minEnemyDist >= 3 ? 6 : 0);
+            const val = qGain * 8 + mpGain * 4 + umbrellaMpGain * 6 + (airRaidSplit ? 16 : 0) + (u.revealed ? 12 : 0) + (minEnemyDist >= 3 ? 6 : 0);
             if (val > bestSplitVal) {
               bestSplitVal = val;
-              bestSplit = { amt, keep, qBefore, qAfter, qGain, splitMP, umbrellaMpGain };
+              bestSplit = { amt, keep, qBefore, qAfter, qGain, splitMP, umbrellaMpGain, airRaidSplit };
             }
           }
 
           if (bestSplit) {
             const score = Math.min(73, (u.revealed ? 66 : 62) + (minEnemyDist >= 3 ? 4 : 0) + (bestSplit.umbrellaMpGain >= 2 ? 3 : 0));
+            const sTag = bestSplit.airRaidSplit
+              ? "分兵奇襲機場"
+              : bestSplit.umbrellaMpGain >= 2
+              ? "爭權分兵撐高速傘"
+              : "爭權分兵擴霧";
             candidates.push({
               kind: "reorg_split",
-              tacticTag: bestSplit.umbrellaMpGain >= 2 ? "爭權分兵撐高速傘" : "爭權分兵擴霧",
+              tacticTag: sTag,
               score,
               actionName: "3. 整編／會合",
-              choiceText: `【${bestSplit.umbrellaMpGain >= 2 ? "爭權分兵撐高速傘" : "爭權分兵擴霧"}】確認安全且失敗計數歸零，將【${u.name}（${u.cubes}塊）】拆出 ${bestSplit.amt} 塊輕裝分隊（移動力 ${bestSplit.splitMP}・留 ${bestSplit.keep} 塊），問號額度由 ${bestSplit.qBefore} 枚暴增至 ${bestSplit.qAfter} 枚並進入爭權！`,
-              purposeText:
-                bestSplit.umbrellaMpGain >= 2
-                  ? `搏取 58% 爭權保權連打：若保權成功立刻【隱匿佈霧】將 ${bestSplit.amt} 塊輕裝小隊蓋回問號，不僅鋪開 ＋${bestSplit.qGain} 枚問號，更為全色問號撐起移動力 ${bestSplit.splitMP} 之高速宣告傘！`
-                  : `搏取 58% 爭權保權連打：若保權成功立刻原地【隱匿佈霧】瞬間鋪開 ＋${bestSplit.qGain} 枚問號迷霧並加速分進！`,
+              choiceText: `【${sTag}】確認安全且失敗計數歸零，將【${u.name}（${u.cubes}塊）】拆出 ${bestSplit.amt} 塊分隊（移動力 ${bestSplit.splitMP}・留 ${bestSplit.keep} 塊），問號額度由 ${bestSplit.qBefore} 枚增至 ${bestSplit.qAfter} 枚並進入爭權！`,
+              purposeText: bestSplit.airRaidSplit
+                ? `拆出具備攻堅戰力的 ${bestSplit.amt} 塊突擊分隊，準備伺機奇襲並留駐癱瘓鄰近國軍機場！`
+                : bestSplit.umbrellaMpGain >= 2
+                ? `搏取 58% 爭權保權連打：若保權成功立刻【隱匿佈霧】將 ${bestSplit.amt} 塊輕裝小隊蓋回問號，不僅鋪開 ＋${bestSplit.qGain} 枚問號，更為全色問號撐起移動力 ${bestSplit.splitMP} 之高速宣告傘！`
+                : `搏取 58% 爭權保權連打：若保權成功立刻原地【隱匿佈霧】瞬間鋪開 ＋${bestSplit.qGain} 枚問號迷霧並加速分進！`,
               exec: () => eng.actionSplitUnit(u.id, bestSplit.amt),
             });
           }
@@ -1466,7 +1509,28 @@
           for (const h of pub.directives.red.hexes) goals.push({ hex: h, w: 11 });
         }
         if (!pub.zhaxiDone) goals.push({ hex: "1206", w: 10 });
+        // 紅軍評估攻克並癱瘓五大國軍機場的戰略收益（依周邊受空偵威脅程度、是否首次＋3分、以及守軍 2 塊小城 vs 3 塊大城難度精算！）
+        for (const abHex of DATA.meta.airbases || []) {
+          if (!eng.isAirbaseActive(abHex)) continue;
+          const g = pub.airbaseGarrisons && pub.airbaseGarrisons[abHex];
+          const gCubes = g && !g.eliminated ? g.cubes : 0;
+          const kmtHeavyOnAb = pub.enemyUnitsPublic.some((e) => e.revealed && !e.eliminated && e.hex === abHex && e.cubes >= 4);
+          if (kmtHeavyOnAb) continue;
+          const redUnderThisAir =
+            pub.friendlyCounters.filter((c) => root.INTEL_HELPERS.hexDistance(c.hex, abHex) <= 3).length +
+            pub.friendlyUnits.filter((u) => !u.eliminated && !u.completed && root.INTEL_HELPERS.hexDistance(u.hex, abHex) <= 3).length;
+          const uncaptured = !(pub.markers.airbaseCaptured && pub.markers.airbaseCaptured.has(abHex));
+          if (redUnderThisAir >= 1 || uncaptured) {
+            const w = (uncaptured ? 8 : 5) + Math.min(3, redUnderThisAir) - (gCubes >= 3 ? 2 : 0);
+            goals.push({ hex: abHex, w, isAirbase: true, garrisonCubes: gCubes });
+          }
+        }
       } else {
+        for (const abHex of DATA.meta.airbases || []) {
+          if (eng.isAirbaseControlledByRed(abHex)) {
+            goals.push({ hex: abHex, w: 22 }); // 紅軍奪走機場停飛！國軍優先反撲收復機場！
+          }
+        }
         for (const u of pub.enemyUnitsPublic) {
           if (!u.eliminated && !u.completed && u.revealed && u.hex) {
             goals.push({ hex: u.hex, w: 20 });
@@ -1502,9 +1566,27 @@
 
     pickBestTargetForReal(pub, eng, side, unit, goals) {
       if (!goals || goals.length === 0) return null;
+      // 方案甲（須留駐控制）：若紅軍小／中編隊（游擊隊或 ≤5 塊分隊）已明牌佔領國軍機場使其停飛，且無強敵壓境則優先留守該機場！
+      if (
+        side === "red" &&
+        unit &&
+        unit.revealed &&
+        eng.isAirbaseControlledByRed(unit.hex) &&
+        (unit.color === "black" || unit.cubes <= 5)
+      ) {
+        const threatHere = pub.enemyUnitsPublic.some(
+          (e) => e.revealed && !e.eliminated && e.hex && root.INTEL_HELPERS.hexDistance(e.hex, unit.hex) <= 1 && e.cubes > unit.cubes
+        );
+        if (!threatHere) return unit.hex;
+      }
       let bestHex = null;
       let bestScore = -1e9;
       for (const g of goals) {
+        // 紅軍過小編隊（1～2塊）不盲目衝擊仍有 2～3 塊守軍之機場；黑游擊僅攻 2 塊小城（瀘州／宜賓）或無守軍機場！
+        if (side === "red" && g.isAirbase && g.garrisonCubes > 0 && unit) {
+          if (unit.color === "black" && (unit.cubes < 3 || g.garrisonCubes >= 3)) continue;
+          if (unit.color !== "black" && unit.cubes < g.garrisonCubes + 1) continue;
+        }
         const d = root.INTEL_HELPERS.hexDistance(unit.hex, g.hex);
         const s = g.w - d * 1.4;
         if (s > bestScore) {

@@ -1013,6 +1013,96 @@
       });
     }
     svg.appendChild(gPieces);
+
+    // Layer 6: Five Historical Airbase Garrisons (大城重慶/貴陽/昆明 🟦🟦🟦 3塊藍木塊、小城瀘州/宜賓 🟦🟦 2塊藍木塊印於格底清晰可見，永不遭疊牌遮擋！)
+    const gAirGarr = svgEl("g", { id: "layerAirbaseGarrisons" });
+    for (const abHex of DATA.meta.airbases || []) {
+      const ah = HEXES[abHex];
+      if (!ah) continue;
+      const g = ENG.getAirbaseGarrison(abHex);
+      const redCtrl = ENG.isAirbaseControlledByRed(abHex);
+      const abG = svgEl("g", { style: "cursor:pointer;" });
+      abG.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (UI.cam.moved) return;
+        onHexClicked(abHex);
+      });
+      if (g && !g.eliminated && g.cubes > 0) {
+        const blockW = 32;
+        const gap = 8;
+        const totalW = g.cubes * blockW + (g.cubes - 1) * gap;
+        const padX = 12;
+        const pillW = totalW + padX * 2;
+        const bx = ah.x - pillW / 2;
+        const by = ah.y + 136;
+        abG.appendChild(
+          svgEl("rect", {
+            x: bx,
+            y: by,
+            width: pillW,
+            height: 46,
+            rx: 10,
+            fill: "rgba(14, 24, 42, 0.92)",
+            stroke: "#7cb8ff",
+            "stroke-width": 4,
+          })
+        );
+        for (let i = 0; i < g.cubes; i++) {
+          const cx = ah.x - totalW / 2 + i * (blockW + gap);
+          const cy = by + 7;
+          abG.appendChild(
+            svgEl("rect", {
+              x: cx,
+              y: cy,
+              width: blockW,
+              height: blockW,
+              rx: 5,
+              fill: "#1f6ad9",
+              stroke: "#cfe5ff",
+              "stroke-width": 2.5,
+            })
+          );
+          abG.appendChild(
+            svgEl("rect", {
+              x: cx + 4,
+              y: cy + 3,
+              width: blockW - 8,
+              height: 8,
+              rx: 2.5,
+              fill: "rgba(180, 224, 255, 0.48)",
+            })
+          );
+        }
+        const tip = svgEl("title");
+        tip.textContent = `${g.name}（預設藍軍警備守軍 ${g.cubes}/${g.maxCubes} 塊藍木塊・城防掩護 −1・須擊潰方能控制癱瘓機場）`;
+        abG.appendChild(tip);
+      } else if (redCtrl) {
+        abG.appendChild(
+          svgEl("rect", {
+            x: ah.x - 84,
+            y: ah.y + 136,
+            width: 168,
+            height: 44,
+            rx: 10,
+            fill: "rgba(178, 34, 28, 0.95)",
+            stroke: "#ffe082",
+            "stroke-width": 4,
+          })
+        );
+        const rt = svgEl("text", {
+          x: ah.x,
+          y: ah.y + 166,
+          "text-anchor": "middle",
+          fill: "#fff7e6",
+          "font-size": 23,
+          "font-weight": 900,
+        });
+        rt.textContent = "🚩 紅控停飛";
+        abG.appendChild(rt);
+      }
+      gAirGarr.appendChild(abG);
+    }
+    svg.appendChild(gAirGarr);
   }
 
   // ==================== CLICK HANDLERS ====================
@@ -1345,7 +1435,13 @@
       h.peak || h.lv >= 4 ? "山峰難行（2 點）" : "丘陵平地（1 點）",
       h.fog ? "🌫 山霧格（偵查－1／禁空偵）" : "",
       h.pass ? "⛰ 險要關隘（守方首輪掩護）" : "",
-      h.air ? (ENG.isAirbaseActive(h.id) ? "✈ 國軍機場（運作中）" : "✈ 國軍機場（已遭紅軍癱瘓）") : "",
+      h.air
+        ? ENG.isAirbaseControlledByRed(h.id)
+          ? "🚩 國軍機場（紅軍留駐控制・已停飛）"
+          : ENG.isAirbaseActive(h.id)
+          ? "✈ 國軍機場（運作中）"
+          : "🌧 國軍機場（濃霧暫時停飛）"
+        : "",
       st.markers.militia && st.markers.militia.has(h.id) ? "🚧 民團封鎖（紅過境掛情報／奪船 −1）" : "",
       st.markers.pillboxes && st.markers.pillboxes.has(h.id) ? "🏰 國軍永久碉堡群（守方首輪 −1）" : "",
       st.markers.recruitedTowns && st.markers.recruitedTowns.has(h.id) ? "✔ 本鎮已完成擴紅／整補" : "",
@@ -1353,6 +1449,50 @@
     ]
       .filter(Boolean)
       .join("｜");
+
+    // Airbase Garrison card (if this hex is one of the 5 historical KMT airbases)
+    let airbaseCardHtml = "";
+    if (h.air) {
+      const g = ENG.getAirbaseGarrison(h.id);
+      const redCtrl = ENG.isAirbaseControlledByRed(h.id);
+      const canAssaultHere =
+        isHumanTurn(st) &&
+        side === "red" &&
+        !st.moveDraft &&
+        !st.battle &&
+        !st.pendingInitiative &&
+        g &&
+        !g.eliminated &&
+        g.cubes > 0
+          ? ENG.getLegalEngagePairs("red").filter((p) => p.isAirbaseAssault && p.hexId === h.id)
+          : [];
+      airbaseCardHtml = `
+        <div class="hex-card" style="border-color:${redCtrl ? "#ff6e5e" : "#7cb8ff"};">
+          <div style="font-weight:800;color:${redCtrl ? "#ffb4a2" : "#9fd0ff"};margin-bottom:4px;">✈ ${h.name}國軍機場與警備守軍</div>
+          <div style="font-size:12.5px;color:var(--ink);">
+            ${
+              g && !g.eliminated && g.cubes > 0
+                ? `${"🟦".repeat(g.cubes)} <b>${g.name}</b>（現餘 <b>${g.cubes}/${g.maxCubes}</b> 塊藍木塊・城防掩護 −1・不可移動）<br/><span style="color:var(--muted);">紅軍須亮出真身發動【5. 圍殲交戰】擊潰守軍，且留駐真身方能控制並癱瘓機場。</span>`
+                : redCtrl
+                ? `🚩 <b>警備守軍已擊潰，紅軍真身留駐控制本城！</b>該機場目前完全停飛（若紅軍撤離或蓋回問號，機場將恢復起降）。`
+                : `✈ 警備守軍已清，但城內無紅軍明牌真身留駐 ➔ <b>機場維持起降運作</b>！`
+            }
+          </div>
+          ${
+            canAssaultHere.length > 0
+              ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">${canAssaultHere
+                  .map(
+                    (p) =>
+                      `<button class="btn-crimson btn-quick-assault-airbase" data-a="${p.attacker.id}" data-d="${p.defender.id}" style="padding:7px 10px;font-size:12.5px;">⚔ ${
+                        p.willRevealAttacker ? "亮牌" : ""
+                      }以【${p.attacker.name}（${p.attacker.cubes}塊）】強攻機場守軍</button>`
+                  )
+                  .join("")}</div>`
+              : ""
+          }
+        </div>
+      `;
+    }
 
     // Live single-hex recon preview if there are enemy `?` counters here!
     const enemyQsHere = countersHere.filter((c) => c.side !== side);
@@ -1432,6 +1572,7 @@
         <div style="font-size:12.5px;color:var(--muted);">${terrainTags}</div>
         ${scoutsHere.length ? `<div style="margin-top:6px;font-size:12.5px;color:#ffd884;">哨站：${scoutsHere.join("、")}</div>` : ""}
       </div>
+      ${airbaseCardHtml}
       ${reconPreviewHtml}
       <div class="hex-card">
         <div style="font-weight:800;color:var(--brass-bright);margin-bottom:4px;">格內算子（共 ${realsHere.length + countersHere.length} 枚）</div>
@@ -1441,6 +1582,12 @@
 
     el.querySelectorAll(".btn-quick-recon").forEach((btn) => {
       btn.onclick = () => runReconOnCounter(btn.getAttribute("data-cid"), "ground");
+    });
+    el.querySelectorAll(".btn-quick-assault-airbase").forEach((btn) => {
+      btn.onclick = () => {
+        ENG.actionEngage(btn.getAttribute("data-a"), btn.getAttribute("data-d"));
+        renderAll();
+      };
     });
   }
 
@@ -2143,13 +2290,15 @@
 
   function openEngagePickerModal(pairs) {
     openModal(`
-      <div class="modal-hdr"><h2>⚔ 5. 選擇圍殲交戰對象（雙方真身同格）</h2><button class="btn-outline" id="mClose">取消</button></div>
+      <div class="modal-hdr"><h2>⚔ 5. 選擇圍殲交戰對象（雙方真身同格／強攻機場）</h2><button class="btn-outline" id="mClose">取消</button></div>
       <div class="modal-body" style="display:flex;flex-direction:column;gap:8px;">
         ${pairs
           .map(
             (p) =>
               `<button class="btn-crimson btn-pick-eng" data-a="${p.attacker.id}" data-d="${p.defender.id}" style="padding:12px;">
-                於 ${H.hexLabel(p.hexId)}：<b>${p.attacker.name}（${p.attacker.cubes}塊）</b> 圍殲 <b>${p.defender.name}（${p.defender.cubes}塊）</b>
+                於 ${H.hexLabel(p.hexId)}：<b>${p.attacker.name}（${p.attacker.cubes}塊${p.willRevealAttacker ? "・將自動亮牌" : ""}）</b> ${
+                  p.isAirbaseAssault ? `✈ 強攻 <b>${p.defender.name}（${"🟦".repeat(p.defender.cubes)}・城防 −1）</b>` : `圍殲 <b>${p.defender.name}（${p.defender.cubes}塊）</b>`
+                }
               </button>`
           )
           .join("")}
@@ -2322,8 +2471,8 @@
 
   function renderBattleModal(st) {
     const b = st.battle;
-    const redU = ENG.getUnit(b.redId);
-    const kmtU = ENG.getUnit(b.kmtId);
+    const redU = ENG.getCombatant(b.redId);
+    const kmtU = ENG.getCombatant(b.kmtId);
     const zones = [0, 1, 2];
     const zoneNames = ["遠區（極遠／遠距）", "近區（交火中堅）", "貼近區（白刃衝鋒）"];
 
@@ -2363,7 +2512,15 @@
         }
       `;
     } else if (b.phase === "maneuver") {
-      ctrlHtml = `
+      const mySide = st.mode === "hotseat" ? st.initiative : st.playerSide;
+      const myIsGarr = mySide === "kmt" && kmtU.isGarrison;
+      ctrlHtml = myIsGarr
+        ? `
+        <div style="width:100%;text-align:center;font-size:12.5px;color:var(--brass-bright);margin-bottom:4px;">🛡 【${kmtU.name}】固守機場城防，不可前後機動</div>
+        <button class="btn-brass" id="btnManHold" style="padding:10px 14px;">⏹ 固守城防（維持原區火力）</button>
+        <button class="btn-outline" id="btnManHoldCover" style="padding:10px 14px;">🛡 強化城防掩護（敵火 −1）</button>
+      `
+        : `
         <div style="width:100%;text-align:center;font-size:12.5px;color:var(--brass-bright);margin-bottom:4px;">機動順序：慢速方（${
           b.slowerSide === "red" ? "紅軍" : "藍軍"
         }）先動・快速方後動｜換區可解除敵方「🎯標定射界 ＋1」</div>
@@ -2376,7 +2533,9 @@
       const mySide = st.mode === "hotseat" ? st.initiative : st.playerSide;
       const myU = mySide === "red" ? redU : kmtU;
       const critPen = (b.criticalBreakPen && b.criticalBreakPen[mySide]) || 0;
-      ctrlHtml = `
+      ctrlHtml = myU.isGarrison
+        ? `<button class="btn-crimson" id="btnBrkContinue" style="padding:10px 18px;">🛡 警備團死守機場・進入下一輪交火</button>`
+        : `
         <button class="btn-crimson" id="btnBrkContinue" style="padding:10px 14px;">⚔ 繼續下一輪激戰</button>
         <button class="btn-outline" id="btnBrkRoll" style="padding:10px 14px;">💨 擲脫離骰（達 9 撤離${critPen ? `・重創 −${critPen}` : ""}）</button>
         ${myU.evasive > 0 ? `<button class="btn-brass" id="btnBrkEvade" style="padding:10px 14px;">🛡 消耗 1 迴避撤出遠區梯隊／脫戰</button>` : ""}
@@ -2405,8 +2564,8 @@
           <div style="font-weight:900;color:var(--brass-bright);font-size:16px;">對陣</div>
           <div class="battle-cmd-box kmt">
             <div>
-              <div style="font-weight:800;color:#cfe5ff;">🔵 ${kmtU.name}（${kmtU.cubes} 塊）</div>
-              <div style="font-size:12px;color:var(--muted);">${kmtU.leaders.join("、") || "藍方指揮"}｜戰術 ${kmtTac >= 0 ? "+" : ""}${kmtTac}</div>
+              <div style="font-weight:800;color:#cfe5ff;">🔵 ${kmtU.name}（${kmtU.isGarrison ? "🟦".repeat(Math.max(0, kmtU.cubes)) + ` ${kmtU.cubes} 塊` : `${kmtU.cubes} 塊`}）</div>
+              <div style="font-size:12px;color:var(--muted);">${kmtU.isGarrison ? "機場預設城防警備守軍（城防 −1・死守不退）" : `${kmtU.leaders.join("、") || "藍方指揮"}｜戰術 ${kmtTac >= 0 ? "+" : ""}${kmtTac}`}</div>
             </div>
             ${kmtLd && kmtLd.img ? `<img src="assets/portraits/${encodeURIComponent(kmtLd.img)}?v=1.0" alt="${kmtLd.name}" />` : ""}
           </div>
@@ -2433,20 +2592,26 @@
         renderAll();
       };
     }
-    if ($("btnManClose")) {
+    if ($("btnManClose") || $("btnManHold")) {
       const mySide = st.mode === "hotseat" ? st.initiative : st.playerSide;
-      $("btnManClose").onclick = () => {
-        ENG.resolveBattleManeuver(mySide === "red" ? 1 : 0, mySide === "kmt" ? 1 : -1);
-        renderAll();
-      };
-      $("btnManHold").onclick = () => {
-        ENG.resolveBattleManeuver(0, 0);
-        renderAll();
-      };
-      $("btnManFar").onclick = () => {
-        ENG.resolveBattleManeuver(mySide === "red" ? -1 : 1, mySide === "kmt" ? -1 : 0);
-        renderAll();
-      };
+      if ($("btnManClose")) {
+        $("btnManClose").onclick = () => {
+          ENG.resolveBattleManeuver(mySide === "red" ? 1 : 0, mySide === "kmt" ? 1 : -1);
+          renderAll();
+        };
+      }
+      if ($("btnManHold")) {
+        $("btnManHold").onclick = () => {
+          ENG.resolveBattleManeuver(0, 0);
+          renderAll();
+        };
+      }
+      if ($("btnManFar")) {
+        $("btnManFar").onclick = () => {
+          ENG.resolveBattleManeuver(mySide === "red" ? -1 : 1, mySide === "kmt" ? -1 : 0);
+          renderAll();
+        };
+      }
       if ($("btnManHoldCover")) {
         $("btnManHoldCover").onclick = () => {
           ENG.resolveBattleManeuver(0, 0, mySide === "red" ? { redCover: true } : { kmtCover: true });
@@ -2460,11 +2625,13 @@
         ENG.resolveBattleBreakaway(null, false);
         renderAll();
       };
-      $("btnBrkRoll").onclick = () => {
-        ENG.resolveBattleBreakaway(mySide, false);
-        if (!ENG.state.battle) closeModal();
-        renderAll();
-      };
+      if ($("btnBrkRoll")) {
+        $("btnBrkRoll").onclick = () => {
+          ENG.resolveBattleBreakaway(mySide, false);
+          if (!ENG.state.battle) closeModal();
+          renderAll();
+        };
+      }
       if ($("btnBrkEvade")) {
         $("btnBrkEvade").onclick = () => {
           ENG.resolveBattleBreakaway(mySide, true);
@@ -2668,7 +2835,8 @@
         <h3 style="color:var(--brass-bright);">五、二十二位史實將領與原版第五版全套保留規則</h3>
         <ul>
           <li><strong>22 位史實將領與總部督戰</strong>：每個縱隊皆配有專屬將領頭像、戰術修正與特殊能力（含周恩來、曾希聖、薛岳、蔣介石總部督戰），己方可於真身問號角標見頭像（敵方僅見問號不洩密）。</li>
-          <li><strong>五大戰略保留規則與插畫標記</strong>：版圖完整呈現會合點、民團封鎖、國軍永久碉堡群（上限 6 處）、紅軍工兵臨時浮橋（上限 3 座）、扎西整編、已奪渡船、斷渡紅叉與插畫偵察兵；並完整保留城鎮擴紅／保安團整補、劇本增援（兩骰 ≥ 7）、黑游擊隊伏擊、二局每 3 輪重整、軍閥省外雙 1 保存實力、自然雙 1 濃霧停飛／雙 6 赤水山洪、攻佔機場癱瘓起降與奪權／爭權消耗迴避加值！</li>
+          <li><strong>五大機場預設藍軍守軍（🟦🟦🟦／🟦🟦）與留駐癱瘓規則</strong>：三大省會機場（重慶、貴陽、昆明）格內預設駐守 <b>3 塊藍木塊</b>，川南兩座小城機場（瀘州、宜賓）預設駐守 <b>2 塊藍木塊</b>（明牌不可移動、首輪城防掩護 −1、不佔 8 支編制上限）。紅軍問號走進機場格不自動翻牌（可演「佯攻貴陽」）；欲控制癱瘓機場須亮出真身發動【5. 圍殲交戰】擊潰全部藍木塊守軍（並清除同格國軍真身），奪城首占獲 <b>＋3 勝利分</b>！<strong>須由紅軍明牌真身留駐該格</strong>，機場方持續停飛；一旦紅軍撤離或蓋回問號，機場即恢復起降。</li>
+          <li><strong>五大戰略保留規則與插畫標記</strong>：版圖完整呈現會合點、民團封鎖、國軍永久碉堡群（上限 6 處）、紅軍工兵臨時浮橋（上限 3 座）、扎西整編、已奪渡船、斷渡紅叉與插畫偵察兵；並完整保留城鎮擴紅／保安團整補、劇本增援（兩骰 ≥ 7）、黑游擊隊伏擊、二局每 3 輪重整、軍閥省外雙 1 保存實力、自然雙 1 濃霧停飛／雙 6 赤水山洪與奪權／爭權消耗迴避加值！</li>
           <li><strong>四大進階三區山地野戰</strong>：完整保留🛡前衛遮蔽線、💣紅軍近戰穿插手榴彈突擊、💥致命重創（多損 1 塊且敵脫離 −2）、🎯標定射界（＋1）、★第 2 輪同格已暴露友軍馳援、慢速先動機動、山地掩護與遠區梯隊迴避局部撤離！</li>
         </ul>
       </div>
@@ -2680,7 +2848,13 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂九（未發現真身編隊宣告鐵律・雙腦實裝高速傘攻防與斷傘獵殺）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂十（五大機場預設藍軍警備守軍 🟦・圍殲奪城與留駐癱瘓機制）</h3>
+        <ul>
+          <li><strong>機場預設藍軍木塊守軍印繪於格內</strong>：三大省會機場（重慶、貴陽、昆明）開局常駐 <b>3 塊藍木塊（🟦🟦🟦）</b>、川南兩小城機場（瀘州、宜賓）常駐 <b>2 塊藍木塊（🟦🟦）</b>，享首輪城防掩護 −1、死守不退、不佔國軍編制上限。</li>
+          <li><strong>沿用【5. 圍殲交戰】攻堅與留駐控制停飛</strong>：紅軍問號進格不自動翻牌（可佯攻誘敵），須主動亮出真身發動【5. 圍殲交戰】打贏全部警備守軍且格內無國軍真身，方正式控制城市（首占 ＋3 勝利分）並癱瘓機場起降；紅軍真身一旦撤離該城或蓋回問號，機場即自動恢復運作！</li>
+          <li><strong>紅藍雙腦實裝機場攻防評估</strong>：紅軍電腦會精算機場空偵威脅與守軍 2／3 塊勝算，考量派游擊隊或分兵突襲並留駐看守機場，藍軍電腦亦會在機場失守時主動反撲重開跑道！</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第一版修訂九（未發現真身編隊宣告鐵律・雙腦實裝高速傘攻防與斷傘獵殺）</h3>
         <ul>
           <li><strong>介面與規則書明文化「限宣告尚未被發現真身之同色編隊」</strong>：行軍視窗同步列出已被發現真身而遭鎖定不可假冒的編隊清單，並明確記載「拆 1 塊輕裝分隊計畫若遭偵破，剩餘問號被迫退回慢速主力而拖慢節奏」之核心心理戰例。</li>
           <li><strong>零作弊雙腦全面理解高速宣告傘博弈</strong>：新增四大對應策略——<b>【獵殺高速傘】</b>（偵查優先鎖定暗藏輕裝高速編隊之敵方色系以拖慢對手節奏）、<b>【重張高速傘】</b>（高速編隊暴露時優先蓋回問號恢復全色高速）、<b>【厚霧護盾護傘】</b>（優先替唯一高速編隊疊厚霧），以及分兵前評估敵偵察兵風險以防分兵高速計畫翻車！</li>
