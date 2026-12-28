@@ -1425,7 +1425,8 @@
             diceHtml
           );
         } else {
-          // Blank decoy removed!
+          // Blank decoy removed — flipping a decoy NEVER grants free keep-Initiative!
+          // Both 11+ and 9-10 on a blank decoy trigger VforI (爭權)!
           flippedBlank = true;
           st.counters = st.counters.filter((c) => c.id !== target.id);
           st.stats.blanksSwept[side]++;
@@ -1434,9 +1435,7 @@
             side,
             `💨 【${tableTitle}】於 <b>${hexLabel(hexId)}</b> 擲出 <b>${roll.sum}</b>（${mod.summary} ＝ <b>${finalTotal}</b>${
               natDouble6 ? "・天然雙六必中" : ""
-            }）➔ 翻開該枚${COLOR_META[targetColor].short}色問號為 <b>【空白疑兵】</b>，立即撤除！${
-              outcome === "crit" ? "<b>保留主動權！</b>" : "雙方進入<b>爭奪主動權（爭權）</b>！"
-            }`,
+            }）➔ 翻開該枚${COLOR_META[targetColor].short}色問號為 <b>【空白疑兵】</b>並撤除！中了疑兵計無法保權連打，雙方進入<b>爭奪主動權（爭權）</b>！`,
             diceHtml
           );
         }
@@ -1470,8 +1469,10 @@
 
         this.checkEndConditions();
         if (!st.ended) {
-          if (outcome === "hit") {
-            this.promptInitiative("VforI", "偵查查明虛實後雙方爭奪主動權");
+          if (flippedBlank) {
+            this.promptInitiative("VforI", "偵查翻出空白疑兵（無法保權連打），雙方爭奪主動權");
+          } else if (outcome === "hit") {
+            this.promptInitiative("VforI", "偵查揪出真實縱隊後雙方爭奪主動權");
           } else {
             this.emit();
           }
@@ -2135,10 +2136,14 @@
           "奪權成功",
           inactiveSide,
           `⚡ ${inactiveSide === "red" ? "紅方" : "藍方"}發動【奪權】擲 <b>${roll.sum}</b> ＋ 失敗計數 <b>${total - roll.sum}</b> ＝ <b>${total} ≥ 9</b> ➔ <b>奪權成功！</b>${
-            extra && extra.breakoutUnitId ? "當場阻截紅軍突圍！" : ""
+            extra && extra.breakoutUnitId ? "當場阻截紅軍突圍成功（獲 ＋2 勝利分）！" : ""
           }`,
           diceHtml
         );
+        if (extra && extra.breakoutUnitId) {
+          this.addVP(inactiveSide, 2, "發動奪權成功阻截紅軍戰略突圍");
+          this.checkEndConditions();
+        }
         this.emit();
         return { ok: true, stolen: true, roll, total };
       }
