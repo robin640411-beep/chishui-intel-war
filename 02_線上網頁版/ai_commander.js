@@ -1,11 +1,12 @@
 // -*- coding: utf-8 -*-
 /**
- * 《赤水情報戰》零作弊心理推理雙腦電腦對手 (IntelAI v1.0)
- * 設計原則：
- *  1. 嚴格零作弊：僅透過 eng.getPublicSnapshot(side) 讀取公開盤面，絕不存取敵方問號之 isReal / realUnitId。
- *  2. 貝葉斯心理推理：依敵方問號上次宣告與實測移動消耗推算「可能真身機率」，並追蹤同色剩餘未暴露真身數與全揭清場機會。
- *  3. 紅藍雙邊獨立大腦 ＋ 每局隨機派別 ＋ 近最優溫度抽樣（絕無死板固定開局）。
- *  4. 支援「規則戰術核心」與「樹搜索深思核心」雙引擎，並為觀戰模式產出純繁體中文意圖解說。
+ * 《赤水情報戰》零作弊心理推理與主動情報干擾雙腦電腦對手 (IntelAI v2.0)
+ * 核心升級（嚴格零作弊，僅讀取 eng.getPublicSnapshot(side)）：
+ *  1. 【空白拉網助搜】：不讓真身涉險，刻意調派空白問號壓進敵方高嫌疑格，白賺「同格己方算子 ＋1」撬開敵軍厚霧！
+ *  2. 【厚霧護盾】：當己方真身進入敵軍逼近或國軍五機場 3 格空偵半徑時，主動調集空白問號合流同格疊出「單格 −1 至 −3」防偵查護盾！
+ *  3. 【金蟬脫殼分頭跑】＆【燈下黑空城計】：剛完成同格隱匿佈霧後，刻意讓空白問號全速衝向敵人最緊張的要點／渡口釣魚，真身反向繞翼或原地按兵不動！
+ *  4. 【控速掩護】：同色混編慢速重裝與快速輕裝時，刻意宣告慢速主力等速推進，徹底封鎖敵軍依移動速度反推主力的線索！
+ *  5. 【貝葉斯心理推理 ＋ 公開記憶】：僅憑公開盤面與上次隱匿格／移動步數推算真身機率，並識別敵方空白誘餌，同時於觀戰解說完整揭露雙方心理博弈意圖！
  */
 (function (root) {
   "use strict";
@@ -16,18 +17,17 @@
 
   const DOCTRINES = {
     red: [
-      { id: "deception", name: "虛實穿插派", hideW: 1.25, decoySpread: 1.3, aggro: 0.85, objW: 1.2 },
-      { id: "ironfist", name: "鐵拳反擊派", hideW: 0.95, decoySpread: 0.85, aggro: 1.35, objW: 1.0 },
-      { id: "guerrilla", name: "游擊迷陣派", hideW: 1.15, decoySpread: 1.15, aggro: 1.05, objW: 1.1 },
+      { id: "deception", name: "虛實穿插派", hideW: 1.25, decoySpread: 1.35, shieldW: 1.2, swarmW: 1.0, aggro: 0.9, objW: 1.2 },
+      { id: "ironfist", name: "鐵拳反擊派", hideW: 0.95, decoySpread: 0.9, shieldW: 1.05, swarmW: 1.25, aggro: 1.35, objW: 1.05 },
+      { id: "guerrilla", name: "游擊迷陣派", hideW: 1.15, decoySpread: 1.25, shieldW: 1.25, swarmW: 1.3, aggro: 1.05, objW: 1.1 },
     ],
     kmt: [
-      { id: "airwrap", name: "空地合圍派", airW: 1.35, scoutW: 1.25, aggro: 1.05, wipeW: 1.3 },
-      { id: "ironnet", name: "重拳清場派", airW: 1.0, scoutW: 1.0, aggro: 1.35, wipeW: 1.2 },
-      { id: "militianet", name: "保安拉網派", airW: 1.05, scoutW: 1.3, aggro: 1.0, wipeW: 1.35 },
+      { id: "airwrap", name: "空地合圍派", airW: 1.35, scoutW: 1.25, shieldW: 1.0, swarmW: 1.25, aggro: 1.05, wipeW: 1.3 },
+      { id: "ironnet", name: "重拳清場派", airW: 1.0, scoutW: 1.05, shieldW: 1.15, swarmW: 1.2, aggro: 1.35, wipeW: 1.2 },
+      { id: "militianet", name: "保安拉網派", airW: 1.05, scoutW: 1.3, shieldW: 1.1, swarmW: 1.4, aggro: 1.0, wipeW: 1.35 },
     ],
   };
 
-  // Probability of rolling 2d6 + mod >= 9
   const PROB_2D6_GE = {
     2: 1.0,
     3: 35 / 36,
@@ -44,19 +44,30 @@
 
   function prob2d6AtLeast(thresh) {
     if (thresh <= 2) return 1.0;
-    if (thresh >= 12) return 1 / 36; // natural double-6 always succeeds
+    if (thresh >= 12) return 1 / 36;
     return PROB_2D6_GE[thresh] || 1 / 36;
   }
 
   class IntelAI {
     constructor() {
-      this.coreBySide = { red: "rule", kmt: "tree" }; // dual-core by default!
+      this.coreBySide = { red: "rule", kmt: "tree" };
       this.doctrineBySide = { red: DOCTRINES.red[0], kmt: DOCTRINES.kmt[0] };
       this.lastMatchSeed = null;
+      this.publicHideHexes = { red: new Map(), kmt: new Map() }; // hex -> actionCount (purely public memory!)
+      this.tacticCounts = {};
     }
 
     setCore(side, core) {
       this.coreBySide[side] = core === "tree" ? "tree" : "rule";
+    }
+
+    resetTacticStats() {
+      this.tacticCounts = {};
+    }
+
+    recordTactic(tag) {
+      if (!tag) return;
+      this.tacticCounts[tag] = (this.tacticCounts[tag] || 0) + 1;
     }
 
     ensureDoctrinesForMatch(eng) {
@@ -67,11 +78,28 @@
         const kIdx = Math.floor(eng.rng() * DOCTRINES.kmt.length);
         this.doctrineBySide.red = DOCTRINES.red[rIdx];
         this.doctrineBySide.kmt = DOCTRINES.kmt[kIdx];
+        this.publicHideHexes = { red: new Map(), kmt: new Map() };
       }
     }
 
     /**
-     * 零作弊心理推理：完全只憑公開資訊 pub 估計某枚敵方問號「背後是真身」的機率！
+     * 僅從公開戰報更新「敵軍最近在哪一格執行了隱匿佈霧」（雙方玩家都看得到的公開資訊！）
+     */
+    syncPublicMemory(eng) {
+      const logs = (eng.state && eng.state.logs) || [];
+      for (let i = 0; i < Math.min(4, logs.length); i++) {
+        const l = logs[i];
+        if (l.tag === "隱匿佈霧" && (l.side === "red" || l.side === "kmt")) {
+          const m = String(l.html || "").match(/\b(\d{4})\b/);
+          if (m && HEXES[m[1]]) {
+            this.publicHideHexes[l.side].set(m[1], l.step);
+          }
+        }
+      }
+    }
+
+    /**
+     * 零作弊貝葉斯心理推理：完全只憑公開資訊 pub 與公開隱匿記憶估計敵方問號「是真身」機率！
      */
     estimateEnemyCounterRealProb(pub, c, eng) {
       const hiddenSameColorUnits = pub.enemyUnitsPublic.filter(
@@ -80,23 +108,39 @@
       const sameColorCounters = pub.enemyCountersPublic.filter((x) => x.color === c.color);
       if (hiddenSameColorUnits.length === 0 || sameColorCounters.length === 0) return 0;
 
-      // Exact deduction: if total counters == remaining hidden real units, 100% real!
+      // Exact deduction: if total counters <= remaining unrevealed real units -> 100% real!
       if (sameColorCounters.length <= hiddenSameColorUnits.length) return 1.0;
 
       let prob = hiddenSameColorUnits.length / sameColorCounters.length;
 
-      // Speed deduction clue: if this counter spent MORE MP than ALL unrevealed units of its color can physically spend, it MUST be a blank!
+      // Clue 1: Speed-exclusion deduction (moved faster than ALL unrevealed units of this color -> decoy!)
       if (c.lastMoveCost > 0) {
-        const compatibleUnits = hiddenSameColorUnits.filter((u) => u.mp >= c.lastMoveCost - 0.01);
-        if (compatibleUnits.length === 0) {
-          return 0.02; // almost certainly a fast decoy blank!
+        const compatible = hiddenSameColorUnits.filter((u) => u.mp >= c.lastMoveCost - 0.01);
+        if (compatible.length === 0) {
+          return 0.02;
         }
-        if (compatibleUnits.length < hiddenSameColorUnits.length) {
-          prob *= compatibleUnits.length / hiddenSameColorUnits.length;
+        if (compatible.length < hiddenSameColorUnits.length) {
+          prob *= compatible.length / hiddenSameColorUnits.length;
         }
       }
 
-      // Positional intent clue: closer to enemy objectives -> slightly higher suspicion
+      // Clue 2: Recent public Hide hex proximity (if enemy just flipped real back to ? nearby!)
+      const hideMap = this.publicHideHexes[c.side];
+      if (hideMap && hideMap.size > 0) {
+        for (const [hHex, hStep] of hideMap.entries()) {
+          if (pub.actionCount - hStep <= 6) {
+            const dist = root.INTEL_HELPERS.hexDistance(c.hex, hHex);
+            if (dist === 0) prob = Math.min(0.95, prob * 1.45);
+            else if (dist <= 2) prob = Math.min(0.92, prob * 1.22);
+          }
+        }
+      }
+
+      // Clue 3: Thick fog stacking suspicion (multiple same-color `?` stacked together often shield a real!)
+      const sameHexStack = pub.enemyCountersPublic.filter((x) => x.hex === c.hex && x.color === c.color).length;
+      if (sameHexStack >= 3) prob = Math.min(0.94, prob * 1.18);
+
+      // Clue 4: Proximity to strategic objectives
       const scSt = eng.state.scenario.structured;
       const keyHexes =
         c.side === "red"
@@ -108,8 +152,8 @@
           const d = root.INTEL_HELPERS.hexDistance(c.hex, kh);
           if (d < minD) minD = d;
         }
-        if (minD <= 1) prob = Math.min(0.95, prob * 1.35);
-        else if (minD <= 3) prob = Math.min(0.92, prob * 1.15);
+        if (minD <= 1) prob = Math.min(0.95, prob * 1.3);
+        else if (minD <= 3) prob = Math.min(0.92, prob * 1.12);
       }
 
       if (c.intel) prob = Math.min(0.96, prob * 1.1);
@@ -117,7 +161,7 @@
     }
 
     /**
-     * 規劃一步最短合法路徑（BFS/Dijkstra），限在 budget 移動力內朝向目標格推進
+     * 規劃一步最短合法路徑（BFS/Dijkstra），限在 budget 移動力內朝目標格推進
      */
     planPathToward(eng, side, color, isSec, startHex, goalHex, budget) {
       if (startHex === goalHex || budget <= 0) return [];
@@ -142,7 +186,6 @@
         for (const nb of h.nb || []) {
           const leg = eng.checkStepLegality(side, cur.hex, nb);
           if (!leg.ok) continue;
-          // Slightly penalize unbridged Chishui river unless necessary
           const stepCost = eng.getStepMoveCost(color, isSec, cur.hex, nb);
           const nextCost = root.INTEL_HELPERS.roundHalf(cur.cost + stepCost);
           if (nextCost > budget) continue;
@@ -157,6 +200,61 @@
       if (bestReach.hex === startHex) return [];
       const path = [];
       let p = bestReach.hex;
+      while (p && p !== startHex) {
+        path.push(p);
+        p = parent.get(p);
+      }
+      path.reverse();
+      return path;
+    }
+
+    /**
+     * 規劃「遠離指定格」的側翼繞行路徑（用於金蟬脫殼反向突圍！）
+     */
+    planFlankPath(eng, side, color, isSec, startHex, avoidHex, goalHex, budget) {
+      if (budget <= 0 || !HEXES[startHex]) return [];
+      const bestCost = new Map([[startHex, 0]]);
+      const parent = new Map();
+      const pq = [{ hex: startHex, cost: 0 }];
+      let bestChoice = null;
+      let bestVal = -1e9;
+
+      while (pq.length > 0) {
+        pq.sort((a, b) => a.cost - b.cost);
+        const cur = pq.shift();
+        if (cur.cost > (bestCost.get(cur.hex) ?? 999)) continue;
+
+        if (cur.hex !== startHex) {
+          const dAvoid = avoidHex ? root.INTEL_HELPERS.hexDistance(cur.hex, avoidHex) : 2;
+          const dGoal = goalHex ? root.INTEL_HELPERS.hexDistance(cur.hex, goalHex) : 5;
+          const hObj = HEXES[cur.hex];
+          const fogBonus = hObj && hObj.fog ? 2.5 : 0;
+          const val = dAvoid * 1.6 - dGoal * 1.3 + fogBonus;
+          if (val > bestVal) {
+            bestVal = val;
+            bestChoice = cur.hex;
+          }
+        }
+
+        const h = HEXES[cur.hex];
+        if (!h) continue;
+        for (const nb of h.nb || []) {
+          const leg = eng.checkStepLegality(side, cur.hex, nb);
+          if (!leg.ok) continue;
+          const stepCost = eng.getStepMoveCost(color, isSec, cur.hex, nb);
+          const nextCost = root.INTEL_HELPERS.roundHalf(cur.cost + stepCost);
+          if (nextCost > budget) continue;
+          if (nextCost < (bestCost.get(nb) ?? 999)) {
+            bestCost.set(nb, nextCost);
+            parent.set(nb, cur.hex);
+            pq.push({ hex: nb, cost: nextCost });
+          }
+        }
+      }
+
+      if (!bestChoice) return [];
+      const path = [];
+      let p = bestChoice;
       while (p && p !== startHex) {
         path.push(p);
         p = parent.get(p);
@@ -181,23 +279,14 @@
       return pool[0];
     }
 
-    /**
-     * 執行單步電腦決策（處理戰鬥、主動權奪權／爭權，或從八大行動擇優執行）
-     */
     step(eng) {
       const st = eng.state;
       if (!st || st.ended) return { ok: false, reason: "ended" };
       this.ensureDoctrinesForMatch(eng);
+      this.syncPublicMemory(eng);
 
-      // 1. Resolve ongoing Battle step
-      if (st.battle) {
-        return this.stepBattle(eng);
-      }
-
-      // 2. Resolve pending Initiative prompt (SI or VforI)
-      if (st.pendingInitiative) {
-        return this.stepInitiative(eng);
-      }
+      if (st.battle) return this.stepBattle(eng);
+      if (st.pendingInitiative) return this.stepInitiative(eng);
 
       const side = st.initiative;
       const pub = eng.getPublicSnapshot(side);
@@ -210,6 +299,7 @@
           side,
           doctrine: doc.name,
           core: core === "tree" ? "樹搜索深思核心" : "規則戰術核心",
+          tacticTag: "",
           actionName: "移交主動權",
           choiceText: `${side === "red" ? "紅方" : "藍方"}暫無更佳進取行動，主動移交主動權以待戰機。`,
           purposeText: "避免無效消耗，保存兵力與迷霧結構。",
@@ -218,18 +308,20 @@
         return { ok: true, action: "handover" };
       }
 
-      // If tree core enabled, perform lightweight multi-ply tactical bonus evaluation (strictly on public snapshot!)
       if (core === "tree" && candidates.length > 1) {
-        for (const cand of candidates.slice(0, 8)) {
+        for (const cand of candidates.slice(0, 10)) {
           cand.score += this.treeLookaheadBonus(pub, cand, side, doc);
         }
       }
 
       const chosen = this.pickTopKWeighted(candidates, eng.rng, core === "tree" ? 5 : 9);
+      if (chosen.tacticTag) this.recordTactic(chosen.tacticTag);
+
       st.lastCommentary = {
         side,
         doctrine: doc.name,
         core: core === "tree" ? "樹搜索深思核心" : "規則戰術核心",
+        tacticTag: chosen.tacticTag || "",
         actionName: chosen.actionName,
         choiceText: chosen.choiceText,
         purposeText: chosen.purposeText,
@@ -237,26 +329,25 @@
 
       const res = chosen.exec();
       if (!res || !res.ok) {
-        // Safe fallback: handover if chosen failed unexpectedly
         eng.handoverInitiative("戰術轉向，移交主動權");
       }
-      return { ok: true, action: chosen.kind, res };
+      return { ok: true, action: chosen.kind, tacticTag: chosen.tacticTag || "", res };
     }
 
     treeLookaheadBonus(pub, cand, side, doc) {
-      // Strictly uses public snapshot (ZERO hidden enemy access!)
       let bonus = 0;
       if (cand.kind === "recon" || cand.kind === "air_recon" || cand.kind === "infiltrate") {
-        // Value follow-up potential: if we have another friendly unit already in the same hex or about to wipe color!
         if (cand.couldTriggerWipe) bonus += 14 * (doc.wipeW || 1);
         if (cand.hitProb >= 0.58) bonus += 7;
         else if (cand.hitProb < 0.18) bonus -= 10;
       } else if (cand.kind === "hide") {
-        // Protecting against full-color wipe is huge in 2-ply lookahead
         if (cand.preventsWipe) bonus += 18;
       } else if (cand.kind === "move") {
-        // Prefer moves that create future same-hex recon advantage or objective reach
-        bonus += Math.min(10, (cand.tacticalGain || 0) * 0.5);
+        bonus += Math.min(8, (cand.tacticalGain || 0) * 0.35);
+        if (cand.tacticTag === "厚霧護盾") bonus += 4 * (doc.shieldW || 1);
+        if (cand.tacticTag === "空白拉網助搜") bonus += 4 * (doc.swarmW || 1);
+        if (cand.tacticTag === "金蟬脫殼" || cand.tacticTag === "燈下黑空城計") bonus += 5 * (doc.decoySpread || 1);
+        if (cand.tacticTag === "控速掩護") bonus += 6;
       } else if (cand.kind === "engage") {
         bonus += cand.advantage ? 12 : -8;
       }
@@ -273,7 +364,6 @@
       if (b.phase === "maneuver") {
         const redU = eng.getUnit(b.redId);
         const kmtU = eng.getUnit(b.kmtId);
-        // Red wants close/melee (+1) if strong, retreat (-1) if badly hurt; Blue prefers far (-1) for artillery!
         const redDelta = redU.cubes >= kmtU.cubes * 0.7 ? 1 : -1;
         const kmtDelta = kmtU.color === "blue" ? -1 : kmtU.cubes >= redU.cubes ? 1 : -1;
         eng.resolveBattleManeuver(redDelta, kmtDelta);
@@ -307,6 +397,7 @@
           side: p.activeSide,
           doctrine: this.doctrineBySide[p.activeSide].name,
           core: "主動權爭奪",
+          tacticTag: "",
           actionName: "爭奪主動權",
           choiceText: "雙方擲紅藍單骰進行【爭奪主動權】，平手由原主動權方保留。",
           purposeText: "力爭連續行動主導權，搶佔翻牌或隱匿先機。",
@@ -315,13 +406,11 @@
         return { ok: true, action: "vfori" };
       }
 
-      // SI decision for deciderSide (inactive side!)
       const side = p.deciderSide;
       const pub = eng.getPublicSnapshot(side);
       const doc = this.doctrineBySide[side];
       const isBreakoutStop = Boolean(p.extra && p.extra.breakoutUnitId);
 
-      // Evaluate urgency to steal Initiative:
       const myExposed = pub.friendlyUnits.filter((u) => !u.eliminated && !u.completed && u.revealed);
       const enemyExposed = pub.enemyUnitsPublic.filter((u) => !u.eliminated && !u.completed && u.revealed);
       const hasDangerToHide = myExposed.some((u) => enemyExposed.some((e) => e.hex === u.hex));
@@ -330,7 +419,6 @@
         return mine.length >= 2 && mine.filter((u) => u.revealed).length >= mine.length - 1;
       });
       const canFinishEnemy = myExposed.some((u) => enemyExposed.some((e) => e.hex === u.hex && u.cubes >= e.cubes));
-
       const rollProb = prob2d6AtLeast(9 - pub.failureCount);
       const shouldRoll = isBreakoutStop || hasDangerToHide || nearFullWipe || canFinishEnemy || pub.failureCount >= 2 || rollProb >= 0.42;
 
@@ -338,6 +426,7 @@
         side,
         doctrine: doc.name,
         core: this.coreBySide[side] === "tree" ? "樹搜索深思核心" : "規則戰術核心",
+        tacticTag: nearFullWipe ? "搶權保霧" : "",
         actionName: shouldRoll ? "發動奪權" : "放棄奪權換迴避",
         choiceText: shouldRoll
           ? `${side === "red" ? "紅方" : "藍方"}發動【奪取主動權】（失敗計數 ＋${pub.failureCount}，達 9 即搶權）！`
@@ -356,9 +445,351 @@
       return { ok: true, action: "si" };
     }
 
+    // ==================== ACTIVE PSYCHOLOGICAL INTERFERENCE MOVE BUILDERS ====================
+
+    /**
+     * 為單一顏色生成多套截然不同的心理博弈行軍方案（讓電腦真的會依盤勢在 5 種心理戰術間擇優切換！）：
+     *  A. 【空白拉網助搜】：把空白問號壓進敵方高嫌疑／厚霧格白賺同格己方算子＋1，真身保持安全推進！
+     *  B. 【厚霧護盾】：當真身位於空偵區或遭敵逼近時，主動把同色空白問號拉進真身同格（或一起集體移動）壓低敵偵查至 −1～−3！
+     *  C. 【金蟬脫殼分頭跑】＆【燈下黑空城計】：當同格有真身＋空白時，派空白全速衝向敵人最緊張的要點／渡口釣魚，真身反向側翼繞行或原地不動！
+     *  D. 【控速掩護】：當同色有慢速重軍與快速輕軍時，刻意宣告慢速重軍步調等速推進，封鎖對手的速度排除推理！
+     */
+    buildPsychologicalMoveCandidates(eng, pub, side, doc, col, colUnits, colCounters, colRevealed) {
+      const out = [];
+      const goalHexes = this.getStrategicGoalsForSide(pub, eng, side);
+      const decoyHexes = this.getDecoyTargetsForSide(pub, eng, side);
+      const colName = root.INTEL_HELPERS.COLOR_META[col].name;
+
+      const sortedByMP = [...colUnits].sort((a, b) => b.mp - a.mp);
+      const fastestU = sortedByMP[0];
+      const slowestU = sortedByMP[sortedByMP.length - 1];
+      const hasSpeedGap = fastestU.mp > slowestU.mp;
+
+      const blanks = colCounters.filter((c) => !c.isReal);
+      const realCounters = colCounters.filter((c) => c.isReal);
+
+      // Identify high-value enemy `?` hexes where sending blanks gives free +1/+2 recon synergy!
+      const enemyHotHexes = [];
+      const seenEnH = new Set();
+      for (const ec of pub.enemyCountersPublic) {
+        if (seenEnH.has(ec.hex)) continue;
+        seenEnH.add(ec.hex);
+        const cntInHex = pub.enemyCountersPublic.filter((x) => x.hex === ec.hex).length;
+        const maxProb = Math.max(
+          ...pub.enemyCountersPublic.filter((x) => x.hex === ec.hex).map((x) => this.estimateEnemyCounterRealProb(pub, x, eng))
+        );
+        const curFriendlyInHex =
+          pub.friendlyCounters.filter((f) => f.hex === ec.hex).length +
+          pub.friendlyUnits.filter((u) => u.revealed && !u.eliminated && !u.completed && u.hex === ec.hex).length;
+        // Especially valuable when enemy stacked thick fog (cntInHex >= 2) or high real probability!
+        const value = maxProb * 14 + cntInHex * 3.5 + (ec.intel ? 5 : 0) - curFriendlyInHex * 2;
+        enemyHotHexes.push({ hex: ec.hex, cntInHex, maxProb, value });
+      }
+      enemyHotHexes.sort((a, b) => b.value - a.value);
+
+      // ---- TACTIC A: 【空白拉網助搜】（送空白進敵格白賺同格己方＋1，真身不涉險！） ----
+      if (blanks.length > 0 && enemyHotHexes.length > 0) {
+        const decl = fastestU;
+        const plans = [];
+        let swarmCount = 0;
+        let swarmTarget = enemyHotHexes[0].hex;
+        let gain = 0;
+
+        for (const b of blanks) {
+          // Pick closest high-value enemy hex reachable or approaching!
+          let bestEH = enemyHotHexes[0];
+          let bestS = -1e9;
+          for (const eh of enemyHotHexes.slice(0, 4)) {
+            const d = root.INTEL_HELPERS.hexDistance(b.hex, eh.hex);
+            const s = eh.value - d * 2.4;
+            if (s > bestS) {
+              bestS = s;
+              bestEH = eh;
+            }
+          }
+          if (bestEH && b.hex !== bestEH.hex) {
+            const path = this.planPathToward(eng, side, col, decl.isSecurityCorps, b.hex, bestEH.hex, decl.mp);
+            if (path.length > 0) {
+              plans.push({ tokenId: b.id, path });
+              const reached = path[path.length - 1] === bestEH.hex;
+              if (reached) {
+                swarmCount++;
+                swarmTarget = bestEH.hex;
+                gain += 9;
+              } else {
+                gain += 3.5;
+              }
+            }
+          }
+        }
+        // Real units advance steadily toward their own strategic goals
+        for (const rc of realCounters) {
+          const ru = colUnits.find((u) => u.id === rc.realUnitId);
+          if (!ru) continue;
+          const tgt = this.pickBestTargetForReal(pub, eng, side, ru, goalHexes);
+          if (tgt && tgt !== rc.hex) {
+            const path = this.planPathToward(eng, side, col, ru.isSecurityCorps, rc.hex, tgt, Math.min(decl.mp, ru.mp));
+            if (path.length > 0) {
+              plans.push({ tokenId: rc.id, path });
+              gain += 4;
+            }
+          }
+        }
+        for (const u of colRevealed) {
+          const tgt = this.pickBestTargetForReal(pub, eng, side, u, goalHexes);
+          if (tgt && tgt !== u.hex) {
+            const path = this.planPathToward(eng, side, col, u.isSecurityCorps, u.hex, tgt, u.mp);
+            if (path.length > 0) {
+              plans.push({ tokenId: `U:${u.id}`, path });
+              gain += 4;
+            }
+          }
+        }
+
+        if (plans.length > 0 && swarmCount > 0) {
+          const score = Math.min(70, (36 + Math.min(16, gain * 0.6) + swarmCount * 4) * (doc.swarmW || 1));
+          out.push({
+            kind: "move",
+            tacticTag: "空白拉網助搜",
+            score,
+            tacticalGain: gain,
+            actionName: "2. 行軍移動",
+            choiceText: `【空白拉網助搜】宣告${colName}按「${decl.name}」步調，刻意將 ${swarmCount} 枚空白問號壓進 ${root.INTEL_HELPERS.hexLabel(
+              swarmTarget
+            )} 敵方問號格並交換主動權！`,
+            purposeText: `不讓真身直接涉險，利用空白問號白賺「同格己方算子 ＋${swarmCount}」偵查加值，為後續掃雷撬開敵軍厚霧，同時誘騙對手浪費行動查驗空白！`,
+            exec: () => eng.executeMovePlan(col, decl.id, plans),
+          });
+        }
+      }
+
+      // ---- TACTIC B: 【厚霧護盾】（真身受空偵或敵軍逼近威脅時，調集空白合流同格疊 −1 至 −3 護盾！） ----
+      if (blanks.length > 0 && realCounters.length > 0) {
+        // Find our most vulnerable real hidden counter (under air range, intel-flagged, or enemy <= 2 hexes, and current stack < 4)
+        let endangered = null;
+        let maxDanger = 0;
+        for (const rc of realCounters) {
+          const stackNow = pub.friendlyCounters.filter((f) => f.hex === rc.hex).length;
+          if (stackNow >= 5) continue;
+          const hObj = HEXES[rc.hex];
+          const underAir = side === "red" && hObj && !hObj.fog && eng.isWithinAirRange(rc.hex);
+          const nearEnemy = pub.enemyCountersPublic.some((ec) => root.INTEL_HELPERS.hexDistance(ec.hex, rc.hex) <= 2) ||
+            pub.enemyUnitsPublic.some((eu) => eu.revealed && eu.hex && root.INTEL_HELPERS.hexDistance(eu.hex, rc.hex) <= 2);
+          const danger = (rc.intel ? 14 : 0) + (underAir ? 10 : 0) + (nearEnemy ? 8 : 0) + (4 - stackNow) * 2;
+          if (danger > maxDanger && (underAir || nearEnemy || rc.intel)) {
+            maxDanger = danger;
+            endangered = rc;
+          }
+        }
+
+        if (endangered) {
+          const realU = colUnits.find((u) => u.id === endangered.realUnitId);
+          const decl = hasSpeedGap ? slowestU : fastestU; // Mask speed while stacking!
+          const plans = [];
+          // Choose rally hex: either advance real unit 1 step toward goal/fog, or hold its hex
+          const goal = this.pickBestTargetForReal(pub, eng, side, realU, goalHexes);
+          let rallyHex = endangered.hex;
+          if (goal && goal !== endangered.hex) {
+            const rPath = this.planPathToward(eng, side, col, realU.isSecurityCorps, endangered.hex, goal, Math.min(decl.mp, realU.mp));
+            if (rPath.length > 0) {
+              plans.push({ tokenId: endangered.id, path: rPath });
+              rallyHex = rPath[rPath.length - 1];
+            }
+          }
+
+          let joinedShield = 0;
+          for (const b of blanks) {
+            if (b.hex === rallyHex) {
+              joinedShield++;
+              continue;
+            }
+            const bPath = this.planPathToward(eng, side, col, decl.isSecurityCorps, b.hex, rallyHex, decl.mp);
+            if (bPath.length > 0) {
+              plans.push({ tokenId: b.id, path: bPath });
+              if (bPath[bPath.length - 1] === rallyHex) joinedShield++;
+            }
+          }
+
+          if (plans.length > 0 && joinedShield >= 1) {
+            const projectedStack = 1 + joinedShield;
+            const projectedMod = Math.max(-3, 4 - projectedStack);
+            const score = Math.min(72, (38 + Math.min(16, maxDanger * 0.65) + joinedShield * 4) * (doc.shieldW || 1));
+            out.push({
+              kind: "move",
+              tacticTag: "厚霧護盾",
+              score,
+              tacticalGain: maxDanger + joinedShield * 5,
+              actionName: "2. 行軍移動",
+              choiceText: `【厚霧護盾】宣告${colName}按「${decl.name}」集體抱團調動 ${plans.length} 枚算子合流至 ${root.INTEL_HELPERS.hexLabel(
+                rallyHex
+              )}（同格疊成 ${projectedStack} 枚問號）！`,
+              purposeText: `主力真身處於空偵或敵軍逼近威脅內，刻意將 ${joinedShield} 枚空白問號拉進同格集體掩護，把敵軍單格偵查修正壓低至 ${
+                projectedMod >= 0 ? "+" : ""
+              }${projectedMod}！`,
+              exec: () => eng.executeMovePlan(col, decl.id, plans),
+            });
+          }
+        }
+      }
+
+      // ---- TACTIC C: 【金蟬脫殼分頭跑】＆【燈下黑空城計】（同格真假分道揚鑣，空白衝釣魚點、真身繞翼或原地不動！） ----
+      if (blanks.length > 0 && realCounters.length > 0) {
+        const stackedPairReal = realCounters.find((rc) => blanks.some((b) => b.hex === rc.hex)) || realCounters[0];
+        const realU = colUnits.find((u) => u.id === stackedPairReal.realUnitId);
+        const decl = fastestU;
+        const plans = [];
+        const usedDecoyGoals = new Set();
+        let baitHex = null;
+        let baitMoved = 0;
+
+        // Send blanks boldly toward high-alarm decoy targets (breakout hexes / goal cities / enemy faces)
+        for (const b of blanks) {
+          const baitTarget =
+            decoyHexes.find((dh) => !usedDecoyGoals.has(dh) && dh !== b.hex) ||
+            (enemyHotHexes[0] && enemyHotHexes[0].hex) ||
+            decoyHexes[0];
+          if (baitTarget) {
+            usedDecoyGoals.add(baitTarget);
+            const bPath = this.planPathToward(eng, side, col, decl.isSecurityCorps, b.hex, baitTarget, decl.mp);
+            if (bPath.length > 0) {
+              plans.push({ tokenId: b.id, path: bPath });
+              baitHex = bPath[bPath.length - 1];
+              baitMoved++;
+            }
+          }
+        }
+
+        // Decide between 【燈下黑空城計】 (real stays put while blanks sprint out!) vs 【金蟬脫殼】 (real flanks away from bait!)
+        const playLampBlack = baitMoved >= 1 && !stackedPairReal.intel && eng.rng() < 0.24;
+        let realFlanked = false;
+        if (!playLampBlack) {
+          for (const rc of realCounters) {
+            const ru = colUnits.find((u) => u.id === rc.realUnitId);
+            if (!ru) continue;
+            const realGoal = this.pickBestTargetForReal(pub, eng, side, ru, goalHexes);
+            // Red real units prioritize making solid progress toward objective while blanks pull enemies away!
+            const rPath =
+              side === "red" && realGoal
+                ? this.planPathToward(eng, side, col, ru.isSecurityCorps, rc.hex, realGoal, Math.min(decl.mp, ru.mp))
+                : this.planFlankPath(eng, side, col, ru.isSecurityCorps, rc.hex, baitHex, realGoal, Math.min(decl.mp, ru.mp));
+            if (rPath.length > 0) {
+              plans.push({ tokenId: rc.id, path: rPath });
+              realFlanked = true;
+            }
+          }
+        }
+
+        if (plans.length > 0 && baitMoved >= 1) {
+          const tag = playLampBlack ? "燈下黑空城計" : "金蟬脫殼";
+          const score = Math.min(72, (38 + baitMoved * 4 + (realFlanked ? 10 : 6)) * (doc.decoySpread || 1));
+          out.push({
+            kind: "move",
+            tacticTag: tag,
+            score,
+            tacticalGain: baitMoved * 6 + 8,
+            actionName: "2. 行軍移動",
+            choiceText: playLampBlack
+              ? `【燈下黑空城計】宣告${colName}按「${decl.name}」派出 ${baitMoved} 枚空白問號高速奔襲 ${root.INTEL_HELPERS.hexLabel(
+                  baitHex
+                )} 方向釣魚，真身暗中原地按兵不動！`
+              : `【金蟬脫殼】宣告${colName}按「${decl.name}」兵分多路：${baitMoved} 枚空白問號直撲 ${root.INTEL_HELPERS.hexLabel(
+                  baitHex
+                )} 誘敵，真身反向繞翼推進！`,
+            purposeText: playLampBlack
+              ? "刻意讓空白假影大張旗鼓狂奔吸走敵軍注意力與主動權，真身留在原地玩燈下黑靜待破綻！"
+              : "趁敵方不知真身所在，把假問號推向敵人最緊張的渡口或重鎮調虎離山，掩護真身暗度陳倉！",
+            exec: () => eng.executeMovePlan(col, decl.id, plans),
+          });
+        }
+      }
+
+      // ---- TACTIC D: 【控速掩護】（同色有快慢差時，刻意宣告慢速重軍等速齊進，徹底封鎖敵軍速度排除推理！） ----
+      if (hasSpeedGap && colCounters.length >= 2) {
+        const decl = slowestU;
+        const plans = [];
+        let gain = 0;
+        for (const c of colCounters) {
+          const ru = c.isReal ? colUnits.find((u) => u.id === c.realUnitId) : null;
+          const tgt = ru
+            ? this.pickBestTargetForReal(pub, eng, side, ru, goalHexes)
+            : decoyHexes[Math.floor(eng.rng() * decoyHexes.length)] || (goalHexes[0] && goalHexes[0].hex);
+          if (tgt && tgt !== c.hex) {
+            const path = this.planPathToward(eng, side, col, decl.isSecurityCorps, c.hex, tgt, decl.mp);
+            if (path.length > 0) {
+              plans.push({ tokenId: c.id, path });
+              gain += ru ? 5 : 3;
+            }
+          }
+        }
+        for (const u of colRevealed) {
+          const tgt = this.pickBestTargetForReal(pub, eng, side, u, goalHexes);
+          if (tgt && tgt !== u.hex) {
+            const path = this.planPathToward(eng, side, col, u.isSecurityCorps, u.hex, tgt, u.mp);
+            if (path.length > 0) {
+              plans.push({ tokenId: `U:${u.id}`, path });
+              gain += 4;
+            }
+          }
+        }
+        if (plans.length >= 2) {
+          out.push({
+            kind: "move",
+            tacticTag: "控速掩護",
+            score: Math.min(70, 50 + Math.min(18, gain)),
+            tacticalGain: gain,
+            actionName: "2. 行軍移動",
+            choiceText: `【控速掩護】刻意宣告慢速主力「${decl.name}（移動力 ${decl.mp}）」，令全線 ${plans.length} 枚${colName}問號等速齊進並交換主動權！`,
+            purposeText: `故意壓低輕裝部隊與空白疑兵步調，讓敵軍無法從移動速度反推哪一枚才是重裝主力！`,
+            exec: () => eng.executeMovePlan(col, decl.id, plans),
+          });
+        }
+      }
+
+      // ---- Standard fallback move (when color only has revealed units or 1 single `?`) ----
+      if (out.length === 0) {
+        const decl = fastestU;
+        const plans = [];
+        let gain = 0;
+        for (const c of colCounters) {
+          const ru = c.isReal ? colUnits.find((u) => u.id === c.realUnitId) : null;
+          const tgt = this.pickBestTargetForReal(pub, eng, side, ru || decl, goalHexes);
+          if (tgt && tgt !== c.hex) {
+            const path = this.planPathToward(eng, side, col, decl.isSecurityCorps, c.hex, tgt, ru ? Math.min(decl.mp, ru.mp) : decl.mp);
+            if (path.length > 0) {
+              plans.push({ tokenId: c.id, path });
+              gain += 5;
+            }
+          }
+        }
+        for (const u of colRevealed) {
+          const tgt = this.pickBestTargetForReal(pub, eng, side, u, goalHexes);
+          if (tgt && tgt !== u.hex) {
+            const path = this.planPathToward(eng, side, col, u.isSecurityCorps, u.hex, tgt, u.mp);
+            if (path.length > 0) {
+              plans.push({ tokenId: `U:${u.id}`, path });
+              gain += 5;
+            }
+          }
+        }
+        if (plans.length > 0) {
+          out.push({
+            kind: "move",
+            tacticTag: "",
+            score: 40 + Math.min(24, gain),
+            tacticalGain: gain,
+            actionName: "2. 行軍移動",
+            choiceText: `宣告${colName}按「${decl.name}（移動力 ${decl.mp}）」調動 ${plans.length} 枚算子推進並交換主動權！`,
+            purposeText: side === "red" ? "穩步向戰略要點與渡口挺進。" : "調遣主力向紅軍高嫌疑地帶收緊包圍圈。",
+            exec: () => eng.executeMovePlan(col, decl.id, plans),
+          });
+        }
+      }
+
+      return out;
+    }
+
     enumerateCandidates(eng, pub, side, doc, core) {
       const candidates = [];
-      const scSt = eng.state.scenario.structured;
       const myLiving = pub.friendlyUnits.filter((u) => !u.eliminated && !u.completed);
       const enRevealed = pub.enemyUnitsPublic.filter((u) => !u.eliminated && !u.completed && u.revealed);
 
@@ -372,10 +803,11 @@
         if (enemySameHex) score -= 24;
         candidates.push({
           kind: "objective",
+          tacticTag: "時機成熟亮牌",
           score,
           actionName: "8. 亮牌宣告",
           choiceText: `令【${u.name}】${obj.label}！`,
-          purposeText: "時機成熟，主動亮出真身收割關鍵戰略勝利分。",
+          purposeText: "確認周邊威脅可控，果斷主動亮出真身收割關鍵戰略勝利分。",
           exec: () => eng.actionDeclareObjective(obj.unitId, obj.type),
         });
       }
@@ -389,6 +821,7 @@
         const score = (62 + ratio * 22 + (def.cubes <= 3 ? 16 : 0)) * (doc.aggro || 1);
         candidates.push({
           kind: "engage",
+          tacticTag: "",
           score,
           advantage: ratio >= 1.0,
           actionName: "5. 圍殲交戰",
@@ -399,7 +832,6 @@
       }
 
       // ---- 3. ACTION 1: 隱匿佈霧（暴露真身翻回問號＋同格補齊，保留主動權！） ----
-      // Avoid hiding twice in a row with no move if already hid recently
       const lastLog = eng.state.logs[0];
       const justHid = lastLog && lastLog.tag === "隱匿佈霧" && lastLog.side === side;
       if (!justHid) {
@@ -411,7 +843,6 @@
           const threatened = enRevealed.some((e) => e.hex === u.hex && e.cubes >= u.cubes * 0.8);
           const preventsWipe = u.revealed && exposedCount >= Math.max(1, sameColLiving.length - 1);
 
-          // Don't hide if we're currently standing ready to engage a weaker revealed enemy!
           const canKillHere = u.revealed && enRevealed.some((e) => e.hex === u.hex && u.cubes > e.cubes * 1.15);
           if (canKillHere) continue;
 
@@ -419,11 +850,12 @@
           if (u.revealed) {
             score = (56 + (threatened ? 26 : 0) + (preventsWipe ? 20 : 0) + missing * 5) * (doc.hideW || 1);
           } else if (missing >= 2) {
-            score = (40 + missing * 7) * (doc.hideW || 1);
+            score = (42 + missing * 7) * (doc.hideW || 1);
           }
           if (score > 25) {
             candidates.push({
               kind: "hide",
+              tacticTag: preventsWipe ? "急蓋保霧" : "同格補霧",
               score,
               preventsWipe,
               actionName: "1. 隱匿佈霧",
@@ -431,8 +863,8 @@
                 ? `將已暴露的【${u.name}】於 ${root.INTEL_HELPERS.hexLabel(u.hex)} 重新翻回問號面，並同格補放 ${missing} 枚空白問號！`
                 : `於 ${root.INTEL_HELPERS.hexLabel(u.hex)} 同格補齊 ${missing} 枚空白問號重整迷霧！`,
               purposeText: preventsWipe
-                ? "防止敵軍掀翻同色全部真身觸發全色清場，立刻蓋牌化影並保留主動權準備分路脫身！"
-                : "加厚單格問號護盾並保留主動權，準備下一步分兵佯動。",
+                ? "防止敵軍掀翻同色全部真身觸發全色清場，立刻蓋牌化影並保留主動權，緊接準備金蟬脫殼分頭撤離！"
+                : "加厚同格問號護盾並保留主動權，準備下一步展開空白拉網或分路佯動。",
               exec: () => eng.actionHideAndFog(u.id),
             });
           }
@@ -446,18 +878,24 @@
         const realProb = this.estimateEnemyCounterRealProb(pub, c, eng);
         if (hitProb < 0.08) return;
 
+        // Avoid wasting recon on a counter our speed-deduction already proved is 98% a blank decoy,
+        // UNLESS stripping it helps shrink a thick fog stack!
+        const stackInHex = pub.enemyCountersPublic.filter((x) => x.hex === c.hex).length;
+        const speedProvedBlank = realProb <= 0.03 && stackInHex <= 1;
+        if (speedProvedBlank) return;
+
         const oppUnrevealedSameCol = pub.enemyUnitsPublic.filter(
           (u) => u.color === c.color && !u.eliminated && !u.completed && !u.revealed
         ).length;
         const couldTriggerWipe = oppUnrevealedSameCol === 1;
 
         let score = (34 + hitProb * 44 + realProb * 28 + (c.intel ? 10 : 0) + (couldTriggerWipe ? 14 : 0)) * weight;
-        // Prefer sweeping hexes where we can also follow up with Engage if real!
         if (myLiving.some((u) => u.revealed && u.hex === c.hex)) score += 9;
         if (tableKind === "infiltrate") score += 6;
 
         candidates.push({
           kind: tableKind === "air" ? "air_recon" : tableKind === "infiltrate" ? "infiltrate" : "recon",
+          tacticTag: couldTriggerWipe ? "清場鎖定" : mod.friendlyInHex >= 2 ? "多路拉網掃雷" : "",
           score,
           hitProb,
           couldTriggerWipe,
@@ -467,17 +905,14 @@
           }${mod.totalMod}，命中率約 ${Math.round(hitProb * 100)}%）！`,
           purposeText: couldTriggerWipe
             ? `推算該色僅剩最後 1 支未暴露真身，掃雷命中即可一口氣清光全圖該色空白問號！`
-            : `依單格修正（${mod.summary}）與真身推估（約 ${Math.round(realProb * 100)}%），逐層剝除敵軍迷霧！`,
+            : `依單格修正（${mod.summary}）與心理推理真身機率（約 ${Math.round(realProb * 100)}%），逐層剝除敵軍迷霧！`,
           exec: () => eng.executeRecon(c.id, tableKind),
         });
       };
 
-      // Table 1: Ground / Intel Recon
       for (const c of eng.getLegalGroundReconTargets(side)) {
         pushReconCandidate(c, "ground", "4. 偵查掃雷", doc.wipeW || 1);
       }
-
-      // Table 2: KMT Air Recon & Air Strike
       if (side === "kmt") {
         for (const c of eng.getLegalAirReconTargets()) {
           pushReconCandidate(c, "air", "6. 空軍偵照", doc.airW || 1);
@@ -486,6 +921,7 @@
           const score = (52 + ru.cubes * 3.5) * (doc.airW || 1);
           candidates.push({
             kind: "air_strike",
+            tacticTag: "",
             score,
             actionName: "6. 空襲轟炸",
             choiceText: `自鄰近機場起飛轟炸 ${root.INTEL_HELPERS.hexLabel(ru.hex)} 已暴露之【${ru.name}（${ru.cubes}塊）】！`,
@@ -494,8 +930,6 @@
           });
         }
       }
-
-      // Table 3: Black Guerrilla / White 保安團 Infiltration Recon
       for (const c of eng.getLegalInfiltrateTargets(side)) {
         pushReconCandidate(c, "infiltrate", "7. 滲透偵查", doc.scoutW || 1);
       }
@@ -504,7 +938,6 @@
       const scoutRem = pub.scoutCap - pub.scouts[side].length;
       const legalScouts = eng.getLegalScoutDeployHexes(side);
       if (legalScouts.length > 0 && !(lastLog && lastLog.tag === "偵察佈哨" && lastLog.side === side)) {
-        // Prefer hexes containing enemy un-flagged `?` counters!
         const hotHexes = legalScouts.filter((h) => pub.enemyCountersPublic.some((c) => c.hex === h && !c.intel));
         if (hotHexes.length > 0) {
           const bestH = hotHexes.sort((a, b) => {
@@ -515,14 +948,14 @@
           const fromHex = scoutRem > 0 ? null : pub.scouts[side][0].hex;
           candidates.push({
             kind: "scout",
+            tacticTag: "前沿鎖霧",
             score: (60 + (scoutRem > 0 ? 8 : 0)) * (doc.scoutW || 1),
             actionName: "7. 派出偵察兵",
             choiceText: `於 ${root.INTEL_HELPERS.hexLabel(bestH)} 佈設偵察兵，當場對格內敵方問號掛上「情報」標記！`,
-            purposeText: "先掛上情報標記（＋2）與同格偵察兵（＋1），大幅拉高後續掃雷成功率！",
+            purposeText: "先掛上情報標記（＋2）與同格偵察兵（＋1），大幅壓制敵方厚霧護盾！",
             exec: () => eng.actionDeployScout(bestH, fromHex),
           });
         } else if (scoutRem > 0 && pub.enemyCountersPublic.length > 0) {
-          // Place scout on forward choke hex near closest enemy counter
           let bestH = null;
           let bestD = 99;
           for (const lh of legalScouts) {
@@ -537,10 +970,11 @@
           if (bestH && bestD <= 2) {
             candidates.push({
               kind: "scout",
+              tacticTag: "伏哨截情",
               score: 36 * (doc.scoutW || 1),
               actionName: "7. 派出偵察兵",
               choiceText: `於前沿要衝 ${root.INTEL_HELPERS.hexLabel(bestH)} 潛伏佈哨偵察兵（保留主動權）！`,
-              purposeText: "預先卡位敵軍問號可能必經之路，敵軍經過將自動觸發情報標記。",
+              purposeText: "預先卡位敵軍問號必經之路，敵軍一旦經過將自動觸發情報標記。",
               exec: () => eng.actionDeployScout(bestH, null),
             });
           }
@@ -553,6 +987,7 @@
           if (!pub.zhaxiDone && u.hex === "1206") {
             candidates.push({
               kind: "reorg",
+              tacticTag: "",
               score: 88,
               actionName: "3. 整編／會合",
               choiceText: `【${u.name}】於 1206 扎西亮牌執行【扎西整編】卸除輜重！`,
@@ -566,6 +1001,7 @@
             if (FERRIES[ek] && FERRIES[ek].breakout && !pub.markers.boats.has(ek)) {
               candidates.push({
                 kind: "reorg",
+                tacticTag: "",
                 score: 76,
                 actionName: "3. 整編／會合",
                 choiceText: `【${u.name}】於 ${FERRIES[ek].name} 亮牌奇襲【奪取渡船】！`,
@@ -577,7 +1013,7 @@
         }
       }
 
-      // ---- 7. ACTION 2: 行軍移動（宣告同色存活縱隊集體／多路移動！） ----
+      // ---- 7. ACTION 2: 主動心理干擾行軍移動（厚霧護盾 / 空白拉網助搜 / 金蟬脫殼 / 燈下黑 / 控速掩護） ----
       const myColors = [...new Set(myLiving.map((u) => u.color))];
       for (const col of myColors) {
         const colUnits = myLiving.filter((u) => u.color === col);
@@ -585,79 +1021,8 @@
         const colRevealed = colUnits.filter((u) => u.revealed);
         if (colCounters.length === 0 && colRevealed.length === 0) continue;
 
-        // Pick declared unit: either fastest (for bold spread/pursuit) or slowest (to mask heavy corps!)
-        const sortedByMP = [...colUnits].sort((a, b) => b.mp - a.mp);
-        const declUnit = eng.rng() < 0.65 ? sortedByMP[0] : sortedByMP[sortedByMP.length - 1];
-        const declMP = declUnit.mp;
-
-        // Determine target hexes for real units vs decoy blanks
-        const goalHexes = this.getStrategicGoalsForSide(pub, eng, side);
-        const decoyHexes = this.getDecoyTargetsForSide(pub, eng, side);
-
-        const movePlans = [];
-        let tacticalGain = 0;
-
-        // Plan for hidden counters of this color
-        const usedDecoys = new Set();
-        for (const c of colCounters) {
-          const realU = c.isReal ? colUnits.find((u) => u.id === c.realUnitId) : null;
-          const budget = realU ? Math.min(declMP, realU.mp) : declMP;
-          const isSec = realU ? realU.isSecurityCorps : declUnit.isSecurityCorps;
-
-          let targetHex = null;
-          if (realU) {
-            // Real unit marches toward best objective (Red) or best enemy cluster/suspicious `?` (KMT)
-            targetHex = this.pickBestTargetForReal(pub, eng, side, realU, goalHexes);
-          } else {
-            // Decoy blank: either stacks with friendly counters for thick fog/recon assist, OR splits to fake objective!
-            const wantSplit = (doc.decoySpread || 1) >= 1.05 && eng.rng() < 0.65;
-            if (wantSplit && decoyHexes.length > 0) {
-              targetHex = decoyHexes.find((h) => !usedDecoys.has(h) && h !== c.hex) || decoyHexes[0];
-              usedDecoys.add(targetHex);
-            } else {
-              // Move toward enemy `?` to boost friendly hex recon +1 or stack with friendly!
-              targetHex = this.pickBestTargetForReal(pub, eng, side, declUnit, goalHexes);
-            }
-          }
-
-          if (targetHex && targetHex !== c.hex) {
-            const path = this.planPathToward(eng, side, col, isSec, c.hex, targetHex, budget);
-            if (path.length > 0) {
-              movePlans.push({ tokenId: c.id, path });
-              const dBefore = root.INTEL_HELPERS.hexDistance(c.hex, targetHex);
-              const dAfter = root.INTEL_HELPERS.hexDistance(path[path.length - 1], targetHex);
-              tacticalGain += Math.max(1, (dBefore - dAfter) * (realU ? 4.5 : 2.2));
-            }
-          }
-        }
-
-        // Plan for revealed units of this color
-        for (const u of colRevealed) {
-          const targetHex = this.pickBestTargetForReal(pub, eng, side, u, goalHexes);
-          if (targetHex && targetHex !== u.hex) {
-            const path = this.planPathToward(eng, side, col, u.isSecurityCorps, u.hex, targetHex, u.mp);
-            if (path.length > 0) {
-              movePlans.push({ tokenId: `U:${u.id}`, path });
-              tacticalGain += 4;
-            }
-          }
-        }
-
-        if (movePlans.length > 0) {
-          const score = 38 + Math.min(34, tacticalGain);
-          candidates.push({
-            kind: "move",
-            score,
-            tacticalGain,
-            actionName: "2. 行軍移動",
-            choiceText: `宣告全部${root.INTEL_HELPERS.COLOR_META[col].name}按【${declUnit.name}（移動力 ${declMP}）】步調調動 ${movePlans.length} 枚算子行軍並交換主動權！`,
-            purposeText:
-              side === "red"
-                ? "以真身搭配空白問號多路穿插或抱團推進，搶佔渡口要點並混淆敵軍判斷。"
-                : "調動重兵與問號分隊逼近紅軍高嫌疑區域，疊加同格己方算子＋1 拉網壓迫！",
-            exec: () => eng.executeMovePlan(col, declUnit.id, movePlans),
-          });
-        }
+        const psyMoves = this.buildPsychologicalMoveCandidates(eng, pub, side, doc, col, colUnits, colCounters, colRevealed);
+        for (const pm of psyMoves) candidates.push(pm);
       }
 
       return candidates;
@@ -675,7 +1040,6 @@
         }
         if (!pub.zhaxiDone) goals.push({ hex: "1206", w: 10 });
       } else {
-        // KMT prioritizes defending goal cities & blocking breakout hexes, hunting revealed Red units, and sweeping high-suspicion `?`!
         for (const u of pub.enemyUnitsPublic) {
           if (!u.eliminated && !u.completed && u.revealed && u.hex) {
             goals.push({ hex: u.hex, w: 18 });

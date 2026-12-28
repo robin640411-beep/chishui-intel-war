@@ -2058,7 +2058,12 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第一版（全新算子暗棋情報系統首發）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂（主動心理干擾雙腦大升級・手機介面優化）</h3>
+        <ul>
+          <li><strong>雙邊零作弊主動心理干擾大腦</strong>：實裝五大欺敵干擾戰術——<b>【空白拉網助搜】</b>（調派空白問號壓進敵格白賺同格己方算子 ＋1）、<b>【厚霧護盾】</b>（真身遇空偵或逼近時自動調集空白合流同格疊至 −3 護盾）、<b>【金蟬脫殼分頭跑】</b>、<b>【燈下黑空城計】</b>（空白狂奔釣魚、真身按兵不動）與<b>【控速掩護】</b>（刻意宣告慢速主力封鎖對手速度推理），觀戰模式即時標示心理戰術徽章與背後意圖！</li>
+          <li><strong>手機動態可視區與觀戰介面優化</strong>：底部行動列緊貼頁籤上方絕不遭遮擋，觀戰解說面板新增「收合／展開」鈕。</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第一版初版（全新算子暗棋情報系統首發）</h3>
         <ul>
           <li>獨立新建《赤水情報戰》專案（完全保留原木條版《赤水追擊戰》不動），重繪專屬版圖圖框與四色雙面問號算子圖例。</li>
           <li>實裝四色獨立雙面問號算子（紅正規、黑游擊 4 枚、藍中央、白軍閥與地方保安團 4 枚）、同格隱匿佈霧、宣告縱隊集體／分路行軍與三大主動暴露時機。</li>
@@ -2209,7 +2214,9 @@
       <div class="spec-body">
         ${
           c
-            ? `<p><b>【${c.side === "red" ? "🔴 紅方" : "🔵 藍方"}・${c.doctrine}｜${c.actionName}】</b>${c.choiceText}</p>
+            ? `<p>${
+                c.tacticTag ? `<span class="unit-badge badge-hidden" style="margin-right:6px;">🎭 ${c.tacticTag}</span>` : ""
+              }<b>【${c.side === "red" ? "🔴 紅方" : "🔵 藍方"}・${c.doctrine}｜${c.actionName}】</b>${c.choiceText}</p>
                <p style="color:var(--muted);"><b>戰術意圖：</b>${c.purposeText}</p>`
             : `<p>點擊下方「單步推演」或「自動推演」觀看零作弊雙腦心理情報戰！</p>`
         }

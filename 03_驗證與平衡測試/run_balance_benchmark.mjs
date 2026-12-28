@@ -15,6 +15,7 @@ const gamesPerSc = Number(process.argv[2]) || 20;
 const modeLabel = process.argv[3] || "mixed"; // mixed | rule | tree
 
 const AI = globalThis.IntelAI;
+if (AI.resetTacticStats) AI.resetTacticStats();
 if (modeLabel === "rule") {
   AI.setCore("red", "rule");
   AI.setCore("kmt", "rule");
@@ -88,3 +89,4 @@ console.log(
 );
 console.log(`全色清場總次 ${grandWipes}｜山地野戰總次 ${grandBattles}｜奪權觸發 ${grandSI}｜爭權觸發 ${grandVforI}`);
 console.log("各類行動觸發總數：", totalActionsByType);
+if (AI.tacticCounts) console.log("主動心理干擾戰術觸發總數：", AI.tacticCounts);
