@@ -34,6 +34,7 @@
     lobbyScenario: 1,
     lobbyMode: "solitaire_red", // solitaire_red | solitaire_kmt | hotseat | spectator | fast
     spectatorView: "god", // 'god' | 'red' | 'kmt'
+    specCollapsed: false,
     specPlaying: false,
     specTimer: null,
     specSpeedMs: 1300,
@@ -1275,11 +1276,10 @@
       dock.classList.add("dock-strip-mode");
       dock.innerHTML = `
         <div class="dock-strip">
-          <span style="color:var(--brass-bright);font-weight:800;">${st.mode === "spectator" ? "👁 觀戰解說模式" : "⚡ 快速推演模式"}</span>
           <button class="${UI.specPlaying ? "btn-outline" : "btn-crimson"}" id="btnSpecPlay">${UI.specPlaying ? "⏸ 暫停" : "▶ 自動推演"}</button>
           <button class="btn-brass" id="btnSpecStep">⏭ 單步推演</button>
           <button class="btn-outline" id="btnSpecInstant">⏩ 直達終局</button>
-          <button class="btn-outline" id="btnSpecCore">🧠 切換雙腦核心</button>
+          <button class="btn-outline" id="btnSpecCore">🧠 雙腦核心</button>
         </div>
       `;
       $("btnSpecPlay").onclick = () => toggleSpecPlay();
@@ -2193,15 +2193,17 @@
       return;
     }
     el.classList.remove("hidden");
+    el.classList.toggle("spec-collapsed", Boolean(UI.specCollapsed));
     const c = st.lastCommentary;
     const lastDiceLog = st.logs.find((l) => l.diceHtml);
     el.innerHTML = `
       <div class="spec-hdr">
-        <span style="font-weight:800;color:var(--brass-bright);">👁 觀戰視角切換</span>
+        <span style="font-weight:800;color:var(--brass-bright);">👁 觀戰視角</span>
         <div class="spec-view-btns">
-          <button class="spec-view-btn${UI.spectatorView === "god" ? " active" : ""}" data-sv="god">上帝透視</button>
-          <button class="spec-view-btn${UI.spectatorView === "red" ? " active" : ""}" data-sv="red">紅方迷霧</button>
-          <button class="spec-view-btn${UI.spectatorView === "kmt" ? " active" : ""}" data-sv="kmt">藍方迷霧</button>
+          <button class="spec-view-btn${UI.spectatorView === "god" ? " active" : ""}" data-sv="god">上帝</button>
+          <button class="spec-view-btn${UI.spectatorView === "red" ? " active" : ""}" data-sv="red">紅霧</button>
+          <button class="spec-view-btn${UI.spectatorView === "kmt" ? " active" : ""}" data-sv="kmt">藍霧</button>
+          <button class="spec-view-btn" id="btnSpecCollapse">${UI.specCollapsed ? "展開 ▼" : "收合 ▲"}</button>
         </div>
       </div>
       <div class="spec-body">
@@ -2214,12 +2216,18 @@
         ${lastDiceLog ? `<div style="margin-top:6px;">最近擲骰：${lastDiceLog.diceHtml}</div>` : ""}
       </div>
     `;
-    el.querySelectorAll(".spec-view-btn").forEach((b) => {
+    el.querySelectorAll(".spec-view-btn[data-sv]").forEach((b) => {
       b.onclick = () => {
         UI.spectatorView = b.getAttribute("data-sv");
         renderAll();
       };
     });
+    if ($("btnSpecCollapse")) {
+      $("btnSpecCollapse").onclick = () => {
+        UI.specCollapsed = !UI.specCollapsed;
+        renderAll();
+      };
+    }
   }
 
   function renderTutorialCoach(st) {
