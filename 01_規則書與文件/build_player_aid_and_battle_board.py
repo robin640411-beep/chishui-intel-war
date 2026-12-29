@@ -726,7 +726,8 @@ HTML_CONTENT = f"""<!doctype html>
     </div>
     <div class="web-actions">
       <a class="nav-btn primary" href="{PDF_DL_HREF}" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf">⬇ 下載玩家幫助卡與戰鬥圖（橫式可列印）</a>
-      <a class="nav-btn" href="rulebook.html?v=3.0">📚 完整正式規則書</a>
+      <a class="nav-btn" href="rulebook.html?v=3.1">📚 完整正式規則書</a>
+      <a class="nav-btn" href="scenario_book.html?v=3.1">📜 劇本書＆將領圖鑑</a>
       <a class="nav-btn brass" href="index.html">⚔ 返回線上戰場遊玩</a>
     </div>
   </header>

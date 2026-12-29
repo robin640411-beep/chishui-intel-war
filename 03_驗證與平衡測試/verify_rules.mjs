@@ -650,6 +650,30 @@ check("16. 線上圖文規則書、16 張全彩實戰圖例、可下載手冊、
   const aidVisible = aidHtml.replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ");
   const badAidAbbr = aidVisible.match(/\b(?:AI|MP|VP|SP|SW|OC|OP|DRM|CRT|SI|VforI|IC|1d6|2d6|HQ|MCTS|LLM|API|JSON|PDF|HTML|PNG|vs)\b/g);
   assert.strictEqual(badAidAbbr, null, `player_aid.html 不可出現任何英文縮寫，發現：${badAidAbbr}`);
+
+  // Scenario Book & 13 real-map opening setup diagrams check
+  const scHtmlPath = `${WEB}/scenario_book.html`;
+  const scPdfWeb = `${WEB}/docs/赤水情報戰_正式劇本書與將領圖鑑.pdf`;
+  const scPdfArc = `/Users/robin/Documents/中國之命運/赤水情報戰/01_規則書與文件/赤水情報戰_正式劇本書與將領圖鑑.pdf`;
+  assert.ok(fs.existsSync(scHtmlPath), "必須存在線上劇本書 scenario_book.html");
+  assert.ok(fs.existsSync(scPdfWeb) && fs.statSync(scPdfWeb).size > 5_000_000, "必須存在網站可下載正式劇本書手冊");
+  assert.ok(fs.existsSync(scPdfArc) && fs.statSync(scPdfArc).size > 5_000_000, "必須存在文件夾歸檔版正式劇本書手冊");
+  const scHtml = fs.readFileSync(scHtmlPath, "utf8");
+  for (let i = 0; i <= 12; i++) {
+    const fn = `sc${String(i).padStart(2, "0")}_setup.jpg`;
+    const fp = `${WEB}/assets/scenarios/${fn}`;
+    assert.ok(fs.existsSync(fp) && fs.statSync(fp).size > 80_000, `劇本開局圖例 ${fn} 必須存在且為高解析圖檔`);
+    assert.ok(scHtml.includes(fn), `scenario_book.html 必須嵌入 ${fn}`);
+  }
+  const scVisible = scHtml.replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ");
+  const badScAbbr = scVisible.match(/\b(?:AI|MP|VP|SP|SW|OC|OP|DRM|CRT|SI|VforI|IC|1d6|2d6|HQ|MCTS|LLM|API|JSON|PDF|HTML|PNG|vs)\b/g);
+  assert.strictEqual(badScAbbr, null, `scenario_book.html 不可出現任何英文縮寫，發現：${badScAbbr}`);
+  const badLegacy = scVisible.match(/(?:木條|收束點圓柱|接觸表|航跡總數|天候骰表)/g);
+  assert.strictEqual(badLegacy, null, `scenario_book.html 不可殘留舊版追擊戰術語，發現：${badLegacy}`);
+  assert.ok(idxHtml.includes("scenario_book.html"), "index.html 必須包含劇本書與將領圖鑑連結");
+  assert.ok(uiJs.includes("scenario_book.html") && uiJs.includes("download=\"赤水情報戰_正式劇本書與將領圖鑑.pdf\""), "ui.js 必須包含劇本書閱讀與下載連結");
+  assert.ok(rbHtml.includes("scenario_book.html"), "rulebook.html 導覽列必須串接劇本書連結");
+  assert.ok(aidHtml.includes("scenario_book.html"), "player_aid.html 導覽列必須串接劇本書連結");
 });
 
 console.log(`\n✅ 全部 ${passed} 項核心規則與語文紅線驗證全數通過！`);

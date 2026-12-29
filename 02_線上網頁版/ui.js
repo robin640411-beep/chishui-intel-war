@@ -345,10 +345,12 @@
         </div>
         <div class="lobby-hdr-tools">
           <button class="btn-tutorial" id="lobbyTutorialBtn">🎓 十步新手教學</button>
-          <a class="btn-brass" href="rulebook.html?v=3.0" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📖 線上閱讀完整規則書</a>
-          <a class="btn-brass" href="player_aid.html?v=3.0" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">🃏 玩家幫助卡與戰鬥圖</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=3.0" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載規則書</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=3.0" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載幫助卡＆戰鬥圖</a>
+          <a class="btn-brass" href="rulebook.html?v=3.1" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📖 線上閱讀完整規則書</a>
+          <a class="btn-brass" href="scenario_book.html?v=3.1" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📜 劇本書與將領圖鑑</a>
+          <a class="btn-brass" href="player_aid.html?v=3.1" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">🃏 玩家幫助卡與戰鬥圖</a>
+          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=3.1" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載規則書</a>
+          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf?v=3.1" download="赤水情報戰_正式劇本書與將領圖鑑.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載劇本書</a>
+          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=3.1" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載幫助卡＆戰鬥圖</a>
           <button class="btn-outline" id="lobbyRulesBtn">🔎 規則速查表</button>
           <button class="btn-outline" id="lobbyChangelogBtn">📋 版本更新說明</button>
           ${ENG.state ? `<button class="btn-brass" id="lobbyResumeBtn">↩ 回到目前戰局</button>` : ""}
@@ -3165,13 +3167,15 @@
       <div class="modal-body">
         <div class="hex-card" style="border-color:var(--brass);background:rgba(244,210,139,0.12);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px;">
           <div style="font-size:13.5px;color:var(--ink);">
-            <b>📚 34 頁正式規則書（16 張實戰圖例）</b>＋<b>🃏 四頁橫式玩家幫助卡與實體三區野戰戰鬥圖</b>（皆可直接線上檢視或下載列印）
+            <b>📚 34 頁正式規則書（16 張圖例）</b>＋<b>📜 33 頁劇本書與將領圖鑑（13 張開局佈防圖）</b>＋<b>🃏 四頁橫式幫助卡與實體戰鬥圖</b>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <a class="btn-brass" href="rulebook.html?v=3.0" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📖 線上閱讀完整規則書</a>
-            <a class="btn-brass" href="player_aid.html?v=3.0" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">🃏 線上檢視幫助卡＆戰鬥圖</a>
-            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=3.0" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載規則書</a>
-            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=3.0" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載幫助卡＆戰鬥圖</a>
+            <a class="btn-brass" href="rulebook.html?v=3.1" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📖 線上閱讀完整規則書</a>
+            <a class="btn-brass" href="scenario_book.html?v=3.1" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📜 線上閱讀劇本書＆將領</a>
+            <a class="btn-brass" href="player_aid.html?v=3.1" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">🃏 線上檢視幫助卡＆戰鬥圖</a>
+            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=3.1" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載規則書</a>
+            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf?v=3.1" download="赤水情報戰_正式劇本書與將領圖鑑.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載劇本書</a>
+            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=3.1" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載幫助卡＆戰鬥圖</a>
           </div>
         </div>
         <h3 style="color:var(--brass-bright);margin-top:0;">一、四色雙面問號上限（含真身 1 枚，異色不互通）</h3>
@@ -3227,7 +3231,13 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂十八（全新製作四頁橫式玩家幫助卡與實體三區山地野戰戰鬥圖・網站全面接入線上檢視與下載）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂十九（全新製作 33 頁《赤水情報戰》正式劇本書、13 張真實版圖開局配置圖例與 22 位史實將領全彩圖鑑）</h3>
+        <ul>
+          <li><strong>全新 33 頁《赤水情報戰》專屬正式劇本書（零孤行雙頁精裝排版）</strong>：參考《赤水追擊戰》史實引言、戰役場景與按規模由小至大編排，全面改寫為 100% 符合四色雙面問號算子、暗牌洗混、五大機場預設藍守軍、斷橋斷渡與 10 張開放戰區動態任務之專屬戰役典藏本！</li>
+          <li><strong>十三張高解析真實版圖開局配置圖例（教學局 00 ＋ 戰役 01 至 12）</strong>：直接取用 375 格真實地形版圖繪製每場劇本的四色開局問號佈放格（含疊放數量角標）、會合點、民團封鎖、斷橋斷渡中點、扎西整編、大搬家輜重、五大機場預設守軍、要點／突圍口／增援點標示與底部清點條；壓軸《劇本 12 四省合圍大戰役》更附右側中路核心區局部放大特寫框！</li>
+          <li><strong>收錄二十二位史實將領全彩肖像與特技圖鑑（紅 11 位＋藍 11 位）</strong>：補齊配套規則書預留之將領詳解、省籍特性與組合技示範，並於首頁大廳、戰場頂欄、規則視窗、規則書與玩家幫助卡全線串接線上閱讀與印刷版下載連結。</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第一版修訂十八（全新製作四頁橫式玩家幫助卡與實體三區山地野戰戰鬥圖・網站全面接入線上檢視與下載）</h3>
         <ul>
           <li><strong>全新四頁橫式《赤水情報戰》玩家幫助卡與實體戰鬥圖（可雙面列印護貝成兩張桌邊卡）</strong>：<b>第 1 頁（幫助卡正面）</b>收錄九大行動總表、非輪流主動權四結尾與失敗計數／迴避表、四色編制配額、基礎移動力與地形渡口耗費及迷霧鐵律；<b>第 2 頁（幫助卡背面）</b>收錄三種統一偵查表與單格問號修正階梯、空軍空襲／偵察兵／黑游擊伏擊表、整編 10 項與亮牌突圍門檻表、五大機場守軍、動態雙骰天象與完整勝利分計分總表！</li>
           <li><strong>實體三區山地梯隊野戰戰鬥圖（第 3 頁正面）＋ 全套戰鬥表甲至戊（第 4 頁背面）</strong>：戰鬥圖採真實川黔山岳底紋繪製，內建交戰輪次軌、致命重創脫離罰值軌、遠／近／貼近三區紅藍 1:1 實體木塊與將領擺放格、底邊射程速查帶及 30 毫米比例校準尺；背面收錄奇襲與前衛遮蔽規則、3×3 四段射程擲骰交叉速查矩陣、十項火力修正表、統一傷害與致命重創表、紅軍手榴彈穿插表，以及機動掩護與脫離檢定表！</li>
