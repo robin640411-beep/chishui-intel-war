@@ -23,7 +23,7 @@ HTML_OUT = os.path.join(WEB, "rulebook.html")
 PDF_ARCHIVE = os.path.join(RULE_DIR, "赤水情報戰_正式規則書與圖解手冊.pdf")
 PDF_WEB = os.path.join(DOCS_DIR, "赤水情報戰_正式規則書與圖解手冊.pdf")
 
-PDF_DL_HREF = "docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=2.8"
+PDF_DL_HREF = "docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=2.9"
 
 
 def die(val, color="red", dropped=False):
@@ -737,9 +737,16 @@ HTML_CONTENT = f"""<!doctype html>
       table.rtbl th, table.rtbl td {{ padding: 4.5px 6.5px; }}
       #ch1 table.rtbl th, #ch1 table.rtbl td {{ padding: 4px 6px; font-size: 9.3pt; line-height: 1.38; }}
       #ch9 table.rtbl th, #ch9 table.rtbl td {{ padding: 4px 6.5px; font-size: 9.4pt; line-height: 1.4; }}
-      #ch8 {{ font-size: 10pt; line-height: 1.5; }}
-      #ch8 h3 {{ margin: 9px 0 4px; font-size: 11.4pt; }}
-      #ch8 p, #ch8 li {{ margin-bottom: 3px; }}
+      #ch8 {{ font-size: 9.8pt; line-height: 1.46; }}
+      #ch8 .fig-box {{ margin: 5px 0 7px; padding: 5px; }}
+      #ch8 .fig-box img {{ max-height: 76mm; }}
+      #ch8 h3 {{ margin: 8px 0 4px; font-size: 11pt; }}
+      #ch8 li {{ break-inside: avoid; page-break-inside: avoid; margin-bottom: 3px; }}
+      #ch8 p {{ margin: 4px 0 6px; }}
+      #ch10 .fig-box {{ margin: 5px 0 7px; padding: 5px; }}
+      #ch10 .fig-box img {{ max-height: 82mm; }}
+      #ch10 .example-box {{ padding: 6px 10px; margin: 5px 0; font-size: 9.1pt; line-height: 1.4; }}
+      #ch10 p {{ margin: 3px 0 5px; font-size: 9.8pt; }}
       .mk-ico {{ width: 30px; height: 30px; }}
       .mk-badge {{ width: 30px; height: 30px; line-height: 28px; font-size: 14px; }}
       .mk-badge.wood {{ font-size: 9.5px; }}
@@ -798,7 +805,7 @@ HTML_CONTENT = f"""<!doctype html>
           <div>
             <h1 class="cover-title">《赤水情報戰》正式規則書</h1>
             <p class="cover-subtitle">1935 年川黔滇湘四渡赤水戰役 · 四色雙面問號算子情報戰棋完整實戰手冊</p>
-            <span class="cover-version">第一版修訂十六（純規則完整手冊 · 個別戰役劇本與 22 位史實將領詳載於另冊《劇本書》）</span>
+            <span class="cover-version">第一版修訂十七（全書 16 張全彩實戰圖例・純規則完整手冊・劇本與個別將領詳見另冊《劇本書》）</span>
           </div>
         </div>
 
@@ -807,13 +814,13 @@ HTML_CONTENT = f"""<!doctype html>
         </div>
 
         <div class="fig-box">
-          <img src="assets/rulebook/fig01_four_color_counters.png?v=2.8" alt="四色雙面問號算子構造與問號配額一覽" />
+          <img src="assets/rulebook/fig01_four_color_counters.png?v=2.9" alt="四色雙面問號算子構造與問號配額一覽" />
           <div class="fig-cap">圖例一：四色雙面問號算子構造、背面真假對照與各色問號配額一覽</div>
         </div>
       </div>
 
       <div>
-        <h3 style="margin-top:8px;">正式規則書章節目錄（含八張全彩實戰圖解與全部判定表）</h3>
+        <h3 style="margin-top:8px;">正式規則書章節目錄（含十六張全彩實戰圖例與全部判定表）</h3>
         <div class="cover-toc-grid">
           <a class="toc-item" href="#ch1"><span class="toc-num">第一章</span><span class="toc-title">遊戲怎麼進行、四色編制與 18 款標記全圖鑑</span></a>
           <a class="toc-item" href="#ch2"><span class="toc-num">第二章</span><span class="toc-title">什麼是【主動權】？四種結尾、計數與迴避</span></a>
@@ -866,6 +873,11 @@ HTML_CONTENT = f"""<!doctype html>
         </div>
       </div>
 
+      <div class="fig-box">
+        <img src="assets/rulebook/fig09_game_loop_flow.png?v=2.9" alt="遊戲怎麼進行？非輪流主動權四步驟完整循環圖解" />
+        <div class="fig-cap">圖例二：遊戲怎麼進行？非輪流【主動權】四步驟完整進行循環圖解</div>
+      </div>
+
       <h3>1.2 四色雙面算子、兵力木塊與問號配額表</h3>
       <p>遊戲中每支真實縱隊皆擁有若干顆代表兵力與戰力的<b>兵力木塊</b>（放於己方編制卡上，移動力與戰鬥火力皆由木塊數量決定）。凡處於隱蔽狀態的部隊，在地圖上均以<b>「同色、無縱隊編號的問號面（？）」</b>朝上顯示；翻開背面才揭曉該枚算子究竟是<b>真實縱隊</b>，還是虛張聲勢的<b>空白疑兵</b>。</p>
       <ul>
@@ -890,8 +902,8 @@ HTML_CONTENT = f"""<!doctype html>
       <p>本作所有版圖標記與輔助指示物的功能、上限、擺放位置與移除條件皆完整臚列於下表。遊戲進行中遇見任何標記，直接查閱本表即可立即執行：</p>
 
       <div class="fig-box">
-        <img src="assets/rulebook/fig08_markers_and_specials.png?v=2.8" alt="全套實體戰場標記圖鑑、五大機場守軍與斷橋搶修示範" />
-        <div class="fig-cap">圖例二：全套實體插畫標記一覽、五大機場藍軍守軍與斷橋搶修示範</div>
+        <img src="assets/rulebook/fig08_markers_and_specials.png?v=2.9" alt="全套實體戰場標記圖鑑、五大機場守軍與斷橋搶修示範" />
+        <div class="fig-cap">圖例三：全套實體插畫標記一覽、五大機場藍軍守軍與斷橋搶修示範</div>
       </div>
 
       <table class="rtbl">
@@ -950,8 +962,8 @@ HTML_CONTENT = f"""<!doctype html>
       <p>本作每一項行動結束後，必定歸屬於下列四種主動權結尾之一。下圖總覽四種結尾的保權機率與差異，圖後逐條詳列完整執行步驟與公式：</p>
 
       <div class="fig-box">
-        <img src="assets/rulebook/fig06_initiative_four_endings.png?v=2.8" alt="非輪流主動權四種結尾機制總覽圖" />
-        <div class="fig-cap">圖例三：非輪流【主動權】四種結尾機制（保權、移交、奪權、爭權）一覽圖</div>
+        <img src="assets/rulebook/fig06_initiative_four_endings.png?v=2.9" alt="非輪流主動權四種結尾機制總覽圖" />
+        <div class="fig-cap">圖例四：非輪流【主動權】四種結尾機制（保權、移交、奪權、爭權）一覽圖</div>
       </div>
 
       <div class="action-detail green-b">
@@ -1001,6 +1013,11 @@ HTML_CONTENT = f"""<!doctype html>
         <p class="meta-line"><span class="meta-k">觸發行動：</span>【3-1. 拆分縱隊】、【3-2. 合併調撥】、偵查擲出 <b>9～10</b>、偵查擲出 <b>11 以上卻翻出空白疑兵</b>、【7-2. 黑游擊隊伏擊】、【5. 圍殲交戰】結束。</p>
       </div>
 
+      <div class="fig-box">
+        <img src="assets/rulebook/fig10_initiative_examples.png?v=2.9" alt="主動權三組實戰擲骰示範：放棄領迴避、山霧耗迴避衝9、爭權平手保權" />
+        <div class="fig-cap">圖例五：【主動權】三組實戰擲骰示範：放棄奪權領迴避、山霧耗迴避（＋2）翻盤、與爭權平手原方保權</div>
+      </div>
+
       <div class="example-box">
         <div class="example-hdr">實戰算例：一眼看懂「奪權」與「爭權」怎麼結算！</div>
         <b>情況甲（奪權）</b>：藍方握有主動權，發動偵查掃雷擲出 5 點撲空。首先因撲空失利，<b>失敗計數由 0 升至 1</b>，接著觸發【奪權】由紅方決策。紅方選擇「發動奪權」，且暫不花迴避，擲出紅骰 {die(3,'red')} ＋ 藍骰 {die(5,'blue')} ＝ 8，加上目前失敗計數 1 ＝ <b>9（≥ 9）</b>！紅方成功搶回主動權，失敗計數歸零，換紅方連續行動！<br/>
@@ -1013,8 +1030,8 @@ HTML_CONTENT = f"""<!doctype html>
       <h2 class="chap-hdr">第三章｜戰場版圖、地形高程、移動力與江河渡口規則</h2>
 
       <div class="fig-box">
-        <img src="assets/rulebook/fig02_terrain_and_rivers.png?v=2.8" alt="地形高程、公路、六大江渡口、赤水河與史實機場實景圖解" />
-        <div class="fig-cap">圖例四：川黔滇湘 375 格地形版圖實景解說（高程、公路、六大江、赤水河、斷橋與五大機場）</div>
+        <img src="assets/rulebook/fig02_terrain_and_rivers.png?v=2.9" alt="地形高程、公路、六大江渡口、赤水河與史實機場實景圖解" />
+        <div class="fig-cap">圖例六：川黔滇湘 375 格地形版圖實景解說（高程、公路、六大江、赤水河、斷橋與五大機場）</div>
       </div>
 
       <h3>3.1 六角格地形元素判讀</h3>
@@ -1098,6 +1115,11 @@ HTML_CONTENT = f"""<!doctype html>
         2. 該移動單位（或堆疊）本輪的<b>有效移動力總上限</b>立即變為 <code>原本宣告移動力</code> 與 <code>涉水單骰點數</code> 兩者之<b>較小值</b>！（例如宣告 5 點移動力、已走 2 點，涉水擲出 3 → 總上限鎖定為 3，剩餘僅 1 點；若這步跨進對岸山地耗 2 點則超過上限，該步涉水失敗無法踏入！反之若擲出 6 → 上限仍為原本 5 點，扣完跨河地形消耗後可繼續走完剩餘點數！）
       </div>
 
+      <div class="fig-box">
+        <img src="assets/rulebook/fig11_hex_movement_and_chishui.png?v=2.9" alt="逐步六角格移動耗費、六大江禁越與赤水河無橋涉水單骰示範" />
+        <div class="fig-cap">圖例七：逐步六角格移動耗費（0.5／1／2 點）、六大江無橋禁越、赤水河無橋涉水單骰與過境掛情報實景示範</div>
+      </div>
+
       <h3>3.5 行軍過境自動掛上【情報】標記</h3>
       <p>任何未翻開的問號算子（不論底牌真假），在移動路徑中<b>只要踏入（包含經過或停留）</b>以下格位，確認移動後該枚問號（若係同格堆疊則整疊全部問號）立即自動掛上<b>【情報】標記</b>：</p>
       <ul>
@@ -1111,8 +1133,8 @@ HTML_CONTENT = f"""<!doctype html>
       <h2 class="chap-hdr">第四章｜情報迷霧核心鐵律（暴露時機、同色清場與分隊儲備）</h2>
 
       <div class="fig-box">
-        <img src="assets/rulebook/fig05_reserve_wipe_flip.png?v=2.8" alt="同色全真身暴露清場、分隊空白儲備欄與主動翻牌圖解" />
-        <div class="fig-cap">圖例五：單隊暴露不收空白、同色全揭清場（異色不受波及）、分隊儲備欄與【9. 主動翻牌】</div>
+        <img src="assets/rulebook/fig05_reserve_wipe_flip.png?v=2.9" alt="同色全真身暴露清場、分隊空白儲備欄與主動翻牌圖解" />
+        <div class="fig-cap">圖例八：單隊暴露不收空白、同色全揭清場（異色不受波及）、分隊儲備欄與【9. 主動翻牌】</div>
       </div>
 
       <h3>4.1 走進敵格絕不自動翻牌！主動暴露的「唯三時機」</h3>
@@ -1196,8 +1218,8 @@ HTML_CONTENT = f"""<!doctype html>
 
       <h3>5.2 行動二【2. 行軍移動】（三步驟完全細則）</h3>
       <div class="fig-box">
-        <img src="assets/rulebook/fig03_three_step_movement.png?v=2.8" alt="全新三步驟行軍移動：正反嚴格分流、同格堆疊同走與抽兵拆堆" />
-        <div class="fig-cap">圖例六：三步驟行軍移動流程、正反面嚴格分流、同格堆疊同走與抽兵拆堆實戰示範</div>
+        <img src="assets/rulebook/fig03_three_step_movement.png?v=2.9" alt="全新三步驟行軍移動：正反嚴格分流、同格堆疊同走與抽兵拆堆" />
+        <div class="fig-cap">圖例九：三步驟行軍移動流程、正反面嚴格分流、同格堆疊同走與抽兵拆堆實戰示範</div>
       </div>
 
       <div class="action-detail red-b allow-split">
@@ -1289,6 +1311,11 @@ HTML_CONTENT = f"""<!doctype html>
         </tbody>
       </table>
 
+      <div class="fig-box">
+        <img src="assets/rulebook/fig12_reorg_split_boats_works.png?v=2.9" alt="整編核心工程分合與亮牌宣告戰略突圍圖解" />
+        <div class="fig-cap">圖例十：【3. 整編／會合】拆 1 塊撐起高速傘、★封江奪船、浮橋與碉堡上限，及【8. 亮牌突圍】藍方奪權阻截圖解</div>
+      </div>
+
       <h3>5.4 行動四【4. 偵查掃雷】、行動六【6. 空偵／空襲】、行動七【7. 偵察兵／滲透／伏擊】</h3>
       <p>此三項行動統管情報搜集、空軍打擊與游擊奇襲，涉及完整的三張偵查表、空襲轟炸表、偵察兵規則與游擊伏擊表，將於<b>第六章</b>逐表詳解。</p>
 
@@ -1332,8 +1359,8 @@ HTML_CONTENT = f"""<!doctype html>
       <p>本作取消舊式接觸表，將所有情報掃雷整合為<b>三種統一偵查表</b>：一律擲<b>紅藍兩顆六面骰</b>（須檢定動態天象），套用單格與輔助修正後，<b>總和達 9 以上即翻牌揭曉底牌！</b></p>
 
       <div class="fig-box">
-        <img src="assets/rulebook/fig04_recon_worked_example.png?v=2.8" alt="單格問號偵查修正階梯與實戰計算範例" />
-        <div class="fig-cap">圖例七：目標格敵方問號數量修正階梯（+3 至 −3 封頂）與 1607 魯班場實戰加總算例</div>
+        <img src="assets/rulebook/fig04_recon_worked_example.png?v=2.9" alt="單格問號偵查修正階梯與實戰計算範例" />
+        <div class="fig-cap">圖例十一：目標格敵方問號數量修正階梯（+3 至 −3 封頂）與 1607 魯班場實戰加總算例</div>
       </div>
 
       <h3>6.1 三種偵查表發動資格與完整修正項目表</h3>
@@ -1412,6 +1439,11 @@ HTML_CONTENT = f"""<!doctype html>
         </tbody>
       </table>
 
+      <div class="fig-box">
+        <img src="assets/rulebook/fig13_air_scout_ambush.png?v=2.9" alt="空軍空襲轟炸、偵察兵佈哨踩敵與黑游擊隊隱密伏擊圖解" />
+        <div class="fig-cap">圖例十二：【6-2. 空軍空襲轟炸】運作機場 3 格半徑、【7-1. 偵察兵佈哨】2 格圈與【7-2. 黑游擊隊隱密伏擊】實景圖解</div>
+      </div>
+
       <h3>6.3 行動六之二【6-2. 空軍空襲轟炸】（國軍專屬判定表）</h3>
       <p><b>前置條件：</b>國軍主動權；目標必須為<b>已翻開暴露之紅軍真實縱隊</b>，且位於運作中五大機場 <b>3 格內之非山霧格</b>（濃霧停飛時禁用）。</p>
       <div class="formula-box">
@@ -1469,8 +1501,8 @@ HTML_CONTENT = f"""<!doctype html>
       <p>只有貨真價實的真實部隊才能正面交鋒！本遊戲的戰鬥並非簡單比大小，而是將戰場展開至<b>三區山地梯隊野戰板</b>（分為<b>遠區、近區、貼近區</b>），完整重現「中央軍遠距重火器壓制」與「紅軍搶進貼近白刃穿插」的不對稱山地野戰博弈！</p>
 
       <div class="fig-box">
-        <img src="assets/rulebook/fig07_mountain_battle_board.png?v=2.8" alt="三區山地梯隊野戰板、四段射程擲骰法與四大進階規則圖解" />
-        <div class="fig-cap">圖例八：三區山地梯隊野戰板、四段射程擲骰法（3 骰取低 2／正常 2 骰／3 骰取高 2）與完整戰鬥修正總覽</div>
+        <img src="assets/rulebook/fig07_mountain_battle_board.png?v=2.9" alt="三區山地梯隊野戰板、四段射程擲骰法與四大進階規則圖解" />
+        <div class="fig-cap">圖例十三：三區山地梯隊野戰板、四段射程擲骰法（3 骰取低 2／正常 2 骰／3 骰取高 2）與完整戰鬥修正總覽</div>
       </div>
 
       <h3>7.1 開戰資格、戰場輪次與開局掩護準備</h3>
@@ -1638,6 +1670,11 @@ HTML_CONTENT = f"""<!doctype html>
         <li><b>野戰結束流程</b>：一旦戰鬥因全殲、脫離或打滿最大輪次而結束，關閉野戰板返回大地圖，依序檢查：① 同色全揭清場；② 五大機場控制得分（若守軍清空且紅真身留駐）；③ 終局勝負條件。若尚未終局，一律進入<b>【爭奪主動權（爭權）】</b>！</li>
       </ul>
 
+      <div class="fig-box">
+        <img src="assets/rulebook/fig14_battle_worked_walkthrough.png?v=2.9" alt="遵義三區山地野戰一輪完整實戰拆解圖解" />
+        <div class="fig-cap">圖例十四：遵義三區山地野戰一輪完整實戰拆解（奇襲先攻 → 致命重創 → 手榴彈穿插 → 慢速先動與脫離／迴避撤退）</div>
+      </div>
+
       <div class="example-box">
         <div class="example-hdr">實戰算例：完整一輪三區山地野戰計算示範！</div>
         <b>戰況</b>：紅三軍團（彭德懷，戰術 ＋2，6 塊木塊，移動力 5）於平地 1708 遵義主動圍殲已暴露的中央第一縱隊（吳奇偉，戰術 ＋2，6 塊木塊，移動力 3）。無關隘、無碉堡。<br/>
@@ -1653,6 +1690,11 @@ HTML_CONTENT = f"""<!doctype html>
     <!-- ==================== 第八章 ==================== -->
     <section class="chapter" id="ch8">
       <h2 class="chap-hdr">第八章｜五大機場守軍、動態天象與將領通用規則</h2>
+
+      <div class="fig-box">
+        <img src="assets/rulebook/fig15_airbase_and_weather.png?v=2.9" alt="五大機場守軍攻堅留駐生命週期與雙骰動態山區天象圖解" />
+        <div class="fig-cap">圖例十五：五大機場預設藍守軍攻堅留駐癱瘓與復飛流程，以及自然雙 1 濃霧停飛／雙 6 赤水山洪動態天象圖解</div>
+      </div>
 
       <h3>8.1 五大史實機場預設藍軍守軍與留駐癱瘓規則</h3>
       <table class="rtbl">
@@ -1724,15 +1766,20 @@ HTML_CONTENT = f"""<!doctype html>
     <section class="chapter" id="ch10">
       <h2 class="chap-hdr">第十章｜新手上桌實戰演練：連續四動完整示範</h2>
 
-      <p>讀完前九章規則後，讓我們透過一段連貫的四動實戰推演，親眼看看<b>主動權、三步驟行軍、偵察兵、掃雷中計爭權、主動翻牌收空白與圍殲野戰</b>如何環環相扣！</p>
+      <p>讀完前九章規則後，讓我們透過一段連貫的四動實戰推演，搭配下方真實川黔版圖四連環實景圖解，親眼看看<b>主動權、三步驟行軍、偵察兵、掃雷中計爭權、主動翻牌收空白與隱匿佈霧</b>如何環環相扣！</p>
+
+      <div class="fig-box">
+        <img src="assets/rulebook/fig16_four_action_walkthrough.png?v=2.9" alt="新手上桌連續四動真實版圖實戰演練圖解" />
+        <div class="fig-cap">圖例十六：新手上桌連續四動真實版圖實戰演練（土城—茅台—魯班場—婁山關—遵義）</div>
+      </div>
 
       <div class="example-box">
         <div class="example-hdr">第一動｜紅方主動權：發動【2. 行軍移動】抽兵拆堆佯攻</div>
-        <b>盤面</b>：紅方握有主動權（失敗計數 0）。在 1507 茅台疊有 3 枚紅色問號（內含 8 塊的紅一軍團真身與 2 枚空白疑兵）；另在 1406 土城隱蔽著 1 支剛拆出、尚未暴露的 1 塊紅軍輕裝分隊（移動力高達 <b>7 點</b>！）。<br/>
+        <b>盤面</b>：紅方握有主動權（失敗計數 0）。在 1507 茅台疊有 3 枚紅色問號（內含 8 塊的紅一軍團真身與 2 枚空白疑兵）；另在 1505 土城隱蔽著 1 支剛拆出、尚未暴露的 1 塊紅軍輕裝分隊（移動力高達 <b>7 點</b>！）。<br/>
         <b>執行</b>：紅方發動【2. 行軍移動】——<br/>
         • <b>步驟一（宣告編隊）</b>：宣告尚未暴露的「1 塊紅軍輕裝分隊」，全體啟動的紅問號統一獲得 <b>7 點移動力</b>！<br/>
-        • <b>步驟二（勾選單位）</b>：紅方在 1507 茅台刻意<b>只勾選其中 2 枚問號</b>（1 枚留守原地演空城），並同時勾選 1406 土城的 1 枚問號。<br/>
-        • <b>步驟三（同格成疊、異格分走）</b>：茅台同時勾選的 2 枚綁成 1 疊，沿公路一舉推進至 1607 魯班場（沿路平地／變高程合計僅耗 2.5 點，仍保持雙問號護盾）；土城那 1 枚則獨立向北佯攻赤水渡口！<br/>
+        • <b>步驟二（勾選單位）</b>：紅方在 1507 茅台刻意<b>只勾選其中 2 枚問號</b>（1 枚留守原地演空城），並同時勾選 1505 土城的 1 枚問號。<br/>
+        • <b>步驟三（同格成疊、異格分走）</b>：茅台同時勾選的 2 枚綁成 1 疊，一舉推進至 1607 魯班場（仍保持雙問號護盾）；土城那 1 枚則獨立向北佯攻赤水渡口！<br/>
         <b>結尾</b>：行軍結束無條件<b>移交主動權給藍方</b>（失敗計數保持 0）！
       </div>
 
@@ -1748,7 +1795,7 @@ HTML_CONTENT = f"""<!doctype html>
       <div class="example-box">
         <div class="example-hdr">第四動｜紅方主動權：【9. 主動翻牌】＋【1. 隱匿佈霧】保權二連擊！</div>
         <b>盤面</b>：紅方剛搶回主動權，此時紅三軍團正於遵義城外處於明牌暴露狀態，且本隊空白儲備為 0，怕下拍遭國軍空襲與圍殲。<br/>
-        <b>紅方第 1 招（9. 主動翻牌）</b>：紅方挑選遠方 1406 土城的一枚閒置紅空白，向藍方公開翻開驗明為空白後撤離地圖，指定放入<b>紅三軍團本隊儲備欄（0/1 → 1/1）</b>——此為獨立行動，<b>保留主動權</b>！<br/>
+        <b>紅方第 1 招（9. 主動翻牌）</b>：紅方挑選遠方 1505 土城的一枚閒置紅空白，向藍方公開翻開驗明為空白後撤離地圖，指定放入<b>紅三軍團本隊儲備欄（0/1 → 1/1）</b>——此為獨立行動，<b>保留主動權</b>！<br/>
         <b>紅方第 2 招（1. 隱匿佈霧）</b>：紅方緊接對紅三軍團發動隱匿佈霧，將紅三軍團蓋回問號面並把剛剛充實的 1 枚本隊儲備空白一併投入該格洗混——同樣<b>保留主動權</b>！紅軍瞬間化霧隱身，接下來仍握有主動權可從容決定發動【2. 行軍移動】或反手偵查藍軍！
       </div>
     </section>

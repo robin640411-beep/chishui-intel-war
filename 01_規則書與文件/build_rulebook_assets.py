@@ -176,14 +176,14 @@ def draw_revealed_counter(img, cx, cy, size, color_key, portrait_file, name, cub
     r = size // 2
     rounded_rect(draw, [cx - r + 5, cy - r + 6, cx + r + 5, cy + r + 6], 16, fill=(40, 30, 20, 95))
     rounded_rect(draw, [cx - r, cy - r, cx + r, cy + r], 16, fill=fill, outline=glow or BRASS_LIGHT, width=6 if glow else 4)
-    p_sz = int(size * 0.62)
+    p_sz = int(size * 0.50)
     pr = load_portrait(portrait_file, p_sz)
     px = cx - p_sz // 2
-    py = cy - r + 8
+    py = cy - r + 6
     img.paste(pr, (px, py), pr)
     draw.rectangle([px, py, px + p_sz, py + p_sz], outline=BRASS_LIGHT, width=2)
-    text_center(draw, cx, cy + r - 30, name, F(max(15, int(size * 0.14)), True), ink)
-    text_center(draw, cx, cy + r - 12, cubes_txt, F(max(13, int(size * 0.12)), False), BRASS_LIGHT if color_key != "white" else (120, 74, 24))
+    text_center(draw, cx, cy + r - max(22, int(size * 0.27)), name, F(max(12, int(size * 0.14)), True), ink)
+    text_center(draw, cx, cy + r - max(9, int(size * 0.11)), cubes_txt, F(max(11, int(size * 0.12)), False), BRASS_LIGHT if color_key != "white" else (120, 74, 24))
 
 def draw_arrow(draw, x1, y1, x2, y2, fill=BRASS, width=7, head=18):
     draw.line([(x1, y1), (x2, y2)], fill=fill, width=width)
@@ -268,7 +268,7 @@ def make_fig02():
     img = Image.new("RGBA", (W, H), BG)
     draw = draw_header(
         img,
-        "圖例四｜地形高程、公路、六大江渡口、赤水河與史實機場實景圖解",
+        "圖例六｜地形高程、公路、六大江渡口、赤水河與史實機場實景圖解",
         "取自真實戰場版圖（土城—太平渡—婁山關—遵義—烏江渡—貴陽一線），呈現移動力消耗與關鍵地形標示"
     )
 
@@ -361,14 +361,14 @@ def make_fig02():
     print("Saved:", out)
 
 # ==============================================================================
-# 圖例三：全新三步驟行軍移動（正反分流・同格堆疊同走・抽兵拆堆）
+# 圖例三：全新三步驟行軍移動（正反分流·同格堆疊同走·抽兵拆堆）
 # ==============================================================================
 def make_fig03():
     W, H = 1800, 940
     img = Image.new("RGBA", (W, H), BG)
     draw = draw_header(
         img,
-        "圖例六｜全新三步驟【2. 行軍移動】：正反嚴格分流 · 同格堆疊同走 · 抽兵拆堆",
+        "圖例九｜全新三步驟【2. 行軍移動】：正反嚴格分流 · 同格堆疊同走 · 抽兵拆堆",
         "順序：① 宣告本次移動的編隊 → ② 勾選欲啟動的單位 → ③ 同格啟動必整疊同走、異格分別移動，走完移交主動權"
     )
 
@@ -474,7 +474,7 @@ def make_fig04():
     img = Image.new("RGBA", (W, H), BG)
     draw = draw_header(
         img,
-        "圖例七｜單格問號偵查修正階梯與實戰算例（統一目標：兩顆六面骰修正後 ≥ 9）",
+        "圖例十一｜單格問號偵查修正階梯與實戰算例（統一目標：兩顆六面骰修正後 ≥ 9）",
         "取消複雜接觸表！目標格內敵問號越少越容易識破、越多越難查穿（封頂 －3）；同格己方算子越多加值越高！"
     )
 
@@ -577,7 +577,7 @@ def make_fig05():
     img = Image.new("RGBA", (W, H), BG)
     draw = draw_header(
         img,
-        "圖例五｜同色全真身暴露清場、分隊空白儲備欄與【9. 主動翻牌】",
+        "圖例八｜同色全真身暴露清場、分隊空白儲備欄與【9. 主動翻牌】",
         "唯有「該顏色全部存活真身同時暴露」才清光該色空白（絕不波及異色）；蓋牌嚴格僅動用本隊儲備空白！"
     )
 
@@ -665,7 +665,7 @@ def make_fig06():
     img = Image.new("RGBA", (W, H), BG)
     draw = draw_header(
         img,
-        "圖例三｜非輪流【主動權】四種結尾機制總覽（無固定回合 · 保權連打與搶權博弈）",
+        "圖例四｜非輪流【主動權】四種結尾機制總覽（無固定回合 · 保權連打與搶權博弈）",
         "握有主動權者可連續執行行動，直到行動結尾觸發以下易手機制；務必分清「直接交權」「奪權」與「爭權」！"
     )
 
@@ -751,7 +751,7 @@ def make_fig07():
     img = Image.new("RGBA", (W, H), BG)
     draw = draw_header(
         img,
-        "圖例八｜【5. 圍殲交戰】三區山地梯隊野戰板、四段射程擲骰法與四大進階規則",
+        "圖例十三｜【5. 圍殲交戰】三區山地梯隊野戰板、四段射程擲骰法與四大進階規則",
         "限雙方皆為已翻開真身且同格始可開戰！每 1～3 塊編成 1 梯隊；四段射程決定擲骰方式，統一修正總和 ≥ 9 命中！"
     )
 
@@ -923,7 +923,7 @@ def make_fig08():
     img = Image.new("RGBA", (W, H), BG)
     draw = draw_header(
         img,
-        "圖例二｜全套實體戰場標記圖鑑、五大機場警備守軍與斷橋搶修機制",
+        "圖例三｜全套實體戰場標記圖鑑、五大機場警備守軍與斷橋搶修機制",
         "所有版圖與輔助標記均採高辨識專屬插畫呈現，一圖查清全部戰場功能"
     )
 
@@ -1050,6 +1050,949 @@ def make_fig08():
     img.convert("RGB").save(out, "PNG", optimize=True)
     print("Saved:", out)
 
+# ==============================================================================
+# 圖例二：遊戲怎麼進行？非輪流【主動權】完整循環圖解（fig09）
+# ==============================================================================
+def make_fig09():
+    W, H = 1800, 760
+    img = Image.new("RGBA", (W, H), BG)
+    draw = draw_header(
+        img,
+        "圖例二｜遊戲怎麼進行？非輪流【主動權】四步驟完整進行循環圖解",
+        "沒有固定回合、不是你一動我一動！整場對局繞著一枚「主動權」標記循環推進，直至達成終局勝利條件"
+    )
+
+    steps = [
+        ("步驟一｜開局鋪盤", (128, 86, 26), GOLD_BG,
+         ["1. 依劇本擺好標記與五大機場", "   預設藍軍守軍木塊（3或2塊）", "2. 雙方暗置四色問號牌洗混", "3. 【主動權】交劇本先手方", "   【失敗計數】歸零！"]),
+        ("步驟二｜主動方選動", RED, RED_BG,
+         ["握有【主動權】者自九大行動", "任選 1 項執行（或先開將領", "主動特技，多數保留主動權）：", "佈霧 / 行軍 / 整編 / 偵查", "圍殲 / 空軍 / 斥候 / 宣告 / 翻牌"]),
+        ("步驟三｜主動權結尾", BLUE, BLUE_BG,
+         ["依該行動結尾四選一判定：", "● 保權：免骰繼續步驟二連打", "● 移交：無條件換邊計數歸零", "● 奪權：敵選棄權領迴避或兩骰≥9", "● 爭權：強制單骰對拚平手原方勝"]),
+        ("步驟四｜檢核終局", GREEN, GREEN_BG,
+         ["隨時檢查以下任一終局條件：", "● 任一方存活縱隊歸零即結算", "● 雙方勝利分差達 8 分即完勝", "  （總隊數 9 支以上局為 10 分）", "未終局 → 回到步驟二續戰！"]),
+    ]
+    cw = 398
+    gap = 42
+    sx = 42
+    y0, y1 = 136, 620
+    im_init = load_marker("initiative.png", 68)
+    im_tally = load_marker("tally.png", 60)
+    im_ev = load_marker("evasive.png", 60)
+    im_vp = load_marker("vp_1.png", 66)
+
+    for i, (st_t, col, bgc, lines) in enumerate(steps):
+        x0 = sx + i * (cw + gap)
+        x1 = x0 + cw
+        rounded_rect(draw, [x0, y0, x1, y1], 14, fill=CARD, outline=col, width=3)
+        rounded_rect(draw, [x0 + 10, y0 + 10, x1 - 10, y0 + 62], 10, fill=col)
+        text_center(draw, (x0 + x1) // 2, y0 + 36, st_t, F(23, True), (255, 252, 245))
+
+        rounded_rect(draw, [x0 + 16, y0 + 76, x1 - 16, y0 + 216], 12, fill=bgc, outline=col, width=2)
+        cx, cy = (x0 + x1) // 2, y0 + 146
+        if i == 0:
+            draw_q_counter(img, cx - 104, cy, 78, "red")
+            draw_q_counter(img, cx - 22, cy, 78, "blue")
+            img.paste(im_init, (cx + 36, cy - 34), im_init)
+            img.paste(im_tally, (cx + 106, cy - 30), im_tally)
+        elif i == 1:
+            img.paste(im_init, (cx - 128, cy - 34), im_init)
+            draw_arrow(draw, cx - 50, cy, cx + 6, cy, fill=RED, width=7, head=16)
+            draw_q_counter(img, cx + 62, cy, 80, "red", "真·紅一", "林彪.webp")
+            rounded_rect(draw, [cx + 112, cy - 28, cx + 174, cy + 28], 8, fill=RED)
+            text_center(draw, cx + 143, cy, "9動", F(22, True), (255, 252, 245))
+        elif i == 2:
+            draw_die(draw, cx - 106, cy - 12, 52, 5, "red")
+            draw_die(draw, cx - 46, cy - 12, 52, 4, "blue")
+            img.paste(im_ev, (cx + 22, cy - 38), im_ev)
+            img.paste(im_tally, (cx + 96, cy - 38), im_tally)
+            text_center(draw, cx, cy + 44, "保權 / 移交 / 奪權 / 爭權", F(17, True), BLUE)
+        else:
+            img.paste(im_vp, (cx - 98, cy - 33), im_vp)
+            text_center(draw, cx + 38, cy - 12, "分差 ≥ 8 分", F(24, True), GREEN)
+            text_center(draw, cx + 38, cy + 24, "或一方全清退場", F(18, True), INK)
+
+        ty = y0 + 236
+        for ln in lines:
+            T(draw, (x0 + 20, ty), ln, F(18, False), INK)
+            ty += 38
+
+        if i < 3:
+            draw_arrow(draw, x1 + 4, (y0 + y1) // 2, x1 + gap - 4, (y0 + y1) // 2, fill=BRASS, width=9, head=20)
+
+    # Return loop arrow from Step 4 back to Step 2
+    loop_y = 668
+    sx_s4 = sx + 3 * (cw + gap) + cw // 2
+    sx_s2 = sx + 1 * (cw + gap) + cw // 2
+    draw.line([(sx_s4, y1), (sx_s4, loop_y), (sx_s2, loop_y)], fill=BRASS, width=7)
+    draw_arrow(draw, sx_s2, loop_y, sx_s2, y1 + 4, fill=BRASS, width=7, head=18)
+    rounded_rect(draw, [(sx_s2 + sx_s4) // 2 - 270, loop_y - 22, (sx_s2 + sx_s4) // 2 + 270, loop_y + 22], 10, fill=(44, 31, 20), outline=BRASS, width=2)
+    text_center(draw, (sx_s2 + sx_s4) // 2, loop_y, "未達終局 → 由目前握有【主動權】者緊接執行下一動！", F(19, True), (252, 226, 168))
+
+    rounded_rect(draw, [42, 702, W - 42, 738], 8, fill=GOLD_BG, outline=BRASS, width=2)
+    text_center(draw, W // 2, 720, "提示：主動權每換邊一次，黔北濃霧自動放晴；累計換邊每滿 3 輪，紅軍中樞自動重整 1 次【二局破密】！", F(18, True), INK)
+
+    out = os.path.join(OUT_DIR, "fig09_game_loop_flow.png")
+    img.convert("RGB").save(out, "PNG", optimize=True)
+    print("Saved:", out)
+
+# ==============================================================================
+# 圖例五：奪權放棄、山霧耗迴避衝 9 與爭權平手實戰擲骰示範（fig10）
+# ==============================================================================
+def make_fig10():
+    W, H = 1800, 740
+    img = Image.new("RGBA", (W, H), BG)
+    draw = draw_header(
+        img,
+        "圖例五｜【主動權】三組實戰擲骰示範：放棄領迴避 · 山霧耗迴避奪權 · 爭權平手保權",
+        "看懂失敗計數與迴避標記（普通 ＋1 ／ 山霧格 ＋2）如何在奪權與爭權瞬間左右戰場節奏！"
+    )
+
+    pw = 556
+    gap = 28
+    pxs = [38, 38 + pw + gap, 38 + 2 * (pw + gap)]
+    y0, y1 = 134, 712
+    im_ev = load_marker("evasive.png", 68)
+    im_ta = load_marker("tally.png", 62)
+    im_init = load_marker("initiative.png", 66)
+
+    # Panel 1: Decline SI -> +1 Evasive
+    x0, x1 = pxs[0], pxs[0] + pw
+    rounded_rect(draw, [x0, y0, x1, y1], 14, fill=CARD, outline=(166, 108, 16), width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x1 - 10, y0 + 62], 10, fill=(166, 108, 16))
+    text_center(draw, (x0 + x1) // 2, y0 + 36, "示範甲｜奪權時選擇「放棄奪權」", F(22, True), (255, 252, 245))
+    rounded_rect(draw, [x0 + 20, y0 + 80, x1 - 20, y0 + 276], 12, fill=GOLD_BG, outline=BRASS, width=2)
+    text_center(draw, (x0 + x1) // 2, y0 + 108, "失敗計數 ＝ 0（奪權成功率偏低僅 27.8%）", F(18, True), INK)
+    img.paste(im_ta, (x0 + 86, y0 + 146), im_ta)
+    text_center(draw, x0 + 117, y0 + 228, "計數 0", F(16, True), MUTED)
+    draw_arrow(draw, x0 + 178, y0 + 178, x0 + 286, y0 + 178, fill=(166, 108, 16), width=8, head=18)
+    text_center(draw, x0 + 232, y0 + 150, "放棄不骰", F(16, True), (150, 92, 12))
+    img.paste(im_ev, (x0 + 318, y0 + 144), im_ev)
+    text_center(draw, x0 + 352, y0 + 228, "實領 ＋1 迴避", F(17, True), GREEN)
+    draw_q_counter(img, x0 + 462, y0 + 178, 86, "red", "真·紅一", "林彪.webp")
+    lines1 = [
+        "● 情境：藍方偵查擲出 7 點掛情報，輪到紅方奪權。",
+        "● 紅方見失敗計數為 0，選擇「放棄奪權」穩拿資源！",
+        "● 結果：紅一軍團獲得 ＋1 枚【迴避機動】標記；",
+        "  失敗計數維持 0 不變；藍方繼續保留主動權。",
+        "★ 戰術價值：這枚迴避日後進山霧格能換 ＋2 奪權，",
+        "  或在遭圍殲時免骰撤離，絕非白白讓權！",
+    ]
+    ty = y0 + 298
+    for ln in lines1:
+        T(draw, (x0 + 22, ty), ln, F(17, False), INK)
+        ty += 42
+
+    # Panel 2: Spend Fog Evasive (+2) + Tally (+1) to reach 9!
+    x0, x1 = pxs[1], pxs[1] + pw
+    rounded_rect(draw, [x0, y0, x1, y1], 14, fill=CARD, outline=RED, width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x1 - 10, y0 + 62], 10, fill=RED)
+    text_center(draw, (x0 + x1) // 2, y0 + 36, "示範乙｜山霧耗迴避（＋2）強行奪權翻盤！", F(21, True), (255, 252, 245))
+    rounded_rect(draw, [x0 + 20, y0 + 80, x1 - 20, y0 + 276], 12, fill=RED_BG, outline=RED, width=2)
+    draw_die(draw, x0 + 82, y0 + 150, 60, 2, "red")
+    text_center(draw, x0 + 132, y0 + 150, "＋", F(26, True), INK)
+    draw_die(draw, x0 + 182, y0 + 150, 60, 4, "blue")
+    text_center(draw, x0 + 240, y0 + 150, "＋", F(26, True), INK)
+    img.paste(im_ta, (x0 + 266, y0 + 118), im_ta)
+    text_center(draw, x0 + 297, y0 + 196, "計數＋1", F(15, True), RED)
+    text_center(draw, x0 + 348, y0 + 150, "＋", F(26, True), INK)
+    img.paste(im_ev, (x0 + 372, y0 + 116), im_ev)
+    text_center(draw, x0 + 406, y0 + 196, "山霧＋2", F(15, True), BLUE)
+    text_center(draw, x0 + 492, y0 + 150, "＝ 9！", F(32, True, True), RED)
+    rounded_rect(draw, [x0 + 40, y0 + 224, x1 - 40, y0 + 264], 8, fill=RED)
+    text_center(draw, (x0 + x1) // 2, y0 + 244, "2 ＋ 4 ＋ 1 ＋ 2 ＝ 9（≥ 9）→ 奪權成功、計數歸零！", F(18, True), (255, 250, 240))
+    lines2 = [
+        "● 情境：藍方再次偵查撲空，失敗計數先由 0 升至 1。",
+        "● 紅方持有剛才那枚迴避（且紅一軍團正位於山霧格），",
+        "  決心消耗該枚迴避（山霧格翻倍為 ＋2！）發動奪權！",
+        "● 擲出 2＋4＝6，加上計數 1 與山霧迴避 2 ＝ 9！",
+        "★ 結果：紅方當場搶走【主動權】，失敗計數立即歸零，",
+        "  （若場上原有黔北濃霧停飛亦同步放晴！）",
+    ]
+    ty = y0 + 298
+    for ln in lines2:
+        T(draw, (x0 + 22, ty), ln, F(17, False), INK)
+        ty += 42
+
+    # Panel 3: VforI Tie -> Active Side Keeps!
+    x0, x1 = pxs[2], pxs[2] + pw
+    rounded_rect(draw, [x0, y0, x1, y1], 14, fill=CARD, outline=BLUE, width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x1 - 10, y0 + 62], 10, fill=BLUE)
+    text_center(draw, (x0 + x1) // 2, y0 + 36, "示範丙｜爭權強制對拚（平手原方保權！）", F(21, True), (255, 252, 245))
+    rounded_rect(draw, [x0 + 20, y0 + 80, x1 - 20, y0 + 276], 12, fill=BLUE_BG, outline=BLUE, width=2)
+    text_center(draw, x0 + 130, y0 + 106, "主動方（紅）", F(18, True), RED)
+    draw_die(draw, x0 + 130, y0 + 158, 66, 5, "red")
+    text_center(draw, x0 + 130, y0 + 210, "點數 ＝ 5", F(19, True), RED)
+    text_center(draw, (x0 + x1) // 2, y0 + 158, "平手！", F(28, True, True), BLUE)
+    text_center(draw, x0 + 426, y0 + 106, "非主動方（藍）", F(18, True), BLUE)
+    draw_die(draw, x0 + 382, y0 + 158, 66, 4, "blue")
+    text_center(draw, x0 + 448, y0 + 158, "＋1＝5", F(24, True), BLUE)
+    text_center(draw, x0 + 426, y0 + 210, "（藍骰 4 ＋ 計數 1）", F(15, False), MUTED)
+    rounded_rect(draw, [x0 + 40, y0 + 228, x1 - 40, y0 + 266], 8, fill=BLUE)
+    text_center(draw, (x0 + x1) // 2, y0 + 247, "須「嚴格大於」始搶權 → 平手由紅方穩保主動權！", F(18, True), (255, 250, 240))
+    lines3 = [
+        "● 情境：紅方執行【3-1. 拆分縱隊】強制進入爭權",
+        "  （目前失敗計數 1；爭權禁止藍方改領迴避！）。",
+        "● 紅方擲紅骰 5、藍方擲藍骰 4 加計數 1 ＝ 5。",
+        "● 雙方 5 比 5 平手 → 原主動方（紅方）保權成功，",
+        "  且【失敗計數】由 1 升至 2！",
+        "★ 紅方隨即趁熱連打【1. 隱匿佈霧】將分兵蓋回問號！",
+    ]
+    ty = y0 + 298
+    for ln in lines3:
+        T(draw, (x0 + 22, ty), ln, F(17, False), INK)
+        ty += 42
+
+    out = os.path.join(OUT_DIR, "fig10_initiative_examples.png")
+    img.convert("RGB").save(out, "PNG", optimize=True)
+    print("Saved:", out)
+
+# ==============================================================================
+# 圖例七：逐步六角格移動耗費（0.5/1/2）、六大江禁越與赤水河無橋涉水單骰（fig11）
+# ==============================================================================
+def make_fig11():
+    W, H = 1800, 960
+    img = Image.new("RGBA", (W, H), BG)
+    draw = draw_header(
+        img,
+        "圖例七｜逐步六角格移動耗費（0.5 ／ 1 ／ 2 點）、六大江禁越與赤水河無橋涉水示範",
+        "取自真實川黔版圖（古藺—茅台—打鼓新場—婁山關—遵義—烏江渡—息烽），標示每一步精確耗點與涉水單骰！"
+    )
+
+    # Left: Real Map Crop (x: 4920..6820, y: 2480..4480)
+    bx, by, bw, bh = 34, 132, 1020, 796
+    src_w, src_h = 2020, int(2020 * (bh / bw))  # ~1576
+    sx0, sy0 = 4920, 2680
+    crop = crop_map_svg_box(sx0, sy0, sx0 + src_w, sy0 + src_h, bw, bh)
+    img.paste(crop, (bx, by))
+    rounded_rect(draw, [bx, by, bx + bw, by + bh], 10, fill=None, outline=BRASS, width=4)
+
+    def m2p(mx, my):
+        return (int(bx + (mx - sx0) * (bw / src_w)), int(by + (my - sy0) * (bh / src_h)))
+
+    def badge_on_edge(p1, p2, label, bg_col, offset=(0, 0)):
+        mx = (p1[0] + p2[0]) // 2 + offset[0]
+        my = (p1[1] + p2[1]) // 2 + offset[1]
+        draw_arrow(draw, p1[0], p1[1], p2[0], p2[1], fill=bg_col, width=7, head=18)
+        tw = max(72, len(label) * 18 + 20)
+        rounded_rect(draw, [mx - tw // 2, my - 18, mx + tw // 2, my + 18], 8, fill=bg_col, outline=(255, 248, 232), width=2)
+        text_center(draw, mx, my, label, F(17, True), (255, 252, 245))
+
+    p_1707 = m2p(6399, 2991)  # 婁山關 L2
+    p_1708 = m2p(6399, 3405)  # 遵義 L2
+    p_1709 = m2p(6399, 3818)  # 息烽 L2
+    p_1710 = m2p(6399, 4231)  # 1710 L3 (slightly clipped bottom -> clamp)
+    p_1608 = m2p(6041, 3611)  # 1608 L2
+    p_1507 = m2p(5683, 2991)  # 茅台 L2
+    p_1508 = m2p(5683, 3405)  # 打鼓新場 L3
+    p_1406 = m2p(5325, 2785)  # 古藺 L2
+    p_1407 = m2p(5325, 3198)  # 1407 L2 (unbridged Chishui!)
+
+    # Path A (Highway + Wujiang bridge): 1707 -> 1708 (0.5) -> 1709 (1 bridge) -> 1710 (1 hwy uphill)
+    badge_on_edge((p_1707[0], p_1707[1] + 24), (p_1708[0], p_1708[1] - 24), "公路平地 0.5", GREEN, (78, 0))
+    badge_on_edge((p_1708[0], p_1708[1] + 24), (p_1709[0], p_1709[1] - 24), "烏江渡橋 1", BLUE, (76, 0))
+    # Impassable Wujiang 1608 -> 1709
+    draw.line([p_1608, p_1709], fill=RED, width=6)
+    mx_i, my_i = (p_1608[0] + p_1709[0]) // 2, (p_1608[1] + p_1709[1]) // 2
+    rounded_rect(draw, [mx_i - 64, my_i - 18, mx_i + 64, my_i + 18], 8, fill=RED, outline=(255, 248, 232), width=2)
+    text_center(draw, mx_i, my_i, "× 大江禁越", F(16, True), (255, 252, 245))
+
+    # Path B (Off-road elevation change): 1507 (L2) -> 1508 (L3) = 2 (Black/Sec = 1!)
+    badge_on_edge((p_1507[0], p_1507[1] + 24), (p_1508[0], p_1508[1] - 24), "無路變高 2", (166, 98, 16), (72, 0))
+
+    # Path C (Unbridged Chishui River): 1406 -> 1407
+    badge_on_edge((p_1406[0], p_1406[1] + 24), (p_1407[0], p_1407[1] - 24), "無橋涉水擲骰", RED, (-82, 0))
+
+    # Scout & Militia pass-through markers
+    sc_k = load_marker("scout_kmt.png", 52)
+    img.paste(sc_k, (p_1608[0] - 26, p_1608[1] - 26), sc_k)
+    rounded_rect(draw, [p_1608[0] - 74, p_1608[1] - 60, p_1608[0] + 74, p_1608[1] - 32], 6, fill=BLUE, outline=BRASS_LIGHT, width=2)
+    text_center(draw, p_1608[0], p_1608[1] - 46, "踩入即掛情報！", F(15, True), (255, 250, 240))
+
+    draw_q_counter(img, p_1406[0], p_1406[1] - 10, 56, "red")
+    draw_q_counter(img, p_1707[0], p_1707[1] - 10, 56, "red")
+    draw_q_counter(img, p_1507[0], p_1507[1] - 10, 56, "black")
+
+    # Right Side: Step-by-Step Worked Examples
+    rx0, rx1 = 1078, 1766
+    # Box 1: Step Cost Legend
+    rounded_rect(draw, [rx0, 132, rx1, 412], 14, fill=CARD, outline=GREEN, width=3)
+    rounded_rect(draw, [rx0 + 10, 142, rx1 - 10, 190], 8, fill=GREEN)
+    text_center(draw, (rx0 + rx1) // 2, 166, "一、地圖四種典型步進耗點解析", F(21, True), (255, 252, 245))
+    c_lines = [
+        ("● 婁山關(2級) → 遵義(2級) 沿公路：", "同高程平地沿路僅耗 0.5 點！", GREEN),
+        ("● 遵義(2級) → 息烽(2級) 經烏江渡：", "完好橋渡一律固定 1 點！", BLUE),
+        ("● 茅台(2級) → 打鼓新場(3級) 無公路：", "高低差無路耗 2 點（黑游擊 1 點）！", (156, 92, 12)),
+        ("● 1608 → 息烽 烏江無橋河段：", "六大江無橋雙方嚴禁跨越（紅叉）！", RED),
+    ]
+    cy = 210
+    for k, v, col in c_lines:
+        T(draw, (rx0 + 20, cy), k, F(17, True), INK)
+        T(draw, (rx0 + 40, cy + 24), v, F(17, True), col)
+        cy += 48
+
+    # Box 2: Chishui Unbridged 1d6 Exact Calculation!
+    rounded_rect(draw, [rx0, 430, rx1, 774], 14, fill=CARD, outline=RED, width=3)
+    rounded_rect(draw, [rx0 + 10, 440, rx1 - 10, 488], 8, fill=RED)
+    text_center(draw, (rx0 + rx1) // 2, 464, "二、赤水河無橋涉水單骰判定（古藺 → 1407）", F(20, True), (255, 252, 245))
+    T(draw, (rx0 + 20, 502), "假設紅軍宣告 5 點移動力，已先行軍耗 2 點，今欲涉水：", F(17, True), INK)
+
+    # Sub-case A: Roll 2 -> blocked!
+    rounded_rect(draw, [rx0 + 20, 540, rx1 - 20, 646], 10, fill=RED_BG, outline=RED, width=2)
+    draw_die(draw, rx0 + 68, 593, 56, 2, "red")
+    T(draw, (rx0 + 114, 554), "情況甲｜涉水擲出 2 點（上限縮為 2！）", F(18, True), RED)
+    T(draw, (rx0 + 114, 584), "原本已耗 2 點 ＋ 涉水步 1 點 ＝ 3 ＞ 上限 2！", F(17, False), INK)
+    T(draw, (rx0 + 114, 614), "→ 河水湍急超支，本步涉水遭阻擋無法渡河！", F(17, True), RED)
+
+    # Sub-case B: Roll 6 -> capped at original 5, succeeds!
+    rounded_rect(draw, [rx0 + 20, 658, rx1 - 20, 760], 10, fill=GREEN_BG, outline=GREEN, width=2)
+    draw_die(draw, rx0 + 68, 709, 56, 6, "red")
+    T(draw, (rx0 + 114, 670), "情況乙｜涉水擲出 6 點（取較小值，上限仍為 5！）", F(18, True), GREEN)
+    T(draw, (rx0 + 114, 700), "已耗 2 ＋ 涉水步 1 ＝ 3 ≤ 5，成功涉渡至 1407，", F(17, False), INK)
+    T(draw, (rx0 + 114, 728), "尚餘 2 點移動力可繼續往前推進！（山洪時單骰 －1）", F(17, True), GREEN)
+
+    # Box 3: Pass-through intel
+    rounded_rect(draw, [rx0, 792, rx1, 928], 14, fill=GOLD_BG, outline=BRASS, width=3)
+    T(draw, (rx0 + 20, 808), "三、行軍過境自動掛上【情報】標記", F(20, True), INK)
+    im_int = load_marker("intel.png", 56)
+    img.paste(im_int, (rx0 + 24, 846), im_int)
+    T(draw, (rx0 + 96, 848), "任何未翻開問號踏入（含路過或停留）敵方偵察兵格，", F(17, False), INK)
+    T(draw, (rx0 + 96, 880), "或紅問號踏入民團格，確認移動後立即自動掛【情報】！", F(17, True), RED)
+
+    out = os.path.join(OUT_DIR, "fig11_hex_movement_and_chishui.png")
+    img.convert("RGB").save(out, "PNG", optimize=True)
+    print("Saved:", out)
+
+# ==============================================================================
+# 圖例十：整編分兵高速傘、奇襲奪船、浮橋築碉與亮牌突圍阻截（fig12）
+# ==============================================================================
+def make_fig12():
+    W, H = 1800, 960
+    img = Image.new("RGBA", (W, H), BG)
+    draw = draw_header(
+        img,
+        "圖例十｜【3. 整編／會合】核心工程分合與【8. 亮牌宣告戰略突圍】圖解",
+        "四大關鍵戰略操作一圖看懂：拆 1 塊撐起高速傘 · 封江奪船修正 · 浮橋與碉堡上限 · 藍方奪權阻截突圍"
+    )
+
+    # 2x2 Quadrant Layout
+    qw, qh = 852, 392
+    qgap_x, qgap_y = 28, 24
+    qx = [34, 34 + qw + qgap_x]
+    qy = [132, 132 + qh + qgap_y]
+
+    # Q1: Split 1 cube -> High-speed umbrella & Collapse
+    x0, y0 = qx[0], qy[0]
+    x1, y1 = x0 + qw, y0 + qh
+    rounded_rect(draw, [x0, y0, x1, y1], 14, fill=CARD, outline=RED, width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x1 - 10, y0 + 58], 8, fill=RED)
+    text_center(draw, (x0 + x1) // 2, y0 + 34, "一、【3-1. 拆分縱隊】拆 1 塊撐起 7 點高速傘（結尾：爭權）", F(20, True), (255, 252, 245))
+    draw_revealed_counter(img, x0 + 96, y0 + 148, 100, "red", "林彪.webp", "紅一主力", "8塊 · 移4")
+    draw_arrow(draw, x0 + 156, y0 + 148, x0 + 236, y0 + 148, fill=RED, width=8, head=18)
+    text_center(draw, x0 + 196, y0 + 122, "拆出 1 塊", F(16, True), RED)
+    draw_revealed_counter(img, x0 + 306, y0 + 148, 96, "red", "林彪.webp", "紅一主力", "7塊 · 移4")
+    draw_revealed_counter(img, x0 + 422, y0 + 148, 96, "red", "羅炳輝.webp", "輕裝支隊", "1塊 · 移7!")
+    rounded_rect(draw, [x0 + 492, y0 + 86, x1 - 20, y0 + 210], 10, fill=GREEN_BG, outline=GREEN, width=2)
+    T(draw, (x0 + 508, y0 + 98), "★ 保權後蓋回問號：", F(18, True), GREEN)
+    T(draw, (x0 + 508, y0 + 130), "● 新隊滿額 ＋3 問號！", F(17, False), INK)
+    T(draw, (x0 + 508, y0 + 160), "● 全圖紅問號皆可宣告借用", F(17, True), RED)
+    T(draw, (x0 + 508, y0 + 186), "  它驚人的 7 點高速移動力！", F(17, True), RED)
+    rounded_rect(draw, [x0 + 22, y0 + 230, x1 - 22, y1 - 18], 10, fill=RED_BG, outline=RED, width=2)
+    T(draw, (x0 + 38, y0 + 244), "【注意】 計畫翻車警告：若藍軍識破並掀開這支 1 塊輕裝支隊真身 →", F(18, True), RED)
+    T(draw, (x0 + 38, y0 + 278), "剩餘紅問號立刻失去宣告 7 點高速之資格，被迫退回主力 4 點慢速，全線節奏遭拖慢！", F(17, False), INK)
+    T(draw, (x0 + 38, y0 + 314), "（受編制上限約束：紅正規限 5 支、黑游擊限 2、藍中央限 3、白軍閥保安合限 6、單方總上限 8 支）", F(15, False), MUTED)
+
+    # Q2: Action 3-3 Seize Boats on ★ Breakout Ferry
+    x0, y0 = qx[1], qy[0]
+    x1, y1 = x0 + qw, y0 + qh
+    rounded_rect(draw, [x0, y0, x1, y1], 14, fill=CARD, outline=BLUE, width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x1 - 10, y0 + 58], 8, fill=BLUE)
+    text_center(draw, (x0 + x1) // 2, y0 + 34, "二、【3-3. 奇襲奪船】★封江渡口奪船修正（成奪權／敗交權）", F(20, True), (255, 252, 245))
+    # Crop Hejiang ferry (1403-1404)
+    hcrop = crop_map_svg_box(5325 - 420, 1751 - 310, 5325 + 420, 1751 + 310, 268, 200)
+    img.paste(hcrop, (x0 + 22, y0 + 76))
+    rounded_rect(draw, [x0 + 22, y0 + 76, x0 + 290, y0 + 276], 8, fill=None, outline=BLUE, width=3)
+    im_boat = load_marker("boats.png", 64)
+    im_mil = load_marker("militia.png", 56)
+    img.paste(im_boat, (x0 + 124, y0 + 144), im_boat)
+    img.paste(im_mil, (x0 + 216, y0 + 96), im_mil)
+    T(draw, (x0 + 312, y0 + 82), "紅軍於★封江渡口亮牌擲紅藍兩骰：", F(19, True), INK)
+    draw_die(draw, x0 + 346, y0 + 144, 52, 4, "red")
+    text_center(draw, x0 + 388, y0 + 144, "＋", F(24, True), INK)
+    draw_die(draw, x0 + 430, y0 + 144, 52, 3, "blue")
+    T(draw, (x0 + 474, y0 + 126), "＋ 修正 ≥ 6 成功！", F(22, True), GREEN)
+    b_mods = [
+        "● 先鋒名將（林彪／羅炳輝／陳賡）：＋1",
+        "● 兩岸任一格有【民團封鎖】：－1",
+        "● 兩岸駐有國軍江防（潘佐／廖澤）：－2",
+        "★ 達 6 擺放【已奪渡船】對手奪權；≤ 5 移交主動權！",
+    ]
+    by_t = y0 + 190
+    for ln in b_mods:
+        T(draw, (x0 + 312, by_t), ln, F(17, False), INK)
+        by_t += 34
+    rounded_rect(draw, [x0 + 22, y0 + 330, x1 - 22, y1 - 16], 8, fill=BLUE_BG, outline=BLUE, width=2)
+    text_center(draw, (x0 + x1) // 2, y0 + 353, "註：陳賡【奇襲奪船】特技自動成功兼清民團且保留主動權！若渡口遭斷橋須先搶修！", F(16, True), BLUE)
+
+    # Q3: Pontoon (cap 3) & Pillbox (cap 6)
+    x0, y0 = qx[0], qy[1]
+    x1, y1 = x0 + qw, y0 + qh
+    rounded_rect(draw, [x0, y0, x1, y1], 14, fill=CARD, outline=GREEN, width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x1 - 10, y0 + 58], 8, fill=GREEN)
+    text_center(draw, (x0 + x1) // 2, y0 + 34, "三、【3-7. 臨時浮橋（限 3）】＆【3-8. 永久碉堡（限 6）】", F(20, True), (255, 252, 245))
+    rounded_rect(draw, [x0 + 20, y0 + 76, x0 + 416, y1 - 18], 12, fill=RED_BG, outline=RED, width=2)
+    text_center(draw, x0 + 218, y0 + 102, "紅軍工兵臨時浮橋（上限 3 座）", F(19, True), RED)
+    rounded_rect(draw, [x0 + 128, y0 + 128, x0 + 308, y0 + 184], 10, fill=(214, 174, 112), outline=(124, 78, 24), width=3)
+    text_center(draw, x0 + 218, y0 + 156, "工兵浮橋（固定 1 點）", F(17, True), (58, 32, 8))
+    p_l = ["● 紅軍亮牌架於無橋赤水河段（奪權）", "● 跨此處免擲單骰，固定耗 1 點！", "● 拆除保權；藍真身獨駐自動焚毀；", "  擲出自然雙 6 山洪自動沖毀 1 座！"]
+    py_t = y0 + 204
+    for ln in p_l:
+        T(draw, (x0 + 34, py_t), ln, F(16, False), INK)
+        py_t += 38
+
+    rounded_rect(draw, [x0 + 436, y0 + 76, x1 - 20, y1 - 18], 12, fill=BLUE_BG, outline=BLUE, width=2)
+    text_center(draw, x0 + 634, y0 + 102, "國軍永久碉堡群（上限 6 處）", F(19, True), BLUE)
+    im_fort = load_marker("fort.png", 66)
+    img.paste(im_fort, (x0 + 601, y0 + 122), im_fort)
+    f_l = ["● 藍軍亮牌築於無紅軍城鎮或關隘（奪權）", "● 國軍於此野戰首輪額外掩護 －1！", "● 全圖達第 2 / 4 / 6 處各 ＋1 勝利分！", "● 紅軍明牌真身單獨進駐立即平毀！"]
+    py_t = y0 + 204
+    for ln in f_l:
+        T(draw, (x0 + 450, py_t), ln, F(16, False), INK)
+        py_t += 38
+
+    # Q4: Action 8 Declare Strategic Breakout vs SI Interception!
+    x0, y0 = qx[1], qy[1]
+    x1, y1 = x0 + qw, y0 + qh
+    rounded_rect(draw, [x0, y0, x1, y1], 14, fill=CARD, outline=(166, 108, 16), width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x1 - 10, y0 + 58], 8, fill=(166, 108, 16))
+    text_center(draw, (x0 + x1) // 2, y0 + 34, "四、【8. 亮牌宣告戰略突圍】藍方先行奪權阻截流程", F(20, True), (255, 252, 245))
+    draw_revealed_counter(img, x0 + 96, y0 + 168, 100, "red", "毛澤東.webp", "紅軍主力", "無敵突圍格")
+    draw_arrow(draw, x0 + 156, y0 + 168, x0 + 244, y0 + 168, fill=(166, 108, 16), width=8, head=18)
+    rounded_rect(draw, [x0 + 252, y0 + 104, x0 + 448, y0 + 232], 12, fill=GOLD_BG, outline=BRASS, width=3)
+    text_center(draw, x0 + 350, y0 + 130, "藍方先行【奪權】", F(19, True), INK)
+    draw_die(draw, x0 + 318, y0 + 186, 48, 5, "red")
+    draw_die(draw, x0 + 382, y0 + 186, 48, 4, "blue")
+    draw_arrow(draw, x0 + 454, y0 + 138, x0 + 528, y0 + 114, fill=BLUE, width=7, head=16)
+    draw_arrow(draw, x0 + 454, y0 + 196, x0 + 528, y0 + 220, fill=RED, width=7, head=16)
+
+    rounded_rect(draw, [x0 + 536, y0 + 76, x1 - 20, y0 + 166], 10, fill=BLUE_BG, outline=BLUE, width=2)
+    T(draw, (x0 + 550, y0 + 88), "藍方奪權成功（≥ 9）", F(18, True), BLUE)
+    T(draw, (x0 + 550, y0 + 116), "當場阻截！紅軍留原地，", F(16, False), INK)
+    T(draw, (x0 + 550, y0 + 140), "藍方獲 ＋2 分並接管主動權！", F(16, True), BLUE)
+
+    rounded_rect(draw, [x0 + 536, y0 + 178, x1 - 20, y0 + 272], 10, fill=RED_BG, outline=RED, width=2)
+    T(draw, (x0 + 550, y0 + 190), "藍方放棄 或 奪權失敗（≤ 8）", F(18, True), RED)
+    T(draw, (x0 + 550, y0 + 218), "紅軍突圍成功離場退幕，", F(16, False), INK)
+    T(draw, (x0 + 550, y0 + 242), "立即獲 ＋3 分（小局 ＋4 分）！", F(16, True), RED)
+
+    rounded_rect(draw, [x0 + 22, y0 + 294, x1 - 22, y1 - 16], 10, fill=GOLD_BG, outline=BRASS, width=2)
+    text_center(draw, (x0 + x1) // 2, y0 + 322, "突圍三大前提：① 達劇本最低會合數 ② 抵指定突圍格 ③ 該格完全無藍方真身與藍方問號！", F(17, True), INK)
+    text_center(draw, (x0 + x1) // 2, y0 + 354, "（另：會合點 ＋2 分、戰略重鎮 ＋2 分、動態任務 ＋3 分，皆於亮牌得分後觸發對手奪權）", F(15, False), MUTED)
+
+    out = os.path.join(OUT_DIR, "fig12_reorg_split_boats_works.png")
+    img.convert("RGB").save(out, "PNG", optimize=True)
+    print("Saved:", out)
+
+# ==============================================================================
+# 圖例十二：空軍 3 格空襲、偵察兵 2 格佈哨踩敵與黑游擊高山伏擊（fig13）
+# ==============================================================================
+def make_fig13():
+    W, H = 1800, 860
+    img = Image.new("RGBA", (W, H), BG)
+    draw = draw_header(
+        img,
+        "圖例十二｜【6-2. 空軍空襲轟炸】、【7-1. 偵察兵佈哨】與【7-2. 黑游擊隊隱密伏擊】圖解",
+        "除三張偵查表外，掌握機場 3 格空中打擊、2 格斥候佈哨掛情報，以及游擊隊暗處伏擊的完整條件與算式！"
+    )
+
+    pw = 556
+    gap = 28
+    pxs = [38, 38 + pw + gap, 38 + 2 * (pw + gap)]
+    y0, y1 = 134, 828
+
+    # Panel 1: Airbase 3-hex Air Strike on real map around Guiyang (1610)
+    x0, x1 = pxs[0], pxs[0] + pw
+    rounded_rect(draw, [x0, y0, x1, y1], 14, fill=CARD, outline=BLUE, width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x1 - 10, y0 + 60], 8, fill=BLUE)
+    text_center(draw, (x0 + x1) // 2, y0 + 35, "一、【6-2. 空軍空襲轟炸】（藍專屬 · 紅奪權）", F(20, True), (255, 252, 245))
+    acrop = crop_map_svg_box(6041 - 920, 4120 - 560, 6041 + 920, 4120 + 560, pw - 40, 310)
+    acrop_draw = ImageDraw.Draw(acrop)
+    cgx = (pw - 40) // 2
+    cgy = int((4438 - (4120 - 560)) / 1120 * 310)
+    acrop_draw.ellipse([cgx - 148, cgy - 148, cgx + 148, cgy + 148], outline=(62, 134, 224), width=5)
+    img.paste(acrop, (x0 + 20, y0 + 74))
+    rounded_rect(draw, [x0 + 20, y0 + 74, x1 - 20, y0 + 384], 8, fill=None, outline=BLUE, width=3)
+    gx = x0 + 20 + cgx
+    gy = y0 + 74 + cgy
+    im_air = load_marker("air_recon.png", 54)
+    img.paste(im_air, (gx - 27, gy - 27), im_air)
+    # Target revealed red unit at 1708 / 1709 inside 3 hexes
+    tx_a, ty_a = gx + 96, gy - 88
+    draw_revealed_counter(img, tx_a, ty_a, 78, "red", "林彪.webp", "暴露紅軍", "7塊")
+    draw_arrow(draw, gx + 20, gy - 20, tx_a - 36, ty_a + 24, fill=RED, width=6, head=15)
+    rounded_rect(draw, [x0 + 30, y0 + 84, x0 + 258, y0 + 120], 6, fill=(24, 52, 96), outline=BRASS_LIGHT, width=2)
+    text_center(draw, x0 + 144, y0 + 102, "運作機場 3 格內非山霧", F(16, True), (255, 250, 240))
+
+    # Formula & dice
+    rounded_rect(draw, [x0 + 20, y0 + 400, x1 - 20, y1 - 18], 10, fill=BLUE_BG, outline=BLUE, width=2)
+    T(draw, (x0 + 36, y0 + 414), "限轟炸「已翻開暴露」紅軍（檢定天象）：", F(18, True), BLUE)
+    draw_die(draw, x0 + 78, y0 + 474, 50, 5, "red")
+    text_center(draw, x0 + 116, y0 + 474, "＋", F(24, True), INK)
+    draw_die(draw, x0 + 154, y0 + 474, 50, 5, "blue")
+    T(draw, (x0 + 194, y0 + 458), "＋平地/盆地(+1)＋規模(±1)", F(18, True), INK)
+    a_lines = [
+        "● 目標規模：≥6 塊 ＋1｜4～5 塊 0｜≤3 塊 －1",
+        "● 總和 ≥ 11 → 重創打掉 2 塊（＋1 重創分）！",
+        "● 總和 9～10 → 命中打掉 1 塊！",
+        "● 總和 ≤ 8 → 落空（失敗計數 ＋1）！",
+        "★ 結尾一律觸發紅方【奪權】！",
+    ]
+    ay = y0 + 516
+    for ln in a_lines:
+        T(draw, (x0 + 36, ay), ln, F(17, False), INK)
+        ay += 32
+
+    # Panel 2: Scout 2-hex deployment & tripwire
+    x0, x1 = pxs[1], pxs[1] + pw
+    rounded_rect(draw, [x0, y0, x1, y1], 14, fill=CARD, outline=GREEN, width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x1 - 10, y0 + 60], 8, fill=GREEN)
+    text_center(draw, (x0 + x1) // 2, y0 + 35, "二、【7-1. 偵察兵佈設／移防】（每方限 4 枚）", F(20, True), (255, 252, 245))
+    scrop = crop_map_svg_box(6041 - 760, 3198 - 460, 6041 + 760, 3198 + 460, pw - 40, 310)
+    img.paste(scrop, (x0 + 20, y0 + 74))
+    rounded_rect(draw, [x0 + 20, y0 + 74, x1 - 20, y0 + 384], 8, fill=None, outline=GREEN, width=3)
+    scx, scy = x0 + 20 + (pw - 40) // 2, y0 + 74 + 155
+    draw.ellipse([scx - 142, scy - 122, scx + 142, scy + 122], outline=(52, 164, 92), width=4)
+    draw_q_counter(img, scx, scy, 64, "red", "己方問號")
+    im_sr = load_marker("scout_red.png", 54)
+    # Branch A: Empty hex -> Keep!
+    img.paste(im_sr, (scx - 128, scy - 84), im_sr)
+    draw_arrow(draw, scx - 36, scy - 16, scx - 74, scy - 46, fill=GREEN, width=6, head=14)
+    rounded_rect(draw, [x0 + 28, y0 + 84, x0 + 220, y0 + 118], 6, fill=GREEN)
+    text_center(draw, x0 + 124, y0 + 101, "空地佈哨 → 保留主動權", F(15, True), (255, 252, 245))
+    # Branch B: Enemy ? hex -> Intel + SI!
+    draw_q_counter(img, scx + 104, scy + 42, 60, "blue", intel=True)
+    img.paste(im_sr, (scx + 62, scy + 18), im_sr)
+    draw_arrow(draw, scx + 34, scy + 14, scx + 66, scy + 34, fill=RED, width=6, head=14)
+    rounded_rect(draw, [x1 - 240, y0 + 340, x1 - 28, y0 + 374], 6, fill=RED)
+    text_center(draw, x1 - 134, y0 + 357, "踩敵掛情報 → 對手奪權", F(15, True), (255, 252, 245))
+
+    rounded_rect(draw, [x0 + 20, y0 + 400, x1 - 20, y1 - 18], 10, fill=GREEN_BG, outline=GREEN, width=2)
+    s_lines = [
+        "● 合法距離：距己方任一問號或真身 2 格內，",
+        "  不可與己方既有偵察兵疊放同格。",
+        "● 滿額移防：已達 4 枚上限時，選 1 枚舊偵察兵",
+        "  移防至新格，規則與首派完全相同！",
+        "● 常駐功用：同格己偵查 ＋1；敵問號過境自動掛情報！",
+        "● 驅逐退場：敵方「明牌真身」單獨進駐該格時，",
+        "  將我方偵察兵驅逐退回預備區（可日後再派）。",
+    ]
+    sy = y0 + 416
+    for ln in s_lines:
+        T(draw, (x0 + 34, sy), ln, F(17, False), INK)
+        sy += 37
+
+    # Panel 3: Black Guerrilla Ambush
+    x0, x1 = pxs[2], pxs[2] + pw
+    rounded_rect(draw, [x0, y0, x1, y1], 14, fill=CARD, outline=BLACK_G, width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x1 - 10, y0 + 60], 8, fill=BLACK_G)
+    text_center(draw, (x0 + x1) // 2, y0 + 35, "三、【7-2. 黑游擊隊隱密伏擊】（紅專屬 · 爭權）", F(20, True), (255, 252, 245))
+
+    rounded_rect(draw, [x0 + 20, y0 + 74, x1 - 20, y0 + 384], 12, fill=(238, 232, 218), outline=BLACK_G, width=2)
+    text_center(draw, (x0 + x1) // 2, y0 + 102, "黑游擊同格暗中發動（免暴露真身！）", F(19, True), INK)
+    draw_q_counter(img, x0 + 114, y0 + 230, 96, "black", "真·游擊", "徐策.webp")
+    draw_arrow(draw, x0 + 174, y0 + 196, x0 + 260, y0 + 162, fill=RED, width=7, head=16)
+    draw_arrow(draw, x0 + 174, y0 + 264, x0 + 260, y0 + 298, fill=BLUE, width=7, head=16)
+
+    draw_revealed_counter(img, x0 + 332, y0 + 158, 92, "blue", "周渾元.webp", "暴露藍軍", "移2慢速")
+    T(draw, (x0 + 394, y0 + 124), "目標甲：暴露真身", F(17, True), RED)
+    T(draw, (x0 + 394, y0 + 152), "12+ 打 2 塊", F(18, True), RED)
+    T(draw, (x0 + 394, y0 + 180), "9～11 打 1 塊", F(17, False), INK)
+
+    draw_q_counter(img, x0 + 332, y0 + 302, 86, "blue", intel=True)
+    T(draw, (x0 + 394, y0 + 266), "目標乙：情報問號", F(17, True), BLUE)
+    T(draw, (x0 + 394, y0 + 294), "9+ 逼翻（11+真身", F(17, True), BLUE)
+    T(draw, (x0 + 394, y0 + 320), "順勢再打 1 塊！）", F(17, True), BLUE)
+
+    rounded_rect(draw, [x0 + 20, y0 + 400, x1 - 20, y1 - 18], 10, fill=GOLD_BG, outline=BRASS, width=2)
+    T(draw, (x0 + 34, y0 + 416), "伏擊算式（擲紅藍兩骰，檢定動態天象）：", F(18, True), INK)
+    draw_die(draw, x0 + 78, y0 + 474, 50, 4, "red")
+    text_center(draw, x0 + 116, y0 + 474, "＋", F(24, True), INK)
+    draw_die(draw, x0 + 154, y0 + 474, 50, 4, "blue")
+    T(draw, (x0 + 194, y0 + 458), "＋ 高山(≥4級 ＋2) ＋ 慢敵(＋2)", F(17, True), RED)
+    g_lines = [
+        "● 高山密林（4 級以上）：一律 ＋2！",
+        "● 伏擊暴露真身且敵移動力 ≤ 2 點：再 ＋2！",
+        "● 未達 9 點 → 伏擊撲空（失敗計數 ＋1）！",
+        "★ 不論命中或撲空，結尾一律進入【雙方爭權】！",
+    ]
+    gy_t = y0 + 518
+    for ln in g_lines:
+        T(draw, (x0 + 34, gy_t), ln, F(17, False), INK)
+        gy_t += 38
+
+    out = os.path.join(OUT_DIR, "fig13_air_scout_ambush.png")
+    img.convert("RGB").save(out, "PNG", optimize=True)
+    print("Saved:", out)
+
+# ==============================================================================
+# 圖例十四：遵義三區山地野戰一輪完整實戰拆解（fig14）
+# ==============================================================================
+def make_fig14():
+    W, H = 1800, 920
+    img = Image.new("RGBA", (W, H), BG)
+    draw = draw_header(
+        img,
+        "圖例十四｜遵義三區山地野戰一輪完整實戰拆解（奇襲 → 致命重創 → 手榴彈穿插 → 脫離）",
+        "實況：紅三軍團（彭德懷·6塊·移5）於 1708 遵義強攻中央一縱（吳奇偉·6塊·移3），手把手示範每一階段算式！"
+    )
+
+    qw, qh = 852, 372
+    qx = [34, 34 + qw + 28]
+    qy = [132, 132 + qh + 24]
+
+    # Step 1: Surprise Check
+    x0, y0 = qx[0], qy[0]
+    x1, y1 = x0 + qw, y0 + qh
+    rounded_rect(draw, [x0, y0, x1, y1], 14, fill=CARD, outline=GREEN, width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x1 - 10, y0 + 56], 8, fill=GREEN)
+    text_center(draw, (x0 + x1) // 2, y0 + 33, "步驟①｜開戰奇襲檢定（快打慢、少打多）", F(20, True), (255, 252, 245))
+    draw_revealed_counter(img, x0 + 96, y0 + 150, 96, "red", "彭德懷.webp", "紅三軍團", "6塊 · 移5")
+    text_center(draw, x0 + 188, y0 + 150, "強攻", F(22, True), RED)
+    draw_revealed_counter(img, x0 + 280, y0 + 150, 96, "blue", "吳奇偉.webp", "中央一縱", "6塊 · 移3")
+    draw_die(draw, x0 + 408, y0 + 148, 64, 5, "red")
+    T(draw, (x0 + 462, y0 + 104), "紅移 5 ＞ 藍移 3 且 6 ≤ 6 塊！", F(18, True), GREEN)
+    T(draw, (x0 + 462, y0 + 136), "擲單骰得 5（5～6 奇襲成功！）", F(19, True), RED)
+    T(draw, (x0 + 462, y0 + 168), "→ 守方落入近區且失首輪掩護！", F(17, False), INK)
+    rounded_rect(draw, [x0 + 22, y0 + 222, x1 - 22, y1 - 18], 10, fill=GREEN_BG, outline=GREEN, width=2)
+    T(draw, (x0 + 38, y0 + 238), "● 雙方各 6 塊編成「第 1 旗艦梯隊（3塊）＋ 第 2 梯隊（3塊）」。", F(17, False), INK)
+    T(draw, (x0 + 38, y0 + 272), "● 因奇襲成功：紅軍在遠區（0）、藍軍被迫在近區（1），", F(17, True), GREEN)
+    T(draw, (x0 + 38, y0 + 304), "  第 1 輪改由紅軍「先開火先扣藍軍木塊」，存活藍軍才還擊！", F(17, True), RED)
+
+    # Step 2: Firepower & Critical Hit (14 -> 3 cubes!)
+    x0, y0 = qx[1], qy[0]
+    x1, y1 = x0 + qw, y0 + qh
+    rounded_rect(draw, [x0, y0, x1, y1], 14, fill=CARD, outline=RED, width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x1 - 10, y0 + 56], 8, fill=RED)
+    text_center(draw, (x0 + x1) // 2, y0 + 33, "步驟②｜遠距開火與 ★ 致命重創實算（總和 ＝ 14！）", F(20, True), (255, 252, 245))
+    T(draw, (x0 + 26, y0 + 74), "紅第 1 旗艦（遠區 0）射 藍第 1 梯隊（近區 1）→ 區號和 1（遠距：擲 2 骰）", F(17, True), INK)
+    draw_die(draw, x0 + 68, y0 + 140, 56, 4, "red")
+    text_center(draw, x0 + 114, y0 + 140, "＋", F(24, True), INK)
+    draw_die(draw, x0 + 160, y0 + 140, 56, 5, "blue")
+    T(draw, (x0 + 206, y0 + 114), "＝ 9 ＋ 木塊(＋3) ＋ 彭德懷戰術(＋2)", F(19, True), INK)
+    T(draw, (x0 + 206, y0 + 146), "＝ 總和 14！（≥ 12 打 2 塊 ＋ ≥ 14 致命重創再 ＋1 塊！）", F(19, True), RED)
+    rounded_rect(draw, [x0 + 24, y0 + 194, x1 - 24, y1 - 18], 10, fill=RED_BG, outline=RED, width=2)
+    T(draw, (x0 + 40, y0 + 210), "★ 單發直接打掉 3 塊，瞬間全殲藍第 1 梯隊！", F(19, True), RED)
+    T(draw, (x0 + 40, y0 + 244), "  ● 紅方獲重創 ＋1 分；藍方本戰後續脫離永久累計 －2！", F(17, False), INK)
+    T(draw, (x0 + 40, y0 + 276), "  ● 吳奇偉旗艦自動移轉至藍第 2 梯隊；存活藍隊隨即反擊：", F(17, False), INK)
+    T(draw, (x0 + 40, y0 + 308), "    藍 2 塊梯隊擲 3＋5＝8 ＋木塊2 ＋藍遠距重火器1 ＋吳奇偉2 ＝ 13 → 反打紅 2 塊！", F(16, True), BLUE)
+
+    # Step 3: Red Close Assault Grenade
+    x0, y0 = qx[0], qy[1]
+    x1, y1 = x0 + qw, y0 + qh
+    rounded_rect(draw, [x0, y0, x1, y1], 14, fill=CARD, outline=(166, 98, 16), width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x1 - 10, y0 + 56], 8, fill=(166, 98, 16))
+    text_center(draw, (x0 + x1) // 2, y0 + 33, "步驟③｜紅軍正規【近戰手榴彈穿插】（無視一切掩護！）", F(20, True), (255, 252, 245))
+    rounded_rect(draw, [x0 + 22, y0 + 74, x1 - 22, y0 + 186], 10, fill=GOLD_BG, outline=BRASS, width=2)
+    draw_die(draw, x0 + 70, y0 + 130, 56, 5, "red")
+    text_center(draw, x0 + 114, y0 + 130, "＋", F(24, True), INK)
+    draw_die(draw, x0 + 158, y0 + 130, 56, 5, "blue")
+    T(draw, (x0 + 206, y0 + 96), "＝ 10 ＋ 敵慢速修正（移 3 加 ＋1）＝ 11！", F(20, True), RED)
+    T(draw, (x0 + 206, y0 + 132), "→ 11 以上無視關隘／碉堡／掩護直打 2 塊！（10 打 1）", F(18, True), INK)
+    c_l = [
+        "● 資格：未開掩護之紅色正規梯隊（每梯隊每戰限 1 次），",
+        "  位於貼近區（或林／彭／陳／羅率領於近區），且敵在近／貼近。",
+        "● 敵方移動力 ≤ 2 加 ＋2、移動力 3 加 ＋1；完全無視敵掩護！",
+        "★ 專剋周渾元「烏龜殼築碉」與婁山關、永久碉堡群防線！",
+    ]
+    cy_t = y0 + 206
+    for ln in c_l:
+        T(draw, (x0 + 28, cy_t), ln, F(17, False), INK)
+        cy_t += 38
+
+    # Step 4: Maneuver & Breakaway / Evasive Retreat
+    x0, y0 = qx[1], qy[1]
+    x1, y1 = x0 + qw, y0 + qh
+    rounded_rect(draw, [x0, y0, x1, y1], 14, fill=CARD, outline=BLUE, width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x1 - 10, y0 + 56], 8, fill=BLUE)
+    text_center(draw, (x0 + x1) // 2, y0 + 33, "步驟④｜慢速先動機動、強脫檢定與迴避撤退", F(20, True), (255, 252, 245))
+    im_cov = load_marker("cover.png", 52)
+    im_ev = load_marker("evasive.png", 54)
+    img.paste(im_cov, (x0 + 28, y0 + 76), im_cov)
+    T(draw, (x0 + 94, y0 + 76), "機動（慢速藍方先動）：藍退遠區掛【山地掩護】；紅衝入近區壓迫！", F(17, True), BLUE)
+    T(draw, (x0 + 94, y0 + 106), "（開掩護使下輪敵射 －1，但自身下輪開火亦 －1 且禁近戰穿插）", F(15, False), MUTED)
+
+    rounded_rect(draw, [x0 + 24, y0 + 144, x1 - 24, y0 + 248], 10, fill=RED_BG, outline=RED, width=2)
+    draw_die(draw, x0 + 68, y0 + 196, 48, 3, "red")
+    draw_die(draw, x0 + 124, y0 + 196, 48, 4, "blue")
+    T(draw, (x0 + 168, y0 + 158), "方式甲｜擲骰脫離：7 ＋全遠區2 －敵壓迫1 －慢於敵1 －重創2", F(17, True), INK)
+    T(draw, (x0 + 168, y0 + 192), "＝ 5（＜ 9）→ 脫離失敗！被迫續戰第 2 輪（同格暴露友軍馳援）！", F(17, True), RED)
+
+    rounded_rect(draw, [x0 + 24, y0 + 260, x1 - 24, y1 - 18], 10, fill=GREEN_BG, outline=GREEN, width=2)
+    img.paste(im_ev, (x0 + 40, y0 + 280), im_ev)
+    T(draw, (x0 + 112, y0 + 276), "方式乙｜消耗 1 枚【迴避機動】（免擲骰！）：", F(18, True), GREEN)
+    T(draw, (x0 + 112, y0 + 308), "全在遠區或僅剩 1 梯隊 → 全隊安全撤出；否則先撤走 1 支遠區梯隊續戰！", F(16, False), INK)
+
+    out = os.path.join(OUT_DIR, "fig14_battle_worked_walkthrough.png")
+    img.convert("RGB").save(out, "PNG", optimize=True)
+    print("Saved:", out)
+
+# ==============================================================================
+# 圖例十五：五大機場留駐癱瘓與復飛 ＋ 動態雙 1 濃霧／雙 6 山洪天象（fig15）
+# ==============================================================================
+def make_fig15():
+    W, H = 1800, 880
+    img = Image.new("RGBA", (W, H), BG)
+    draw = draw_header(
+        img,
+        "圖例十五｜五大機場守軍攻堅留駐生命週期 ＋ 零負擔雙骰動態山區天象",
+        "機場須「亮牌打贏守軍＋紅真身留駐」方停飛（離城或蓋牌即復飛）；戰略雙骰自然開出雙 1／雙 6 即觸發天象！"
+    )
+
+    # Top Row: 3-stage Airbase Lifecycle
+    y0, y1 = 132, 504
+    sw = 532
+    sgap = 66
+    sx = 36
+    im_air = load_marker("air_recon.png", 64)
+    im_vp = load_marker("vp_1.png", 60)
+
+    # Stage 1: Feint (no auto-flip!)
+    x0 = sx
+    rounded_rect(draw, [x0, y0, x0 + sw, y1], 14, fill=CARD, outline=BLUE, width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x0 + sw - 10, y0 + 56], 8, fill=BLUE)
+    text_center(draw, x0 + sw // 2, y0 + 33, "階段①｜紅問號進機場格 → 佯攻不翻牌！", F(19, True), (255, 252, 245))
+    gc1 = crop_map_svg_box(6041 - 460, 4438 - 300, 6041 + 460, 4438 + 300, sw - 40, 198)
+    img.paste(gc1, (x0 + 20, y0 + 70))
+    rounded_rect(draw, [x0 + 20, y0 + 70, x0 + sw - 20, y0 + 268], 8, fill=None, outline=BLUE, width=2)
+    draw_q_counter(img, x0 + 170, y0 + 168, 76, "red")
+    for k in range(3):
+        draw_cube(draw, x0 + 310 + k * 36, y0 + 168, 28, BLUE)
+    text_center(draw, x0 + sw // 2, y0 + 298, "● 紅軍問號進格絕不自動翻牌（可演佯攻貴陽）", F(17, True), INK)
+    text_center(draw, x0 + sw // 2, y0 + 334, "● 3 塊藍守軍尚存 → 機場照常起降運作！", F(17, True), BLUE)
+    draw_arrow(draw, x0 + sw + 6, (y0 + y1) // 2, x0 + sw + sgap - 6, (y0 + y1) // 2, fill=BRASS, width=8, head=18)
+
+    # Stage 2: Reveal & Defeat Garrison -> +3 VP & Grounded!
+    x0 = sx + sw + sgap
+    rounded_rect(draw, [x0, y0, x0 + sw, y1], 14, fill=CARD, outline=RED, width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x0 + sw - 10, y0 + 56], 8, fill=RED)
+    text_center(draw, x0 + sw // 2, y0 + 33, "階段②｜亮牌打贏守軍且真身留駐 → 停飛＋3分！", F(18, True), (255, 252, 245))
+    img.paste(gc1, (x0 + 20, y0 + 70))
+    rounded_rect(draw, [x0 + 20, y0 + 70, x0 + sw - 20, y0 + 268], 8, fill=None, outline=RED, width=3)
+    draw_revealed_counter(img, x0 + 166, y0 + 168, 86, "red", "彭德懷.webp", "紅軍佔領", "明牌留駐")
+    img.paste(im_vp, (x0 + 286, y0 + 136), im_vp)
+    rounded_rect(draw, [x0 + 356, y0 + 144, x0 + sw - 34, y0 + 194], 8, fill=RED)
+    text_center(draw, x0 + 428, y0 + 169, "停飛 ＋3分", F(20, True), (255, 250, 240))
+    text_center(draw, x0 + sw // 2, y0 + 298, "● 圍殲全滅藍守軍（且無國軍真身）首佔 ＋3 分！", F(17, True), RED)
+    text_center(draw, x0 + sw // 2, y0 + 334, "● 紅明牌真身留駐城內期間，該機場持續癱瘓停飛！", F(17, False), INK)
+    draw_arrow(draw, x0 + sw + 6, (y0 + y1) // 2, x0 + sw + sgap - 6, (y0 + y1) // 2, fill=BRASS, width=8, head=18)
+
+    # Stage 3: Red leaves OR hides -> Immediately Resumes!
+    x0 = sx + 2 * (sw + sgap)
+    rounded_rect(draw, [x0, y0, x0 + sw, y1], 14, fill=CARD, outline=GREEN, width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x0 + sw - 10, y0 + 56], 8, fill=GREEN)
+    text_center(draw, x0 + sw // 2, y0 + 33, "階段③｜紅真身撤離或蓋回問號 → 立刻復飛！", F(18, True), (255, 252, 245))
+    img.paste(gc1, (x0 + 20, y0 + 70))
+    rounded_rect(draw, [x0 + 20, y0 + 70, x0 + sw - 20, y0 + 268], 8, fill=None, outline=GREEN, width=3)
+    img.paste(im_air, (x0 + 150, y0 + 136), im_air)
+    draw_q_counter(img, x0 + 340, y0 + 168, 76, "red")
+    rounded_rect(draw, [x0 + 106, y0 + 214, x0 + 262, y0 + 252], 6, fill=GREEN)
+    text_center(draw, x0 + 184, y0 + 233, "跑道恢復起降！", F(16, True), (255, 252, 245))
+    text_center(draw, x0 + sw // 2, y0 + 298, "● 紅軍一旦開走或執行【1. 隱匿佈霧】蓋回問號，", F(17, True), INK)
+    text_center(draw, x0 + sw // 2, y0 + 334, "  機場即刻恢復起降（藍守軍不重生，紅可再亮牌接管）！", F(16, True), GREEN)
+
+    # Bottom Row: Dynamic Double-1 Fog & Double-6 River Flood
+    by0, by1 = 528, 848
+    bw2 = 852
+    # Left: Double-1 Fog
+    x0 = 36
+    rounded_rect(draw, [x0, by0, x0 + bw2, by1], 14, fill=CARD, outline=BLUE, width=3)
+    rounded_rect(draw, [x0 + 10, by0 + 10, x0 + bw2 - 10, by0 + 58], 8, fill=BLUE)
+    text_center(draw, x0 + bw2 // 2, by0 + 34, "動態天象甲｜戰略雙骰開出自然雙 1 → 【黔北濃霧停飛】", F(21, True), (255, 252, 245))
+    draw_die(draw, x0 + 92, by0 + 148, 72, 1, "red")
+    draw_die(draw, x0 + 180, by0 + 148, 72, 1, "blue")
+    text_center(draw, x0 + 136, by0 + 212, "自然紅 1 ＋ 藍 1", F(18, True), BLUE)
+    w1 = [
+        "● 觸發時機：偵查、空襲、伏擊、奪船、搶修、增援或奪權雙骰。",
+        "● 立即效果：國軍五大機場全線停飛！",
+        "  禁空軍高空偵照、禁空襲轟炸、表一空援 ＋1 暫時歸零！",
+        "● 消散時機：待「下一次主動權易手」自動放晴復飛！",
+    ]
+    wy = by0 + 84
+    for ln in w1:
+        T(draw, (x0 + 244, wy), ln, F(18, False), INK)
+        wy += 48
+
+    # Right: Double-6 Flood
+    x0 = 36 + bw2 + 24
+    rounded_rect(draw, [x0, by0, x0 + bw2, by1], 14, fill=CARD, outline=RED, width=3)
+    rounded_rect(draw, [x0 + 10, by0 + 10, x0 + bw2 - 10, by0 + 58], 8, fill=RED)
+    text_center(draw, x0 + bw2 // 2, by0 + 34, "動態天象乙｜戰略雙骰開出自然雙 6 → 【赤水山洪暴漲】", F(21, True), (255, 252, 245))
+    draw_die(draw, x0 + 92, by0 + 148, 72, 6, "red")
+    draw_die(draw, x0 + 180, by0 + 148, 72, 6, "blue")
+    text_center(draw, x0 + 136, by0 + 212, "自然紅 6 ＋ 藍 6", F(18, True), RED)
+    w2 = [
+        "● 觸發時機：同左（若係偵查雙 6 仍照常觸發天然雙六必中！）。",
+        "● 立即效果①：下一次無橋涉渡赤水河之單骰強制 －1（最低 1）！",
+        "● 立即效果②：若地圖上現有紅軍臨時浮橋，當場沖毀 1 座！",
+        "● 消散時機：待完成下一次赤水河無橋涉水後自動解除！",
+    ]
+    wy = by0 + 84
+    for ln in w2:
+        T(draw, (x0 + 244, wy), ln, F(18, False), INK)
+        wy += 48
+
+    out = os.path.join(OUT_DIR, "fig15_airbase_and_weather.png")
+    img.convert("RGB").save(out, "PNG", optimize=True)
+    print("Saved:", out)
+
+# ==============================================================================
+# 圖例十六：新手上桌連續四動真實版圖實戰演練（fig16）
+# ==============================================================================
+def make_fig16():
+    W, H = 1800, 1020
+    img = Image.new("RGBA", (W, H), BG)
+    draw = draw_header(
+        img,
+        "圖例十六｜新手上桌連續四動真實版圖實戰演練（土城—茅台—魯班場—婁山關—遵義）",
+        "四連環實景一次串起：三步驟拆堆佯攻交權 → 佈哨保權 → 空偵中計爭權 → 【9. 主動翻牌】＋【1. 隱匿佈霧】保權二連擊！"
+    )
+
+    qw, qh = 852, 422
+    qx = [34, 34 + qw + 28]
+    qy = [132, 132 + qh + 24]
+    # Shared map box covering 1505 Tucheng, 1507 Maotai, 1607 Lubanchang, 1707 Loushan, 1708 Zunyi
+    msx0, msy0, msw, msh = 5160, 1840, 1820, 1820
+    map_w, map_h = 372, 336
+
+    def paste_panel_map(x0, y0):
+        mc = crop_map_svg_box(msx0, msy0, msx0 + msw, msy0 + msh, map_w, map_h)
+        img.paste(mc, (x0 + 18, y0 + 68))
+        rounded_rect(draw, [x0 + 18, y0 + 68, x0 + 18 + map_w, y0 + 68 + map_h], 8, fill=None, outline=BRASS, width=3)
+        def mp(mx, my):
+            return (int(x0 + 18 + (mx - msx0) * (map_w / msw)), int(y0 + 68 + (my - msy0) * (map_h / msh)))
+        return mp
+
+    # Panel 1: Move 1 Red 3-step split-stack feint -> Handover
+    x0, y0 = qx[0], qy[0]
+    rounded_rect(draw, [x0, y0, x0 + qw, y0 + qh], 14, fill=CARD, outline=RED, width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x0 + qw - 10, y0 + 56], 8, fill=RED)
+    text_center(draw, x0 + qw // 2, y0 + 33, "第一動｜紅方【2. 行軍移動】：拆堆佯攻 → 移交主動權", F(20, True), (255, 252, 245))
+    mp = paste_panel_map(x0, y0)
+    p_tu = mp(5683, 2165)  # 1505 土城
+    p_mt = mp(5683, 2991)  # 1507 茅台
+    p_lb = mp(6041, 3198)  # 1607 魯班場
+    p_ls = mp(6399, 2991)  # 1707 婁山關
+    p_zy = mp(6399, 3405)  # 1708 遵義
+    draw_q_counter(img, p_mt[0] - 10, p_mt[1], 44, "red")
+    draw_arrow(draw, p_mt[0] + 16, p_mt[1] + 8, p_lb[0] - 18, p_lb[1] - 6, fill=RED, width=6, head=14)
+    draw_q_counter(img, p_lb[0] - 8, p_lb[1] - 8, 44, "red", glow=(244, 210, 139))
+    draw_q_counter(img, p_lb[0] + 12, p_lb[1] + 10, 44, "red", glow=(244, 210, 139))
+    draw_q_counter(img, p_tu[0], p_tu[1], 44, "red", glow=(64, 180, 106))
+    draw_arrow(draw, p_tu[0], p_tu[1] - 14, p_tu[0] - 34, p_tu[1] - 42, fill=GREEN, width=5, head=12)
+    tx = x0 + 408
+    l1 = [
+        "① 宣告未暴露「1 塊輕裝支隊」",
+        "   → 全體紅問號獲 7 點高速！",
+        "② 茅台 3 枚中只勾 2 枚（1 留原地）",
+        "   ＋同時勾選 1505 土城 1 枚！",
+        "③ 茅台 2 枚強制成疊推進魯班場；",
+        "   土城 1 枚異格獨立向北佯攻！",
+        "★ 移動完畢 → 無條件移交主動權給藍方！",
+    ]
+    ty = y0 + 78
+    for ln in l1:
+        T(draw, (tx, ty), ln, F(17, True if ln.startswith("★") else False), RED if ln.startswith("★") else INK)
+        ty += 45
+
+    # Panel 2: Move 2 Blue Scout on Empty Hex -> Keep Initiative!
+    x0, y0 = qx[1], qy[0]
+    rounded_rect(draw, [x0, y0, x0 + qw, y0 + qh], 14, fill=CARD, outline=BLUE, width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x0 + qw - 10, y0 + 56], 8, fill=BLUE)
+    text_center(draw, x0 + qw // 2, y0 + 33, "第二動｜藍方【7-1. 偵察兵】：空地卡點 → 保留主動權！", F(20, True), (255, 252, 245))
+    mp = paste_panel_map(x0, y0)
+    p_lb = mp(6041, 3198)
+    p_ls = mp(6399, 2991)
+    p_zy = mp(6399, 3405)
+    draw_q_counter(img, p_lb[0] - 8, p_lb[1] - 8, 44, "red")
+    draw_q_counter(img, p_lb[0] + 12, p_lb[1] + 10, 44, "red")
+    draw_q_counter(img, p_zy[0], p_zy[1], 48, "blue")
+    im_sk = load_marker("scout_kmt.png", 52)
+    img.paste(im_sk, (p_ls[0] - 26, p_ls[1] - 26), im_sk)
+    draw_arrow(draw, p_zy[0], p_zy[1] - 26, p_ls[0], p_ls[1] + 24, fill=BLUE, width=6, head=14)
+    tx = x0 + 408
+    l2 = [
+        "● 藍方接管主動權，見遵義藍軍",
+        "  2 格內之 1707 婁山關無人駐守，",
+        "  先派 1 枚藍偵察兵潛伏卡關！",
+        "● 因目標格內並無紅方問號，",
+        "  潛伏佈哨直接【保留主動權】！",
+        "● 日後紅問號只要踩進婁山關",
+        "  便自動掛上【情報】標記！",
+        "★ 藍方不交權，立即接打第三動！",
+    ]
+    ty = y0 + 76
+    for ln in l2:
+        T(draw, (tx, ty), ln, F(17, True if ln.startswith("★") else False), BLUE if ln.startswith("★") else INK)
+        ty += 40
+
+    # Panel 3: Move 3 Blue Air Recon hits 11+ BUT Blank Decoy -> VforI Red steals!
+    x0, y0 = qx[0], qy[1]
+    rounded_rect(draw, [x0, y0, x0 + qw, y0 + qh], 14, fill=CARD, outline=(166, 108, 16), width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x0 + qw - 10, y0 + 56], 8, fill=(166, 108, 16))
+    text_center(draw, x0 + qw // 2, y0 + 33, "第三動｜藍方空偵 11+ 卻中空白計 → 爭權遭紅搶權！", F(20, True), (255, 252, 245))
+    mp = paste_panel_map(x0, y0)
+    p_lb = mp(6041, 3198)
+    draw_q_counter(img, p_lb[0] - 12, p_lb[1] - 8, 46, "red")
+    draw_q_counter(img, p_lb[0] + 18, p_lb[1] + 10, 46, "red", "空白")
+    draw.line([(p_lb[0], p_lb[1] - 8), (p_lb[0] + 36, p_lb[1] + 28)], fill=RED, width=5)
+    im_air = load_marker("air_recon.png", 50)
+    img.paste(im_air, (p_lb[0] - 25, p_lb[1] + 42), im_air)
+    tx = x0 + 408
+    T(draw, (tx, y0 + 74), "貴陽機場起飛表二空偵魯班場：", F(18, True), INK)
+    draw_die(draw, tx + 32, y0 + 128, 44, 4, "red")
+    draw_die(draw, tx + 86, y0 + 128, 44, 5, "blue")
+    T(draw, (tx + 120, y0 + 114), "＋2(2敵問號) ＝ 11！", F(19, True), BLUE)
+    T(draw, (tx, y0 + 168), "→ 翻開竟是【空白疑兵】！", F(18, True), RED)
+    T(draw, (tx, y0 + 202), "  紅方將此空白自由歸入紅一儲備！", F(16, False), INK)
+    T(draw, (tx, y0 + 236), "→ 翻空白不得保權，強制【爭權】：", F(18, True), (156, 92, 12))
+    draw_die(draw, tx + 42, y0 + 292, 48, 5, "red")
+    text_center(draw, tx + 96, y0 + 292, "對", F(20, True), INK)
+    draw_die(draw, tx + 150, y0 + 292, 48, 3, "blue")
+    T(draw, (tx + 190, y0 + 278), "紅 5 ＞ 藍 3！", F(20, True), RED)
+    T(draw, (tx, y0 + 340), "★ 紅方反手搶回【主動權】！", F(19, True), RED)
+
+    # Panel 4: Move 4 Red Active Flip (9) + Hide & Fog (1) double keep!
+    x0, y0 = qx[1], qy[1]
+    rounded_rect(draw, [x0, y0, x0 + qw, y0 + qh], 14, fill=CARD, outline=GREEN, width=3)
+    rounded_rect(draw, [x0 + 10, y0 + 10, x0 + qw - 10, y0 + 56], 8, fill=GREEN)
+    text_center(draw, x0 + qw // 2, y0 + 33, "第四動｜紅方【9. 主動翻牌】＋【1. 隱匿佈霧】保權二連擊！", F(19, True), (255, 252, 245))
+    mp = paste_panel_map(x0, y0)
+    p_tu = mp(5683, 2165)
+    p_zy = mp(6399, 3405)
+    draw_q_counter(img, p_tu[0], p_tu[1], 48, "red", "示牌空")
+    draw_arrow(draw, p_tu[0] + 18, p_tu[1] + 22, p_zy[0] - 24, p_zy[1] - 24, fill=BLUE, width=6, head=14)
+    draw_q_counter(img, p_zy[0] - 12, p_zy[1] - 6, 48, "red", glow=(64, 180, 106))
+    draw_q_counter(img, p_zy[0] + 14, p_zy[1] + 12, 48, "red", glow=(64, 180, 106))
+    tx = x0 + 408
+    l4 = [
+        "① 紅三軍團在遵義暴露且儲備 0：",
+        "   先發動【9. 主動翻牌】公開翻開",
+        "   土城閒置空白示牌撤離地圖，",
+        "   歸入紅三軍團本隊儲備（1/1）！",
+        "   → 保留主動權（不觸發檢定）！",
+        "② 緊接發動【1. 隱匿佈霧】：",
+        "   紅三軍團蓋回問號並帶上剛補齊的",
+        "   1 枚空白洗混 → 依舊保留主動權！",
+    ]
+    ty = y0 + 76
+    for ln in l4:
+        T(draw, (tx, ty), ln, F(17, True if "保留主動權" in ln else False), GREEN if "保留主動權" in ln else INK)
+        ty += 40
+
+    out = os.path.join(OUT_DIR, "fig16_four_action_walkthrough.png")
+    img.convert("RGB").save(out, "PNG", optimize=True)
+    print("Saved:", out)
+
 if __name__ == "__main__":
     make_fig01()
     make_fig02()
@@ -1059,4 +2002,12 @@ if __name__ == "__main__":
     make_fig06()
     make_fig07()
     make_fig08()
-    print("ALL 8 RULEBOOK DIAGRAMS VERIFIED ZERO MISSING GLYPHS!")
+    make_fig09()
+    make_fig10()
+    make_fig11()
+    make_fig12()
+    make_fig13()
+    make_fig14()
+    make_fig15()
+    make_fig16()
+    print("ALL 16 RULEBOOK DIAGRAMS VERIFIED ZERO MISSING GLYPHS!")

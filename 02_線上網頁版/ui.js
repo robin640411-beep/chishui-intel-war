@@ -345,8 +345,8 @@
         </div>
         <div class="lobby-hdr-tools">
           <button class="btn-tutorial" id="lobbyTutorialBtn">🎓 十步新手教學</button>
-          <a class="btn-brass" href="rulebook.html?v=2.8" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📖 線上閱讀完整規則書</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=2.8" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載正式規則書</a>
+          <a class="btn-brass" href="rulebook.html?v=2.9" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📖 線上閱讀完整規則書</a>
+          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=2.9" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載正式規則書</a>
           <button class="btn-outline" id="lobbyRulesBtn">🔎 規則速查表</button>
           <button class="btn-outline" id="lobbyChangelogBtn">📋 版本更新說明</button>
           ${ENG.state ? `<button class="btn-brass" id="lobbyResumeBtn">↩ 回到目前戰局</button>` : ""}
@@ -3163,11 +3163,11 @@
       <div class="modal-body">
         <div class="hex-card" style="border-color:var(--brass);background:rgba(244,210,139,0.12);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px;">
           <div style="font-size:13.5px;color:var(--ink);">
-            <b>📚 29 頁全彩《赤水情報戰》正式規則書（完整實戰手冊）</b>（含 18 款標記全圖鑑、主動權詳解、九大行動、四張戰鬥表與實戰示範）
+            <b>📚 34 頁全彩《赤水情報戰》正式規則書（16 張實戰圖例完整手冊）</b>（含遊戲循環、18 款標記、主動權算例、九大行動、四張戰鬥表與真實版圖連環示範）
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <a class="btn-brass" href="rulebook.html?v=2.8" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📖 線上閱讀完整規則書</a>
-            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=2.8" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載正式規則書（可列印保存）</a>
+            <a class="btn-brass" href="rulebook.html?v=2.9" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📖 線上閱讀完整規則書</a>
+            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=2.9" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載正式規則書（可列印保存）</a>
           </div>
         </div>
         <h3 style="color:var(--brass-bright);margin-top:0;">一、四色雙面問號上限（含真身 1 枚，異色不互通）</h3>
@@ -3223,7 +3223,12 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂十六（全面重寫為 29 頁完整實戰正式規則書・補齊怎麼玩、主動權詳解、18 款標記全圖鑑、全套行動修正與四張戰鬥表）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂十七（正式規則書擴充至 34 頁 16 張全彩實戰圖例・逐章真實版圖配圖與四連環新手演練）</h3>
+        <ul>
+          <li><strong>全新加繪 8 張高解析實戰圖例（全書累計 16 張，圖例一至圖例十六順序全配齊）</strong>：取用遊戲真實 375 格地形版圖、四色算子、18 款插畫標記與紅藍雙骰，針對所有核心規則補齊逐章圖解——含<b>四步驟進行循環（圖例二）</b>、<b>奪權放棄／山霧耗迴避衝 9／爭權平手實戰擲骰（圖例五）</b>、<b>真實版圖逐步耗點 0.5／1／2 與赤水河無橋涉水單骰（圖例七）</b>、<b>拆 1 塊高速傘／奪船／浮橋碉堡／突圍阻截（圖例十）</b>、<b>貴陽機場 3 格空襲／偵察兵 2 格佈哨／黑游擊伏擊（圖例十二）</b>、<b>遵義一輪三區野戰奇襲與致命重創全拆解（圖例十四）</b>、<b>五大機場攻堅留駐復飛與雙 1 濃霧／雙 6 山洪天象（圖例十五）</b>，以及<b>新手連續四動真實版圖四連環示範（圖例十六）</b>！</li>
+          <li><strong>全載體 100% 同步嵌入圖例</strong>：線上閱讀版規則書、34 頁可列印手冊與純文字規則檔案皆同步嵌入全部 16 張全彩圖例並遞增快取版本至 <code>2.9</code>。</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第一版修訂十六（全面重寫為完整實戰正式規則書・補齊怎麼玩、主動權詳解、18 款標記全圖鑑、全套行動修正與四張戰鬥表）</h3>
         <ul>
           <li><strong>全面重構為純規則完整實戰手冊（29 頁無壓縮護眼大字版）</strong>：將劇本配置與 22 位個別史實將領留待另冊《劇本書》，本規則書從「一分鐘看懂怎麼玩、怎麼進行」與「什麼是【主動權】」從零寫起，完整詳述<b>四種主動權結尾（保權／移交／奪權／爭權）</b>、<b>失敗計數與迴避標記</b>、<b>全套 18 款遊戲標記逐一插畫圖鑑</b>、<b>九大行動與 10 項整編子行動完整前置條件與擲骰修正</b>、<b>三種偵查表／空襲表／游擊伏擊表</b>、<b>完整勝利分計分總表</b>與<b>新手連續四動實戰示範</b>！</li>
           <li><strong>補齊並精校三區山地野戰四張核心戰鬥表與圖例八</strong>：徹底修正圖例與文字中舊版命中描述，精確呈現與核心引擎完全一致之<b>四段射程擲骰法（極遠 3 骰取低 2、遠距／近距 2 骰、貼近 3 骰取高 2）</b>、<b>十項火力修正算式</b>、<b>統一傷害與致命重創門檻（9～11 打 1 塊、12+ 打 2 塊）</b>、<b>紅軍手榴彈穿插表</b>、<b>脫離檢定表</b>與完整一輪野戰算例，同步更新網頁快取版本與封底單頁隨身速查表！</li>

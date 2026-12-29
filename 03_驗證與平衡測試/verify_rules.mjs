@@ -590,13 +590,14 @@ check("15. 全新三步驟行軍移動鐵律：嚴禁真身與問號混同啟動
   assert.strictEqual(mix2.ok, false, "宣告已翻開真身時嚴禁啟動任何問號算子！");
 });
 
-check("16. 線上圖文規則書、8 張專屬圖解素材、可下載手冊與網站閱讀／下載連結完整性與純繁中檢核", () => {
+check("16. 線上圖文規則書、16 張全彩實戰圖例、可下載手冊、純文字規則圖例與網站連結完整性檢核", () => {
   const rbHtmlPath = `${WEB}/rulebook.html`;
+  const rbMdPath = `/Users/robin/Documents/中國之命運/赤水情報戰/01_規則書與文件/赤水情報戰_正式規則與偵查表.md`;
   const rbPdfWeb = `${WEB}/docs/赤水情報戰_正式規則書與圖解手冊.pdf`;
   const rbPdfArc = `/Users/robin/Documents/中國之命運/赤水情報戰/01_規則書與文件/赤水情報戰_正式規則書與圖解手冊.pdf`;
   assert.ok(fs.existsSync(rbHtmlPath), "必須存在線上圖文規則書 rulebook.html");
-  assert.ok(fs.existsSync(rbPdfWeb) && fs.statSync(rbPdfWeb).size > 1_000_000, "必須存在網站可下載正式規則書手冊");
-  assert.ok(fs.existsSync(rbPdfArc) && fs.statSync(rbPdfArc).size > 1_000_000, "必須存在文件夾歸檔版正式規則書手冊");
+  assert.ok(fs.existsSync(rbPdfWeb) && fs.statSync(rbPdfWeb).size > 5_000_000, "必須存在網站可下載正式規則書手冊");
+  assert.ok(fs.existsSync(rbPdfArc) && fs.statSync(rbPdfArc).size > 5_000_000, "必須存在文件夾歸檔版正式規則書手冊");
 
   const figs = [
     "fig01_four_color_counters.png",
@@ -607,15 +608,26 @@ check("16. 線上圖文規則書、8 張專屬圖解素材、可下載手冊與�
     "fig06_initiative_four_endings.png",
     "fig07_mountain_battle_board.png",
     "fig08_markers_and_specials.png",
+    "fig09_game_loop_flow.png",
+    "fig10_initiative_examples.png",
+    "fig11_hex_movement_and_chishui.png",
+    "fig12_reorg_split_boats_works.png",
+    "fig13_air_scout_ambush.png",
+    "fig14_battle_worked_walkthrough.png",
+    "fig15_airbase_and_weather.png",
+    "fig16_four_action_walkthrough.png",
   ];
+  const rbHtml = fs.readFileSync(rbHtmlPath, "utf8");
+  const rbMd = fs.readFileSync(rbMdPath, "utf8");
   for (const fn of figs) {
     const fp = `${WEB}/assets/rulebook/${fn}`;
     assert.ok(fs.existsSync(fp) && fs.statSync(fp).size > 50_000, `規則書圖解素材 ${fn} 必須存在且為高解析圖檔`);
+    assert.ok(rbHtml.includes(fn), `rulebook.html 必須嵌入 ${fn}`);
+    assert.ok(rbMd.includes(fn), `赤水情報戰_正式規則與偵查表.md 必須嵌入 ${fn}`);
   }
 
-  const rbHtml = fs.readFileSync(rbHtmlPath, "utf8");
   const rbVisible = rbHtml.replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ");
-  const badAbbr = rbVisible.match(/\b(?:AI|MP|VP|SP|SW|OC|OP|DRM|CRT|SI|VforI|IC|1d6|2d6|HQ|MCTS|LLM|API|JSON|PDF|HTML|vs)\b/g);
+  const badAbbr = rbVisible.match(/\b(?:AI|MP|VP|SP|SW|OC|OP|DRM|CRT|SI|VforI|IC|1d6|2d6|HQ|MCTS|LLM|API|JSON|PDF|HTML|PNG|vs)\b/g);
   assert.strictEqual(badAbbr, null, `rulebook.html 不可出現任何英文縮寫，發現：${badAbbr}`);
 
   const idxHtml = fs.readFileSync(`${WEB}/index.html`, "utf8");
