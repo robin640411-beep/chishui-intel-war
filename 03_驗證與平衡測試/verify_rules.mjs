@@ -130,13 +130,24 @@ check("4. 【2. 行軍移動】宣告未暴露同色編隊統一賦予全部問�
   assert.strictEqual(st.counters.filter((c) => c.side === "kmt").length, kmtHiddenBefore, "Moving into enemy ? MUST NOT auto-flip");
 
   // Once TF-R4 is revealed face-up, hidden red `?` counters can NO LONGER declare face-up TF-R4 (only hidden TF-R1)!
+  // Declaring face-up TF-R4 activates ONLY face-up TF-R4 itself (NEVER any `?` counter!), and passing any `?` MUST be rejected!
   ENG.revealRealUnit("TF-R4");
   const declAfterRev = ENG.getDeclarableUnitsForColor("red", "red");
   assert.strictEqual(declAfterRev.length, 1);
   assert.strictEqual(declAfterRev[0].id, "TF-R1", "Face-up TF-R4 cannot be declared by remaining hidden ? counters!");
   ENG.state.initiative = "red";
   ENG.state.pendingInitiative = null;
-  assert.strictEqual(ENG.beginMoveDraft("red", "TF-R4").ok, false, "Engine MUST reject declaring an already-revealed corps!");
+  const anyRedBlank = ENG.state.counters.find((c) => c.color === "red" && !c.isReal);
+  assert.strictEqual(
+    ENG.beginMoveDraft("red", "TF-R4", [anyRedBlank.id]).ok,
+    false,
+    "Engine MUST reject activating `?` counters with an already-revealed corps!"
+  );
+  const revOnlyDraft = ENG.beginMoveDraft("red", "TF-R4");
+  assert.strictEqual(revOnlyDraft.ok, true, "Declaring revealed TF-R4 alone activates ONLY TF-R4 itself");
+  assert.strictEqual(revOnlyDraft.draft.activationKind, "revealed_unit");
+  assert.deepStrictEqual(Object.keys(revOnlyDraft.draft.groups), ["U:TF-R4"], "Revealed draft MUST contain ONLY U:TF-R4, ZERO `?`!");
+  ENG.cancelMoveDraft();
 
   // End-to-end test of user's 1-block split speed-umbrella plan failing when detected!
   const splitRes = ENG.actionSplitUnit("TF-R1", 1); // R1 (7塊, MP 4) + 1塊輕裝分隊 (MP 7), both exposed!
@@ -150,9 +161,13 @@ check("4. 【2. 行軍移動】宣告未暴露同色編隊統一賦予全部問�
   const r1HidAfter = ENG.getRealCounterForUnit("TF-R1");
   assert.strictEqual(bdFast.draft.tokens[r1HidAfter.id].trueMP, 7, "Heavy 7-block R1 ? inherits full 7 MP from hidden 1-block detachment!");
   ENG.cancelMoveDraft();
-  // Now enemy detects and reveals the 1-block detachment -> plan fails, remaining ? forced back to R1 (4 MP)!
+  // Now enemy detects and reveals the 1-block detachment -> plan fails, remaining ? CANNOT declare fast1Id!
   ENG.revealRealUnit(fast1Id);
-  assert.strictEqual(ENG.beginMoveDraft("red", fast1Id).ok, false, "Detected 1-block detachment can NO LONGER be declared!");
+  assert.strictEqual(
+    ENG.beginMoveDraft("red", fast1Id, [r1HidAfter.id]).ok,
+    false,
+    "Detected 1-block detachment can NO LONGER be declared by hidden `?`!"
+  );
   const declFallback = ENG.getDeclarableUnitsForColor("red", "red");
   assert.strictEqual(declFallback.length, 1);
   assert.strictEqual(declFallback[0].id, "TF-R1", "Remaining red ? MUST fall back to unrevealed TF-R1 (4 MP)!");
@@ -521,6 +536,58 @@ check("14. 專屬「斷橋斷渡」標記資源存在、破壞橋渡（上限 4 
   assert.strictEqual(failRep.ok, true);
   assert.strictEqual(failRep.repaired, false, "烏江搶修擲出 5 < 8 應受阻失敗");
   assert.strictEqual(ENG.state.initiative, "kmt", "工兵搶修失敗應直接移交主動權給對手");
+});
+
+check("15. 全新三步驟行軍移動鐵律：嚴禁真身與問號混同啟動、同格可只啟動部分、同格啟動強制堆疊同走、異格分別移動", () => {
+  ENG.loadScenario(0, { mode: "hotseat", seed: 1515 });
+  ENG.actionHideAndFog("TF-R1"); // 1507 now has 2 red `?` (real R1 + 1 blank); 1607 & other hexes have red `?` (R4 + 2 blanks)
+  const st = ENG.state;
+  const on1507 = st.counters.filter((c) => c.color === "red" && c.hex === "1507");
+  assert.ok(on1507.length >= 2, "1507 格應至少有 2 枚紅色問號");
+  const otherRed = st.counters.find((c) => c.color === "red" && c.hex !== "1507");
+  assert.ok(otherRed, "應有異格紅色問號");
+
+  // 1) 同格同時啟動 2 枚問號 -> 必須綁成同一個堆疊群組 G:1507，移動一次兩枚一起走！
+  const nb1507 = DATA.hexes["1507"].nb.find((h) => ENG.checkStepLegality("red", "1507", h).ok);
+  const nbOther = DATA.hexes[otherRed.hex].nb.find((h) => ENG.checkStepLegality("red", otherRed.hex, h).ok);
+  const bdStack = ENG.beginMoveDraft("red", "TF-R4", [on1507[0].id, on1507[1].id, otherRed.id]);
+  assert.strictEqual(bdStack.ok, true);
+  assert.strictEqual(Object.keys(bdStack.draft.groups).length, 2, "同格 2 枚應合併為 1 組堆疊，加上異格 1 枚共 2 組！");
+  assert.strictEqual(bdStack.draft.groups["G:1507"].memberIds.length, 2, "G:1507 堆疊應綁定 2 枚問號");
+  ENG.stepMoveToken(on1507[0].id, nb1507); // Stepping via member 0 MUST move BOTH members together!
+  assert.strictEqual(bdStack.draft.tokens[on1507[1].id].curHex, nb1507, "同格堆疊另一枚必須同步到達同一格！");
+  ENG.stepMoveToken(otherRed.id, nbOther); // Different hex moves independently!
+  assert.strictEqual(bdStack.draft.tokens[otherRed.id].curHex, nbOther, "異格問號可分別獨立移動！");
+  ENG.cancelMoveDraft();
+
+  // 2) executeMovePlan 嚴禁同格同時啟動之問號走不同路線！
+  const twoNbs = DATA.hexes["1507"].nb.filter((h) => ENG.checkStepLegality("red", "1507", h).ok);
+  assert.ok(twoNbs.length >= 2);
+  const badSplitStack = ENG.executeMovePlan("red", "TF-R4", [
+    { tokenId: on1507[0].id, path: [twoNbs[0]] },
+    { tokenId: on1507[1].id, path: [twoNbs[1]] },
+  ]);
+  assert.strictEqual(badSplitStack.ok, false, "同格同時啟動之問號不可在同次移動中分頭行軍！");
+
+  // 3) 同格不必全選：只啟動 1507 其中 1 枚走出去，另一枚合法留在原格！
+  const partialMove = ENG.executeMovePlan("red", "TF-R4", [{ tokenId: on1507[0].id, path: [twoNbs[0]] }]);
+  assert.strictEqual(partialMove.ok, true, "同格可只啟動其中 1 枚走出去拆堆");
+  assert.strictEqual(ENG.getCounter(on1507[0].id).hex, twoNbs[0], "已啟動之問號應到達新格");
+  assert.strictEqual(ENG.getCounter(on1507[1].id).hex, "1507", "未啟動之同格問號應穩留原格不動");
+  assert.strictEqual(st.initiative, "kmt", "移動結束必須移交主動權");
+
+  // 4) 嚴禁混同啟動「非問號面已翻開真身」與「問號面算子」！
+  st.initiative = "red";
+  ENG.revealRealUnit("TF-R4");
+  const mix1 = ENG.executeMovePlan("red", "TF-R1", [
+    { tokenId: "U:TF-R4", path: [DATA.hexes[ENG.getUnit("TF-R4").hex].nb[0]] },
+    { tokenId: on1507[1].id, path: [twoNbs[1]] },
+  ]);
+  assert.strictEqual(mix1.ok, false, "嚴禁同時啟動已翻開真身與問號算子！");
+  const mix2 = ENG.executeMovePlan("red", "TF-R4", [
+    { tokenId: on1507[1].id, path: [twoNbs[1]] },
+  ]);
+  assert.strictEqual(mix2.ok, false, "宣告已翻開真身時嚴禁啟動任何問號算子！");
 });
 
 console.log(`\n✅ 全部 ${passed} 項核心規則與語文紅線驗證全數通過！`);

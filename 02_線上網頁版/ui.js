@@ -584,16 +584,16 @@
     // Layer 2: Action Target / Move Draft Reachable Highlights
     const gHi = svgEl("g", { id: "layerHighlights" });
     if (draft) {
-      // Draw planned paths for moved tokens
-      for (const tok of Object.values(draft.tokens)) {
-        if (tok.path.length >= 2) {
-          const pts = tok.path.map((hid) => `${HEXES[hid].x},${HEXES[hid].y}`).join(" ");
+      // Draw planned paths for moved groups / stacks
+      for (const grp of Object.values(draft.groups || {})) {
+        if (grp.path.length >= 2) {
+          const pts = grp.path.map((hid) => `${HEXES[hid].x},${HEXES[hid].y}`).join(" ");
           gHi.appendChild(
             svgEl("polyline", {
               points: pts,
               fill: "none",
-              stroke: tok.id === draft.selectedTokenId ? "#ffe082" : "#f5a742",
-              "stroke-width": tok.id === draft.selectedTokenId ? 16 : 10,
+              stroke: grp.id === draft.selectedGroupId ? "#ffe082" : "#f5a742",
+              "stroke-width": grp.id === draft.selectedGroupId ? 16 : 10,
               "stroke-dasharray": "24 14",
               "stroke-linecap": "round",
               opacity: 0.92,
@@ -601,8 +601,8 @@
           );
         }
       }
-      // Highlight reachable next hexes for selected token
-      const nexts = ENG.getReachableNextHexes(draft.selectedTokenId);
+      // Highlight reachable next hexes for selected group / stack
+      const nexts = ENG.getReachableNextHexes(draft.selectedGroupId);
       for (const nx of nexts) {
         const nh = HEXES[nx.hex];
         if (!nh) continue;
@@ -761,7 +761,9 @@
         if (it.kind === "counter") {
           const c = it.data;
           const stc = COUNTER_STYLES[c.color] || COUNTER_STYLES.red;
-          const isSelectedDraft = Boolean(draft && draft.selectedTokenId === c.id);
+          const grpIdOfC = draft && draft.tokenToGroup ? draft.tokenToGroup[c.id] : null;
+          const isSelectedDraft = Boolean(draft && grpIdOfC && grpIdOfC === draft.selectedGroupId);
+          const isActivatedOther = Boolean(draft && grpIdOfC && grpIdOfC !== draft.selectedGroupId);
           const showTruth = canSeeCounterTruth(st, c);
           const realU = showTruth && c.isReal ? ENG.getUnit(c.realUnitId) : null;
 
@@ -786,8 +788,8 @@
               height: sz,
               rx: 16,
               fill: stc.fill,
-              stroke: isSelectedDraft ? "#ffe082" : c.intel ? "#ffb74d" : stc.edge,
-              "stroke-width": isSelectedDraft || c.intel ? 10 : 6,
+              stroke: isSelectedDraft ? "#ffe082" : isActivatedOther ? "#7ae5a8" : c.intel ? "#ffb74d" : stc.edge,
+              "stroke-width": isSelectedDraft ? 12 : isActivatedOther || c.intel ? 9 : 6,
             })
           );
           // Inner brass frame
@@ -1120,7 +1122,7 @@
     UI.selectedHexId = hexId;
 
     if (st.moveDraft) {
-      const r = ENG.stepMoveToken(st.moveDraft.selectedTokenId, hexId);
+      const r = ENG.stepMoveToken(st.moveDraft.selectedGroupId, hexId);
       if (!r.ok && r.msg) showBanner(r.msg, true, 3000);
       else hideBanner();
       renderAll();
@@ -1708,56 +1710,61 @@
     if (st.moveDraft) {
       dock.classList.add("dock-strip-mode");
       const d = st.moveDraft;
-      const tok = d.tokens[d.selectedTokenId];
-      const budget = ENG.getMoveTokenBudget(tok);
-      const rem = H.roundHalf(budget - tok.spent);
-      const tokButtons = Object.values(d.tokens)
-        .map((t, i) => {
-          const isSel = t.id === d.selectedTokenId;
-          const label =
-            t.kind === "unit"
-              ? `${ENG.getUnit(t.unitId).name.slice(0, 3)}(真)`
-              : (() => {
-                  const c = ENG.getCounter(t.id);
-                  const ru = c && c.isReal ? ENG.getUnit(c.realUnitId) : null;
-                  return ru ? `？${i + 1}[真·${ru.name.slice(0, 2)}]` : `？${i + 1}[空]`;
-                })();
-          return `<button class="${isSel ? "btn-brass" : "btn-outline"} btn-tok-pick" data-tid="${t.id}" style="padding:5px 8px;font-size:12px;">${label} @${t.curHex}（餘${H.fmtMP(
-            H.roundHalf(ENG.getMoveTokenBudget(t) - t.spent)
-          )}）</button>`;
+      const curGrp = d.groups[d.selectedGroupId];
+      const budget = ENG.getMoveTokenBudget(curGrp);
+      const rem = H.roundHalf(budget - curGrp.spent);
+      const grpButtons = Object.values(d.groups)
+        .map((g, i) => {
+          const isSel = g.id === d.selectedGroupId;
+          const gRem = H.fmtMP(H.roundHalf(ENG.getMoveTokenBudget(g) - g.spent));
+          let label = "";
+          if (g.kind === "unit") {
+            const u = ENG.getUnit(g.unitId);
+            label = `🚩 明牌【${u ? u.name : d.declaredName}】`;
+          } else {
+            const reals = g.memberIds
+              .map((cid) => ENG.getCounter(cid))
+              .filter((c) => c && c.isReal)
+              .map((c) => ENG.getUnit(c.realUnitId))
+              .filter(Boolean);
+            const blanksCnt = g.memberIds.length - reals.length;
+            const peekParts = [];
+            if (reals.length) peekParts.push(`真·${reals.map((r) => r.name.slice(0, 2)).join("/")}`);
+            if (blanksCnt > 0) peekParts.push(`${blanksCnt}空`);
+            label =
+              g.memberIds.length >= 2
+                ? `📦 堆疊${g.memberIds.length}枚［${peekParts.join("＋")}］`
+                : `❓ 單枚${i + 1}［${peekParts.join("＋")}］`;
+          }
+          return `<button class="${isSel ? "btn-brass" : "btn-outline"} btn-tok-pick" data-tid="${g.id}" style="padding:5px 9px;font-size:12px;">${label} @${g.curHex}（餘${gRem}）</button>`;
         })
         .join("");
 
-      const stackCount = Object.values(d.tokens).filter((t) => t.curHex === tok.curHex).length;
-      const nexts = ENG.getReachableNextHexes(d.selectedTokenId);
+      const modeHint =
+        d.activationKind === "revealed_unit"
+          ? `🚩 單獨行軍【${d.declaredName}（移${d.declaredMP}）】餘 ${H.fmtMP(rem)} 點`
+          : `🥾 宣告【${d.declaredName}（移${d.declaredMP}）】｜同格堆疊同走・異格分走（餘 ${H.fmtMP(rem)} 點）`;
 
       dock.innerHTML = `
         <div class="dock-strip">
-          <span style="color:var(--brass-bright);font-weight:800;">🥾 宣告【${d.declaredName}（移${d.declaredMP}）】行軍中（餘 ${H.fmtMP(rem)} 點）</span>
-          ${tokButtons}
-          ${
-            stackCount >= 2 && nexts.length > 0
-              ? `<button class="btn-blue" id="btnMoveStackHint" title="點選欲集體移入之相鄰格，讓同格全體問號一起抱團前進！">📦 整疊 ${stackCount} 枚一起移動</button>`
-              : ""
-          }
-          <button class="btn-crimson" id="btnCommitMove">✔ 確認完成行軍（交換主動權）</button>
+          <span style="color:var(--brass-bright);font-weight:800;">${modeHint}</span>
+          ${grpButtons}
+          <button class="btn-crimson" id="btnCommitMove">✔ 確認完成行軍（移交主動權）</button>
           <button class="btn-outline" id="btnCancelMove">✕ 取消</button>
         </div>
       `;
       dock.querySelectorAll(".btn-tok-pick").forEach((b) => {
         b.onclick = () => {
-          ENG.selectMoveToken(b.getAttribute("data-tid"));
-          const nt = ENG.state.moveDraft.tokens[b.getAttribute("data-tid")];
-          if (nt) {
-            UI.selectedHexId = nt.curHex;
-            focusHex(nt.curHex);
+          const gid = b.getAttribute("data-tid");
+          ENG.selectMoveToken(gid);
+          const ng = ENG.state.moveDraft.groups[gid];
+          if (ng) {
+            UI.selectedHexId = ng.curHex;
+            focusHex(ng.curHex);
           }
           renderAll();
         };
       });
-      if ($("btnMoveStackHint")) {
-        $("btnMoveStackHint").onclick = () => openStackMovePicker(tok.curHex, nexts);
-      }
       $("btnCommitMove").onclick = () => {
         const r = ENG.commitMoveDraft();
         if (!r.ok && r.msg) showBanner(r.msg, true);
@@ -1826,7 +1833,7 @@
       {
         id: "move",
         name: "2. 行軍移動",
-        sub: "宣告同色縱隊（換權）",
+        sub: "選編隊➔選單位（交權）",
         enabled: true,
         fn: () => {
           UI.actionMode = null;
@@ -2045,65 +2052,79 @@
   }
 
   function openDeclareMoveModal(side) {
-    const myColors = [...new Set(ENG.state.units.filter((u) => u.side === side && !u.eliminated && !u.completed).map((u) => u.color))];
+    const formations = ENG.getMovableFormations(side);
+    const myColors = [...new Set(formations.map((f) => f.unit.color))];
     const rows = myColors
       .map((col) => {
-        const units = ENG.getDeclarableUnitsForColor(side, col);
+        const colForms = formations.filter((f) => f.unit.color === col);
+        const hiddenForms = colForms.filter((f) => f.faceKind === "hidden");
+        const revForms = colForms.filter((f) => f.faceKind === "revealed");
         const cnts = ENG.getColorActiveCounters(col).length;
-        const revUnits = ENG.getColorRevealedUnits(col);
-        const revs = revUnits.length;
-        const lockedHint =
-          cnts > 0 && revs > 0
-            ? `<div style="margin-top:6px;font-size:12px;color:#ffb4a2;">🚫 已被發現真身（不可由問號宣告，僅本隊自走）：${revUnits
-                .map((ru) => `${ru.name}（移動力 ${ENG.getUnitMP(ru)}）`)
-                .join("、")}</div>`
-            : "";
         return `
           <div class="hex-card">
-            <div style="font-weight:800;color:var(--brass-bright);margin-bottom:6px;">${COUNTER_STYLES[col].label}（場上問號 ${cnts} 枚・明牌真身 ${revs} 支）</div>
-            <div style="display:flex;flex-wrap:wrap;gap:8px;">
-              ${
-                cnts > 0
-                  ? units
-                      .map(
-                        (u) =>
-                          `<button class="btn-outline btn-start-move" data-col="${col}" data-uid="${u.id}">宣告「<b>${u.name}</b>」（全部問號獲得移動力 ${ENG.getUnitMP(
-                            u
-                          )}）</button>`
-                      )
-                      .join("")
-                  : units.length > 0
-                  ? `<button class="btn-outline btn-start-move" data-col="${col}" data-uid="${units[0].id}">調動已明牌之${COUNTER_STYLES[col].label}真身（各依自身移動力）</button>`
-                  : ""
-              }
-            </div>
-            ${lockedHint}
+            <div style="font-weight:800;color:var(--brass-bright);margin-bottom:6px;">${COUNTER_STYLES[col].label}（場上問號 ${cnts} 枚・已翻開明牌真身 ${revForms.length} 支）</div>
+            ${
+              hiddenForms.length > 0 && cnts > 0
+                ? `<div style="font-size:12px;color:#b6e3ff;margin-bottom:4px;">❓ 宣告尚未暴露之問號編隊（下一步自由勾選同色問號，不可帶真身）：</div>
+                   <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                     ${hiddenForms
+                       .map(
+                         (f) =>
+                           `<button class="btn-brass btn-pick-hidden-form" data-col="${col}" data-uid="${f.unit.id}">宣告「<b>${f.unit.name}</b>」（移動力 ${f.mp}）➔ 選擇欲啟動問號</button>`
+                       )
+                       .join("")}
+                   </div>`
+                : ""
+            }
+            ${
+              revForms.length > 0
+                ? `<div style="font-size:12px;color:#ffd884;margin-bottom:4px;">🚩 宣告已翻開之明牌真身（非問號面朝上，僅單獨移動本隊，不可與問號一起啟動）：</div>
+                   <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                     ${revForms
+                       .map(
+                         (f) =>
+                           `<button class="btn-outline btn-start-revealed-move" data-col="${col}" data-uid="${f.unit.id}">單獨啟動明牌「<b>${f.unit.name}</b> @${f.unit.hex}」（移動力 ${f.mp}）</button>`
+                       )
+                       .join("")}
+                   </div>`
+                : ""
+            }
           </div>
         `;
       })
       .join("");
 
     openModal(`
-      <div class="modal-hdr"><h2>🥾 2. 行軍移動｜選擇色系與宣告編隊</h2><button class="btn-outline" id="mClose">取消</button></div>
+      <div class="modal-hdr"><h2>🥾 2. 行軍移動｜步驟 1/2：宣告本次移動的編隊</h2><button class="btn-outline" id="mClose">取消</button></div>
       <div class="modal-body">
-        <p style="margin-top:0;">地圖問號<strong>僅能宣告場上仍存活、且尚未被發現真身的同色編隊</strong>，宣告後該色全部問號<strong>統一獲得該編隊的移動力</strong>（無須死背哪張問號是誰；若您的輕裝高速小隊已被對手偵查翻開真身，則剩餘問號立刻失去其高速宣告資格，只能改宣告尚未暴露的編隊！已明牌真身仍依自身移動力行動；<strong>移動完畢移交主動權</strong>，走進敵格不自動翻牌）。</p>
+        <p style="margin-top:0;">請先選擇本次宣告移動的編隊：<br/>
+        • 宣告<strong>問號面編隊</strong> ➔ 下一步可自由勾選場上任意數量的同色問號（不論真假、同格不必全選），但<strong>不可混帶已翻開的真身</strong>；<br/>
+        • 宣告<strong>已翻開真身（非問號面）</strong> ➔ 僅單獨啟動該支真身，<strong>不可與問號算子一起移動</strong>；<br/>
+        • 同格同時啟動的問號會綁成<strong>堆疊一起移動</strong>，不同格則分別移動，走完立即<strong>移交主動權</strong>。</p>
         ${rows}
       </div>
     `);
     $("mClose").onclick = closeModal;
-    document.querySelectorAll(".btn-start-move").forEach((b) => {
+    document.querySelectorAll(".btn-pick-hidden-form").forEach((b) => {
+      b.onclick = () => {
+        const col = b.getAttribute("data-col");
+        const uid = b.getAttribute("data-uid");
+        openActivateMoveCountersModal(side, col, uid);
+      };
+    });
+    document.querySelectorAll(".btn-start-revealed-move").forEach((b) => {
       b.onclick = () => {
         const col = b.getAttribute("data-col");
         const uid = b.getAttribute("data-uid");
         closeModal();
         const r = ENG.beginMoveDraft(col, uid);
         if (r.ok) {
-          const firstTok = Object.values(r.draft.tokens)[0];
-          if (firstTok) {
-            UI.selectedHexId = firstTok.curHex;
-            focusHex(firstTok.curHex);
+          const grp = r.draft.groups[r.draft.selectedGroupId];
+          if (grp) {
+            UI.selectedHexId = grp.curHex;
+            focusHex(grp.curHex);
           }
-          showBanner("請點擊綠色亮框相鄰格移動當前算子，或點選下方各枚問號分路推進；完成後按「確認完成行軍」！", false, 0);
+          showBanner("請點擊綠色亮框相鄰格移動此已翻開真身；完成後按「確認完成行軍」！", false, 0);
           if (isMobile()) setMobileTab("map");
         } else if (r.msg) showBanner(r.msg, true);
         renderAll();
@@ -2111,35 +2132,139 @@
     });
   }
 
-  function openStackMovePicker(fromHex, nexts) {
-    openModal(`
-      <div class="modal-hdr"><h2>📦 整疊集體移動（自 ${H.hexLabel(fromHex)} 出發）</h2><button class="btn-outline" id="mClose">取消</button></div>
-      <div class="modal-body" style="display:flex;flex-direction:column;gap:8px;">
-        <p style="margin-top:0;">一鍵讓 ${H.hexLabel(fromHex)} 內全體同色問號同步進軍至同一相鄰格，撐高單格防偵查護盾！</p>
-        ${nexts
-          .map(
-            (n) =>
-              `<button class="btn-brass btn-stack-go" data-hex="${n.hex}" style="padding:10px;text-align:left;">➔ 整疊移動至 <b>${H.hexLabel(n.hex)}</b>（耗 ${H.fmtMP(
-                n.cost
-              )} 移動力${n.unbridgedRiver ? "・無橋涉水擲一骰" : ""}）</button>`
-          )
-          .join("")}
-      </div>
-    `);
-    $("mClose").onclick = closeModal;
-    document.querySelectorAll(".btn-stack-go").forEach((b) => {
-      b.onclick = () => {
-        const toHex = b.getAttribute("data-hex");
+  function openActivateMoveCountersModal(side, color, declaredUnitId) {
+    const decl = ENG.getUnit(declaredUnitId);
+    if (!decl) return;
+    const declMP = ENG.getUnitMP(decl);
+    const colCounters = ENG.state.counters.filter((c) => c.side === side && c.color === color);
+    if (colCounters.length === 0) {
+      closeModal();
+      showBanner("場上目前沒有可啟動的同色問號算子！", true);
+      return;
+    }
+
+    // Group by hex
+    const byHex = new Map();
+    for (const c of colCounters) {
+      if (!byHex.has(c.hex)) byHex.set(c.hex, []);
+      byHex.get(c.hex).push(c);
+    }
+
+    // Selected set (start empty so player consciously picks; provide one-tap 全選全部 & per-hex 全選本格!)
+    const selectedIds = new Set();
+
+    const renderPicker = () => {
+      const hexGroupsSelected = new Set();
+      for (const cid of selectedIds) {
+        const c = colCounters.find((x) => x.id === cid);
+        if (c) hexGroupsSelected.add(c.hex);
+      }
+
+      const hexCardsHtml = [...byHex.entries()]
+        .map(([hx, list]) => {
+          const pickedInHex = list.filter((c) => selectedIds.has(c.id)).length;
+          const stackNote =
+            pickedInHex >= 2
+              ? `<span style="color:#ffd884;font-weight:800;">📦 已選 ${pickedInHex} 枚 ➔ 將綁成同格堆疊一起移動</span>`
+              : pickedInHex === 1
+              ? `<span style="color:#9ee39e;font-weight:700;">✔ 已選 1 枚（同格其餘 ${list.length - 1} 枚留原地不動）</span>`
+              : `<span style="color:var(--muted);">尚未勾選（留原地）</span>`;
+
+          const itemBtns = list
+            .map((c, idx) => {
+              const isOn = selectedIds.has(c.id);
+              const ru = c.isReal ? ENG.getUnit(c.realUnitId) : null;
+              const truthLbl = ru ? `🚩 真實・${ru.name}（${ru.cubes}塊）` : `❓ 空白疑兵 #${idx + 1}`;
+              return `<button class="${isOn ? "btn-brass" : "btn-outline"} btn-toggle-cnt" data-cid="${c.id}" style="padding:8px 11px;font-size:13px;text-align:left;${
+                isOn ? "box-shadow:0 0 0 2px #ffe082;" : ""
+              }">${isOn ? "☑ " : "☐ "}${truthLbl}${c.intel ? " 🏷情報" : ""}</button>`;
+            })
+            .join("");
+
+          return `
+            <div class="hex-card" style="border-color:${pickedInHex > 0 ? "var(--brass)" : "var(--border)"};">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+                <div><b>📍 ${H.hexLabel(hx)}</b>（同格共 ${list.length} 枚）<div style="font-size:12px;">${stackNote}</div></div>
+                <div style="display:flex;gap:6px;">
+                  <button class="btn-mini btn-hex-all" data-hx="${hx}">全選本格</button>
+                  <button class="btn-mini btn-hex-clear" data-hx="${hx}">取消本格</button>
+                </div>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">${itemBtns}</div>
+            </div>
+          `;
+        })
+        .join("");
+
+      openModal(`
+        <div class="modal-hdr"><h2>🥾 2. 行軍移動｜步驟 2/2：勾選欲啟動之單位</h2><button class="btn-outline" id="mClose">取消</button></div>
+        <div class="modal-body" style="display:flex;flex-direction:column;gap:8px;">
+          <div style="background:rgba(244,210,139,0.12);border:1px solid var(--brass);border-radius:8px;padding:8px 10px;font-size:13px;">
+            已宣告編隊：<b>【${decl.name}】</b>（移動力 <b>${declMP}</b>・${COUNTER_STYLES[color].label}問號面）<br/>
+            <span style="color:var(--muted);">同格不必全選（可只拉出部分算子拆堆）；同格內一起勾選的多枚問號將強制綁成堆疊同步移動，不同格則分別獨立移動。</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn-outline" id="btnPickAllCounters">☑ 全選全部同色問號（${colCounters.length} 枚）</button>
+            <button class="btn-outline" id="btnClearAllCounters">☐ 全部取消</button>
+            <button class="btn-outline" id="btnBackDeclare">⬅ 返回重選編隊</button>
+          </div>
+          ${hexCardsHtml}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
+            <button class="btn-crimson" id="btnConfirmActivate" style="flex:1;padding:11px;font-size:14.5px;" ${selectedIds.size === 0 ? "disabled" : ""}>
+              ▶ 確認啟動所選（共 ${selectedIds.size} 枚問號 ➔ 組成 ${hexGroupsSelected.size} 組堆疊／單位），開始走格
+            </button>
+          </div>
+        </div>
+      `);
+
+      $("mClose").onclick = closeModal;
+      $("btnBackDeclare").onclick = () => openDeclareMoveModal(side);
+      $("btnPickAllCounters").onclick = () => {
+        for (const c of colCounters) selectedIds.add(c.id);
+        renderPicker();
+      };
+      $("btnClearAllCounters").onclick = () => {
+        selectedIds.clear();
+        renderPicker();
+      };
+      document.querySelectorAll(".btn-hex-all").forEach((b) => {
+        b.onclick = () => {
+          for (const c of byHex.get(b.getAttribute("data-hx")) || []) selectedIds.add(c.id);
+          renderPicker();
+        };
+      });
+      document.querySelectorAll(".btn-hex-clear").forEach((b) => {
+        b.onclick = () => {
+          for (const c of byHex.get(b.getAttribute("data-hx")) || []) selectedIds.delete(c.id);
+          renderPicker();
+        };
+      });
+      document.querySelectorAll(".btn-toggle-cnt").forEach((b) => {
+        b.onclick = () => {
+          const cid = b.getAttribute("data-cid");
+          if (selectedIds.has(cid)) selectedIds.delete(cid);
+          else selectedIds.add(cid);
+          renderPicker();
+        };
+      });
+      $("btnConfirmActivate").onclick = () => {
+        if (selectedIds.size === 0) return;
+        const r = ENG.beginMoveDraft(color, declaredUnitId, [...selectedIds]);
         closeModal();
-        const r = ENG.stepMoveStackTogether(fromHex, toHex);
-        if (!r.ok && r.msg) showBanner(r.msg, true);
-        else {
-          UI.selectedHexId = toHex;
-          focusHex(toHex);
-        }
+        if (r.ok) {
+          const firstGrp = r.draft.groups[r.draft.selectedGroupId];
+          if (firstGrp) {
+            UI.selectedHexId = firstGrp.curHex;
+            focusHex(firstGrp.curHex);
+          }
+          showBanner("請點擊綠色亮框相鄰格移動當前堆疊／單位（同格啟動者會自動整疊同走），切換下方鈕可分別走異格單位，完成後按「確認完成行軍」！", false, 0);
+          if (isMobile()) setMobileTab("map");
+        } else if (r.msg) showBanner(r.msg, true);
         renderAll();
       };
-    });
+    };
+
+    renderPicker();
   }
 
   function openReorgModal(side) {
@@ -3056,7 +3181,7 @@
         <h3 style="color:var(--brass-bright);">三、四大核心鐵律（無時間軸）</h3>
         <ul>
           <li><strong>分隊空白儲備與【1. 隱匿佈霧】／【9. 主動翻牌】</strong>：每支存活縱隊各自擁有獨立的「本隊空白儲備」（上限 ＝ 該隊問號額度 − 1：11 塊以上 0、6～10 塊 1、5 塊以下 2、黑游擊與白保安團 3）。單一真身翻開時<strong>絕不從場上自動收回空白</strong>；空白被敵方掃雷撤除時，持有方可自由指定放回<strong>任一支尚有儲備空位之同色存活縱隊</strong>。日後翻回隱蔽面（【1. 隱匿佈霧】）時<strong>只能把存在自己本隊儲備內的空白放到真身格</strong>，不可從場上抽拿！獨立行動<strong>【9. 主動翻牌】</strong>可主動挑選地圖上任一枚己方問號公開翻面：<strong>若是真身則明牌留駐原格</strong>，<strong>若是空白則向對手公開確認為空白（防作弊）後歸入任一支未滿額同色存活編隊儲備</strong>，皆<strong>不觸發任何主動權易手／奪權／爭權（保留主動權）</strong>！</li>
-          <li><strong>宣告未發現真身編隊・高速傘攻防</strong>：移動時地圖上的問號<strong>僅能宣告「場上仍存活、且目前尚未被發現真身（仍處於問號面）」的同色編隊</strong>，宣告後該色全部問號即<strong>統一獲得該編隊之移動力</strong>，無須記牌亦不靠速度洩密！若您原計畫拆出 1 塊輕裝高速分隊來帶動全色問號疾行，但該分隊遭敵軍偵查翻開真身（或殲滅），剩餘問號便立刻失去宣告資格、被迫退回宣告尚未被發現的重裝編隊，不僅計畫受挫更當場拖慢節奏（須奪回主動權再【隱匿佈霧】蓋回方可恢復高速傘）！<strong>移動結束直接移交主動權</strong>，走進敵格不自動翻牌。</li>
+          <li><strong>三步驟行軍移動（宣告編隊 ➔ 勾選啟動 ➔ 同格堆疊同走／異格分走）</strong>：按【2. 行軍移動】先宣告本次移動的編隊，再勾選欲啟動的單位。<strong>正面已翻開真身（非問號面）與背面問號嚴禁混同啟動</strong>——宣告已翻開真身時僅單獨移動該支真身；宣告未暴露問號編隊時，可自由勾選場上任意數量之同色問號（不論底牌真假、同格不必全選，統一獲得宣告編隊移動力；若輕裝高速分隊已遭偵破暴露，則剩餘問號立刻失去其高速宣告資格）。<strong>同格同時啟動的多枚問號必須當成堆疊一起移動</strong>（想拆堆須只啟動部分、其餘留原地），不同格則分別移動；移動完畢立即<strong>移交主動權</strong>，走進敵格不自動翻牌！</li>
           <li><strong>主動暴露三大時機與分兵爭權</strong>：僅於 <b>① 滿足勝利條件時</b>、<b>② 戰鬥時（限雙方皆為真身）</b>、<b>③ 拆分或合併時</b> 主動暴露真身。拆分受各色固定縱隊上限約束（單方上限 8 支），不限對半、可自由拆出 <b>1 塊</b> 擴增問號；分兵／合併後雙隊暴露並進入<strong>【爭奪主動權（爭權）】</strong>——保權成功可立刻【隱匿佈霧】化霧分流，爭權失利則須承受敵軍乘虛圍殲風險！</li>
           <li><strong>同色全真身暴露清場</strong>：單一真身翻開不撤空白（每支敵縱隊首次遭偵破真身得 ＋1 勝利分）；唯有該色<strong>全部存活真身同時暴露</strong>，才一次清除地圖上全部該色空白問號（異色不受波及，敵方偵破促成首次全揭得 ＋2 勝利分、後續 ＋1 分）。</li>
         </ul>
@@ -3087,7 +3212,12 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂十三（專屬「斷橋斷渡」插畫標記・史實破壞橋樑與工兵搶修行動）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂十四（三步驟行軍移動新規則：真假面嚴格分流・同格堆疊同走・雙腦電腦大踏步機動升級）</h3>
+        <ul>
+          <li><strong>全面實裝全新三步驟【2. 行軍移動】規則與兩段式介面</strong>：① 先宣告本次移動的編隊；② 勾選欲啟動的單位（<strong>非問號面已翻開真身嚴禁與問號算子混同啟動</strong>：宣告明牌真身僅單獨移動該支真身；宣告問號編隊可自由勾選任意數量的同色問號，同格不必全選）；③ <strong>同格同時啟動的問號強制綁成堆疊一起移動</strong>（欲拆堆須只勾選部分走出去、其餘留原地），不同格則分別獨立移動，走完立即<strong>移交主動權</strong>！</li>
+          <li><strong>徹底修正「電腦不愛移動」並全面升級雙腦機動戰術</strong>：改寫雙腦行軍決策與防原地僵持機制——嚴格遵守真假面分流與同格堆疊同走（實裝「抽兵拆堆金蟬脫殼」、「厚霧整疊推進」、「明牌突擊／撤離」與「佈霧後立即脫身機動」），大幅拉高目標推進、穿插包抄與反包圍機動權重，擺脫過去原地互掃互蓋的呆滯節奏，重現四渡赤水大踏步機動情報戰！</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第一版修訂十三（專屬「斷橋斷渡」插畫標記・史實破壞橋樑與工兵搶修行動）</h3>
         <ul>
           <li><strong>專屬「斷橋斷渡」高解析插畫標記精準落位</strong>：取代原本簡易紅叉圓圈，全新繪製與渡船、碉堡同規格之火焚斷橋算子標記（<code>斷橋斷渡／禁止通行</code>），並直接對齊地圖上每座橋樑與渡口之精確座標；點擊任一濱河六角格時，右側「格內算子」同步列出所有鄰接橋渡之即時狀態（完好通車／斷橋斷渡／已奪渡船／封江無船／工兵浮橋）。</li>
           <li><strong>依四渡赤水史實新增【破壞橋渡】與【工兵搶修】一般行動</strong>：重現 1935 年土城燒浮橋、二三四渡反覆拆橋焚渡、吳奇偉砍斷烏江浮橋與金沙江焚船史實！雙方相鄰完好橋渡之縱隊皆可於【3. 整編／會合】主動亮牌<strong>破壞橋渡</strong>（全圖實體標記上限 <b>4 處</b>、同步焚毀已奪渡船、結尾觸發對手<b>奪權</b>）；遭破壞之橋渡亦可由雙方發動<strong>工兵搶修復渡</strong>（赤水河或陳賡指揮兩骰 <b>≥ 6</b>、六大江 <b>≥ 8</b>；成奪權、敗交權），兼顧斷橋戰術與防鎖死！雙腦電腦亦同步習得「過河斷橋阻追」、「焦土封渡」與「工兵搶修通道」戰術。</li>
@@ -3430,7 +3560,7 @@
       const exportPayload = {
         meta: {
           game: "赤水情報戰",
-          version: "2.5",
+          version: "2.6",
           exportedAt: new Date().toISOString(),
           scenarioNum: scNum,
           scenarioCode: scObj.code,

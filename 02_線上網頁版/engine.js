@@ -1332,48 +1332,86 @@
       return this.actionFlipOwnCounter(counterId, targetUnitId);
     }
 
-    // ==================== ACTION 2: 行軍移動（宣告同縱隊集體移動） ====================
+    // ==================== ACTION 2: 行軍移動（三步驟：宣告編隊 ➔ 勾選啟動單位 ➔ 同格堆疊同走／異格分走並交權） ====================
 
+    /**
+     * 回傳該色可供「問號算子」宣告之尚未暴露存活編隊（高速傘鐵律：已暴露明牌真身不可由問號假冒！）。
+     */
     getDeclarableUnitsForColor(side, color) {
       if (!this.state) return [];
       const living = this.state.units.filter((u) => u.side === side && u.color === color && !u.eliminated && !u.completed);
-      const hidden = living.filter((u) => !u.revealed);
-      // 若場上仍有該色未暴露問號，僅能宣告尚未明牌之同色縱隊（明牌站在地圖上的縱隊無法由問號假冒）；
-      // 若該色全部真身皆已明牌（問號已清場），則回傳存活真身以供調動明牌部隊。
-      return hidden.length > 0 ? hidden : living;
+      return living.filter((u) => !u.revealed);
     }
 
     /**
-     * 開啟互動式行軍草稿：
-     *  - 玩家選定顏色系（紅／黑／藍／白）與宣告之尚未暴露同色縱隊（declaredUnitId）
-     *  - 該色所有問號無論底牌真假，一律統一獲得所宣告編隊的移動力與山地特性（免記憶底牌、不靠速度洩密）
-     *  - 同色已明牌真身則依各自可見之真實移動力行動；移動完畢點「確認完成行軍」立即移交主動權！
+     * 步驟一：回傳本方所有可宣告行軍之存活編隊（明確區分「問號面」與「非問號面已翻開真身」）。
      */
-    beginMoveDraft(color, declaredUnitId) {
+    getMovableFormations(side) {
+      if (!this.state) return [];
+      return this.state.units
+        .filter((u) => u.side === side && !u.eliminated && !u.completed)
+        .map((u) => {
+          const sameColorCounters = this.state.counters.filter((c) => c.side === side && c.color === u.color);
+          return {
+            unit: u,
+            faceKind: u.revealed ? "revealed" : "hidden",
+            mp: this.getUnitMP(u),
+            canActivate: u.revealed ? true : sameColorCounters.length > 0,
+            sameColorCounterCount: sameColorCounters.length,
+          };
+        });
+    }
+
+    getMoveGroup(draft, groupOrTokenId) {
+      if (!draft || !groupOrTokenId) return null;
+      if (draft.groups && draft.groups[groupOrTokenId]) return draft.groups[groupOrTokenId];
+      if (draft.tokenToGroup && draft.tokenToGroup[groupOrTokenId]) {
+        return draft.groups[draft.tokenToGroup[groupOrTokenId]] || null;
+      }
+      return null;
+    }
+
+    /**
+     * 開啟三步驟互動式行軍草稿：
+     *  1. 宣告本次移動的編隊（declaredUnitId）；
+     *  2. 啟動該編隊的算子（嚴格禁止「非問號面真身」與「問號面算子」混同啟動！）：
+     *     - 若宣告編隊已翻開真身（非問號面）：僅啟動該 1 支已翻開真身，嚴禁帶入任何問號或其他真身；
+     *     - 若宣告編隊仍在迷霧中（問號面）：僅可勾選同色問號算子（不限數量、同格不必全選），一律獲得該編隊移動力；
+     *  3. 同格同時啟動之問號強制綁成單一堆疊一起移動；不同格啟動之問號則分別獨立移動；移動完畢立即移交主動權！
+     */
+    beginMoveDraft(color, declaredUnitId, selectedCounterIds = null) {
       const st = this.state;
-      if (!st || st.ended || st.battle || st.pendingInitiative || st.moveDraft) {
+      if (!st || st.ended || st.battle || st.pendingInitiative || st.pendingBlankReturn || st.moveDraft) {
         return { ok: false, msg: "目前無法開始行軍移動。" };
       }
       const side = st.initiative;
-      const declarable = this.getDeclarableUnitsForColor(side, color);
-      const decl = declarable.find((u) => u.id === declaredUnitId);
+      const decl = st.units.find(
+        (u) => u.id === declaredUnitId && u.side === side && u.color === color && !u.eliminated && !u.completed
+      );
       if (!decl) {
-        return { ok: false, msg: "必須宣告一支場上仍存活且尚未暴露的同色縱隊！" };
+        return { ok: false, msg: "找不到合法的己方存活編隊可宣告移動！" };
       }
       const declMP = this.getUnitMP(decl);
-
-      // Snapshot movable tokens of this color:
-      // 1) All hidden `?` counters UNIFORMLY inherit the declared corps's exact movement allowance & terrain profile!
+      const groups = {};
       const tokens = {};
-      for (const c of st.counters.filter((x) => x.side === side && x.color === color)) {
-        tokens[c.id] = {
-          kind: "counter",
-          id: c.id,
-          color,
+      const tokenToGroup = {};
+
+      // 分支甲：宣告之編隊為「非問號面朝上（已翻開真身）」➔ 僅單獨啟動該 1 支真身，嚴禁混帶任何問號！
+      if (decl.revealed) {
+        if (Array.isArray(selectedCounterIds) && selectedCounterIds.length > 0) {
+          return { ok: false, msg: "非問號面朝上的真身算子不可與問號算子一起啟動！" };
+        }
+        const gid = `U:${decl.id}`;
+        const grp = {
+          id: gid,
+          kind: "unit",
+          unitId: decl.id,
+          memberIds: [gid],
+          color: decl.color,
           isSecurityCorps: Boolean(decl.isSecurityCorps),
-          origHex: c.hex,
-          curHex: c.hex,
-          path: [c.hex],
+          origHex: decl.hex,
+          curHex: decl.hex,
+          path: [decl.hex],
           spent: 0,
           declaredMP: declMP,
           trueMP: declMP,
@@ -1381,50 +1419,115 @@
           riverRollVal: null,
           scoutFlagged: false,
         };
+        groups[gid] = grp;
+        tokens[gid] = grp;
+        tokenToGroup[gid] = gid;
+
+        st.moveDraft = {
+          side,
+          color: decl.color,
+          activationKind: "revealed_unit",
+          declaredUnitId: decl.id,
+          declaredName: decl.name,
+          declaredMP: declMP,
+          selectedGroupId: gid,
+          selectedTokenId: gid,
+          groups,
+          tokens,
+          tokenToGroup,
+        };
+        this.emit();
+        return { ok: true, draft: st.moveDraft };
       }
-      // 2) Already face-up revealed units of this color move with their own visible movement allowance
-      for (const u of st.units.filter((x) => x.side === side && x.color === color && x.revealed && !x.eliminated && !x.completed)) {
-        const uMP = this.getUnitMP(u);
-        tokens[`U:${u.id}`] = {
-          kind: "unit",
-          id: `U:${u.id}`,
-          unitId: u.id,
+
+      // 分支乙：宣告之編隊為「問號面朝上（未暴露）」➔ 僅可啟動同色問號算子（嚴禁混入任何已翻開真身！），同格必成堆疊！
+      const colorCounters = st.counters.filter((x) => x.side === side && x.color === color);
+      if (colorCounters.length === 0) {
+        return { ok: false, msg: "地圖上目前沒有可啟動的同色問號算子。" };
+      }
+
+      let chosenCounters = [];
+      if (Array.isArray(selectedCounterIds)) {
+        if (selectedCounterIds.length === 0) {
+          return { ok: false, msg: "請至少勾選 1 枚同色問號算子啟動！" };
+        }
+        const seen = new Set();
+        for (const cid of selectedCounterIds) {
+          if (typeof cid === "string" && cid.startsWith("U:")) {
+            return { ok: false, msg: "非問號面朝上的真身算子不可與問號算子一起啟動！" };
+          }
+          if (seen.has(cid)) continue;
+          const found = colorCounters.find((c) => c.id === cid);
+          if (!found) {
+            return { ok: false, msg: "所選單位包含非同色或非問號面之非法算子！" };
+          }
+          seen.add(cid);
+          chosenCounters.push(found);
+        }
+      } else {
+        chosenCounters = colorCounters;
+      }
+
+      // 步驟三核心不變量：依起始六角格分組！同格同時啟動之問號自動綁成單一不可拆分之移動堆疊；不同格則分別獨立移動！
+      const byOrigHex = new Map();
+      for (const c of chosenCounters) {
+        if (!byOrigHex.has(c.hex)) byOrigHex.set(c.hex, []);
+        byOrigHex.get(c.hex).push(c);
+      }
+
+      const groupIds = [];
+      for (const [hx, list] of byOrigHex.entries()) {
+        const gid = `G:${hx}`;
+        const memberIds = list.map((c) => c.id);
+        const grp = {
+          id: gid,
+          kind: "stack",
           color,
-          isSecurityCorps: u.isSecurityCorps,
-          origHex: u.hex,
-          curHex: u.hex,
-          path: [u.hex],
+          isSecurityCorps: Boolean(decl.isSecurityCorps),
+          memberIds,
+          origHex: hx,
+          curHex: hx,
+          path: [hx],
           spent: 0,
-          declaredMP: uMP,
-          trueMP: uMP,
+          declaredMP: declMP,
+          trueMP: declMP,
           riverRolled: false,
           riverRollVal: null,
           scoutFlagged: false,
         };
+        groups[gid] = grp;
+        groupIds.push(gid);
+        for (const cid of memberIds) {
+          tokens[cid] = grp;
+          tokenToGroup[cid] = gid;
+        }
       }
-
-      const tokenIds = Object.keys(tokens);
-      if (tokenIds.length === 0) return { ok: false, msg: "該顏色目前沒有可移動的算子。" };
 
       st.moveDraft = {
         side,
         color,
+        activationKind: "hidden_counters",
         declaredUnitId: decl.id,
         declaredName: decl.name,
         declaredMP: declMP,
-        selectedTokenId: tokenIds[0],
+        selectedGroupId: groupIds[0],
+        selectedTokenId: groupIds[0],
+        groups,
         tokens,
+        tokenToGroup,
       };
       this.emit();
       return { ok: true, draft: st.moveDraft };
     }
 
-    selectMoveToken(tokenId) {
-      if (!this.state || !this.state.moveDraft) return { ok: false };
-      if (!this.state.moveDraft.tokens[tokenId]) return { ok: false };
-      this.state.moveDraft.selectedTokenId = tokenId;
+    selectMoveToken(groupOrTokenId) {
+      const draft = this.state && this.state.moveDraft;
+      const grp = this.getMoveGroup(draft, groupOrTokenId);
+      if (!grp) return { ok: false };
+      draft.selectedGroupId = grp.id;
+      draft.selectedTokenId = grp.id;
       this.emit();
-      return { ok: true };
+      return { ok: true, groupId: grp.id };
     }
 
     getMoveTokenBudget(tok) {
@@ -1434,10 +1537,9 @@
       return tok.trueMP;
     }
 
-    getReachableNextHexes(tokenId) {
+    getReachableNextHexes(groupOrTokenId) {
       const draft = this.state && this.state.moveDraft;
-      if (!draft) return [];
-      const tok = draft.tokens[tokenId];
+      const tok = this.getMoveGroup(draft, groupOrTokenId);
       if (!tok) return [];
       const h = HEXES[tok.curHex];
       if (!h) return [];
@@ -1457,12 +1559,12 @@
       return out;
     }
 
-    stepMoveToken(tokenId, toHex) {
+    stepMoveToken(groupOrTokenId, toHex) {
       const st = this.state;
       const draft = st && st.moveDraft;
       if (!draft) return { ok: false, msg: "尚未啟動行軍草稿。" };
-      const tok = draft.tokens[tokenId];
-      if (!tok) return { ok: false, msg: "找不到該行軍算子。" };
+      const tok = this.getMoveGroup(draft, groupOrTokenId);
+      if (!tok) return { ok: false, msg: "找不到該已啟動的行軍單位或堆疊。" };
 
       // Undo last step if clicking previous hex
       if (tok.path.length >= 2 && tok.path[tok.path.length - 2] === toHex) {
@@ -1505,8 +1607,8 @@
           "赤水涉水",
           draft.side,
           useLinAuto6
-            ? `⚡ <b>林彪【神速先鋒】</b>發威！無橋涉渡赤水河免擲骰直取 <b>6 點</b>（本枚本輪移動力上限 ${cap} 點）！`
-            : `🌊 無橋涉渡赤水河擲單顆六面骰 <b>${roll} 點</b>${floodNote}（本枚本輪移動力上限 ${cap} 點）！`,
+            ? `⚡ <b>林彪【神速先鋒】</b>發威！無橋涉渡赤水河免擲骰直取 <b>6 點</b>（本組本輪移動力上限 ${cap} 點）！`
+            : `🌊 無橋涉渡赤水河擲單顆六面骰 <b>${roll} 點</b>${floodNote}（本組本輪移動力上限 ${cap} 點）！`,
           renderDiceStripHtml([{ color: draft.side === "red" ? "red" : "blue", value: roll }])
         );
       }
@@ -1523,7 +1625,7 @@
       tok.curHex = toHex;
       tok.spent = roundHalf(tok.spent + cost);
 
-      // Enemy scout OR KMT militia/airbase detection on pass-through!
+      // Enemy scout OR KMT militia detection on pass-through (flags all counters in this moving stack!)
       const oppSide = draft.side === "red" ? "kmt" : "red";
       const hitScout = st.scouts[oppSide].some((s) => s.hex === toHex);
       const hitMilitia = draft.side === "red" && st.markers.militia && st.markers.militia.has(toHex);
@@ -1535,24 +1637,6 @@
       return { ok: true, curHex: toHex, spent: tok.spent, remaining: roundHalf(budget - tok.spent) };
     }
 
-    /**
-     * 集體一鍵推進行軍（給玩家「同格多枚問號一起跟走同一目標」的便利按鈕！）
-     */
-    stepMoveStackTogether(fromHex, toHex) {
-      const draft = this.state && this.state.moveDraft;
-      if (!draft) return { ok: false, msg: "尚未啟動行軍草稿。" };
-      const stack = Object.values(draft.tokens).filter((t) => t.curHex === fromHex);
-      let moved = 0;
-      let lastErr = "";
-      for (const tok of stack) {
-        const r = this.stepMoveToken(tok.id, toHex);
-        if (r.ok) moved++;
-        else lastErr = r.msg;
-      }
-      if (moved === 0) return { ok: false, msg: lastErr || "此堆疊無法移動至該格。" };
-      return { ok: true, moved };
-    }
-
     cancelMoveDraft() {
       if (!this.state || !this.state.moveDraft) return { ok: false };
       this.state.moveDraft = null;
@@ -1562,9 +1646,8 @@
 
     /**
      * 確認完成【2. 行軍移動】：
-     *  - 套用所有已移動算子之新位置（走進敵方問號格絕不自動翻牌！）
-     *  - 記錄公開的移動步數與宣告縱隊供雙方推理
-     *  - 移動結束後立即【交換主動權】！
+     *  - 套用所有已移動群組／堆疊或明牌真身之新位置（走進敵方問號格絕不自動翻牌！）
+     *  - 移動結束後立即【移交主動權】給對手！
      */
     commitMoveDraft() {
       const st = this.state;
@@ -1573,35 +1656,38 @@
 
       let movedCounters = 0;
       let movedUnits = 0;
+      let movedGroups = 0;
       let scoutSpotted = 0;
 
-      for (const tok of Object.values(draft.tokens)) {
-        if (tok.curHex === tok.origHex) continue;
-        if (tok.kind === "counter") {
-          const c = this.getCounter(tok.id);
-          if (c) {
-            c.hex = tok.curHex;
-            c.lastMoveSteps = tok.path.length - 1;
-            c.lastMoveCost = tok.spent;
+      for (const grp of Object.values(draft.groups)) {
+        if (grp.curHex === grp.origHex) continue;
+        movedGroups++;
+        if (grp.kind === "stack") {
+          for (const cid of grp.memberIds) {
+            const c = this.getCounter(cid);
+            if (!c) continue;
+            c.hex = grp.curHex;
+            c.lastMoveSteps = grp.path.length - 1;
+            c.lastMoveCost = grp.spent;
             c.lastDeclaredId = draft.declaredUnitId;
             c.lastDeclaredName = draft.declaredName;
-            if (tok.scoutFlagged) {
+            if (grp.scoutFlagged) {
               c.intel = true;
               scoutSpotted++;
             }
             if (c.isReal && c.realUnitId) {
               const ru = this.getUnit(c.realUnitId);
-              if (ru) ru.hex = tok.curHex;
+              if (ru) ru.hex = grp.curHex;
             }
             movedCounters++;
           }
         } else {
-          const u = this.getUnit(tok.unitId);
+          const u = this.getUnit(grp.unitId);
           if (u) {
-            const wasAirCtrl = u.side === "red" && AIRBASES.includes(tok.origHex) && this.isAirbaseControlledByRed(tok.origHex);
-            u.hex = tok.curHex;
-            if (wasAirCtrl && !this.isAirbaseControlledByRed(tok.origHex)) {
-              this.log("機場復飛", "kmt", `✈ 紅軍撤離 <b>${hexLabel(tok.origHex)}</b>，該國軍機場恢復起降運作！`);
+            const wasAirCtrl = u.side === "red" && AIRBASES.includes(grp.origHex) && this.isAirbaseControlledByRed(grp.origHex);
+            u.hex = grp.curHex;
+            if (wasAirCtrl && !this.isAirbaseControlledByRed(grp.origHex)) {
+              this.log("機場復飛", "kmt", `✈ 紅軍撤離 <b>${hexLabel(grp.origHex)}</b>，該國軍機場恢復起降運作！`);
             }
             this.onRealUnitPresenceAt(u.side, u.hex);
             movedUnits++;
@@ -1610,7 +1696,7 @@
       }
 
       if (movedCounters === 0 && movedUnits === 0) {
-        return { ok: false, msg: "尚未移動任何算子！請先點擊目標相鄰格移動，或按「取消」。" };
+        return { ok: false, msg: "尚未移動任何已啟動單位！請先點擊目標相鄰格移動，或按「取消」。" };
       }
 
       // Shuffle counter array slightly so ordering never reveals identity
@@ -1619,6 +1705,7 @@
       const totalMoved = movedCounters + movedUnits;
       const colorName = COLOR_META[draft.color].name;
       const side = draft.side;
+      const actKind = draft.activationKind;
       st.moveDraft = null;
       if (st.leaderBuffs) {
         if (st.leaderBuffs.mpBoostUnitId && draft.declaredUnitId === st.leaderBuffs.mpBoostUnitId) {
@@ -1640,25 +1727,93 @@
       this.log(
         "行軍移動",
         side,
-        `🥾 <b>${colorName}</b> 宣告以「<b>${draft.declaredName}</b>（移動力 ${draft.declaredMP}）」步調調動 <b>${totalMoved}</b> 枚算子完成行軍${
-          scoutSpotted > 0 ? `（其中 <b>${scoutSpotted}</b> 枚遭敵偵察兵截獲掛上「情報」標記！）` : ""
-        }，<b>交換主動權</b>！`
+        actKind === "revealed_unit"
+          ? `🥾 <b>${colorName}</b> 宣告並單獨啟動已翻開真身「<b>${draft.declaredName}</b>（移動力 ${draft.declaredMP}）」完成行軍，<b>移交主動權</b>！`
+          : `🥾 <b>${colorName}</b> 宣告以「<b>${draft.declaredName}</b>（移動力 ${draft.declaredMP}）」啟動 <b>${movedCounters}</b> 枚問號（共 <b>${movedGroups}</b> 組堆疊／單位）完成行軍${
+              scoutSpotted > 0 ? `（其中 <b>${scoutSpotted}</b> 枚遭敵偵察兵或民團截獲掛上「情報」標記！）` : ""
+            }，<b>移交主動權</b>！`
       );
 
       this.handoverInitiative("行軍移動結束，主動權移交對手");
-      return { ok: true, totalMoved, scoutSpotted };
+      return { ok: true, totalMoved, movedGroups, scoutSpotted };
     }
 
     /**
-     * 給電腦對手與自動化測試用的單次原子行軍指令：
-     * movePlans = [{ tokenId, path: [hex1, hex2, ...] }, ...]
+     * 給電腦對手與自動化測試用的單次原子行軍指令（嚴格檢核全新三步驟移動鐵律！）：
+     *  - 禁止混同「非問號面真身」與「問號面算子」；
+     *  - 宣告已翻開真身時僅限移動該 1 支真身；
+     *  - 宣告未暴露問號編隊時，同起始格同時啟動之多枚問號必須走完全相同路徑（整疊同走）！
      */
     executeMovePlan(color, declaredUnitId, movePlans) {
-      const r0 = this.beginMoveDraft(color, declaredUnitId);
+      const st = this.state;
+      if (!st || !Array.isArray(movePlans) || movePlans.length === 0) {
+        return { ok: false, msg: "行軍計畫不可為空。" };
+      }
+      const side = st.initiative;
+      const decl = st.units.find(
+        (u) => u.id === declaredUnitId && u.side === side && u.color === color && !u.eliminated && !u.completed
+      );
+      if (!decl) return { ok: false, msg: "找不到合法之宣告編隊。" };
+
+      const unitPlans = [];
+      const counterPlans = [];
+      for (const p of movePlans) {
+        if (!p || !p.tokenId) continue;
+        if (String(p.tokenId).startsWith("U:")) unitPlans.push(p);
+        else counterPlans.push(p);
+      }
+
+      if (unitPlans.length > 0 && counterPlans.length > 0) {
+        return { ok: false, msg: "非問號面朝上的真身算子不可與問號算子一起啟動！" };
+      }
+
+      if (decl.revealed) {
+        if (counterPlans.length > 0) {
+          return { ok: false, msg: "宣告已翻開真身編隊時，不可啟動任何問號算子！" };
+        }
+        if (unitPlans.length !== 1 || unitPlans[0].tokenId !== `U:${decl.id}`) {
+          return { ok: false, msg: "宣告已翻開真身編隊時，僅能單獨啟動該 1 支真身！" };
+        }
+        const r0 = this.beginMoveDraft(color, declaredUnitId);
+        if (!r0.ok) return r0;
+        for (const h of unitPlans[0].path || []) {
+          const r = this.stepMoveToken(`U:${decl.id}`, h);
+          if (!r.ok) break;
+        }
+        const res = this.commitMoveDraft();
+        if (!res.ok) this.cancelMoveDraft();
+        return res;
+      }
+
+      // Hidden `?` formation activation
+      if (unitPlans.length > 0) {
+        return { ok: false, msg: "宣告未暴露問號編隊時，不可混同啟動非問號面真身算子！" };
+      }
+
+      const activatedIds = [];
+      const pathByOrigHex = new Map();
+      const pathKeyByOrigHex = new Map();
+      for (const cp of counterPlans) {
+        const c = this.getCounter(cp.tokenId);
+        if (!c || c.side !== side || c.color !== color) {
+          return { ok: false, msg: "包含非法或異色之問號算子。" };
+        }
+        const pArr = Array.isArray(cp.path) ? cp.path : [];
+        const pKey = pArr.join(">");
+        if (pathKeyByOrigHex.has(c.hex) && pathKeyByOrigHex.get(c.hex) !== pKey) {
+          return { ok: false, msg: "同格同時啟動之問號算子必須當成堆疊一起移動，不可於同次移動中分頭行軍！" };
+        }
+        pathKeyByOrigHex.set(c.hex, pKey);
+        pathByOrigHex.set(c.hex, pArr);
+        activatedIds.push(c.id);
+      }
+
+      const r0 = this.beginMoveDraft(color, declaredUnitId, activatedIds);
       if (!r0.ok) return r0;
-      for (const plan of movePlans || []) {
-        for (const h of plan.path || []) {
-          const r = this.stepMoveToken(plan.tokenId, h);
+      for (const [hx, path] of pathByOrigHex.entries()) {
+        const gid = `G:${hx}`;
+        for (const h of path) {
+          const r = this.stepMoveToken(gid, h);
           if (!r.ok) break;
         }
       }

@@ -32,18 +32,23 @@
       autoDemo: (eng) => eng.actionDeployScout("1608"),
     },
     {
-      title: "動手練【2. 行軍移動】：宣告編隊統一獲得移動力",
-      body: "這是本作最精髓的設計！按【2. 行軍移動】後，只要宣告場上任一支尚未暴露的同色編隊（例如宣告移動力 6 的「紅九軍團」），全部紅問號就會「統一獲得該編隊的移動力」一起調動！您完全不必死背地圖上哪張問號底下是誰，也不會因為步距露出破綻；集體抱團疊在同一格能撐出最高「減 3」防偵查護盾，分兵多路則能調虎離山。注意：走進敵方問號格「不會自動翻牌」，且移動完畢會「移交主動權」！",
+      title: "動手練【2. 行軍移動】：三步驟宣告、勾選啟動與堆疊移動",
+      body: "按【2. 行軍移動】後依序完成三步驟：① 宣告本次移動的編隊（決定移動力）；② 勾選欲啟動的單位（正面已翻開真身與背面問號不可混同啟動；同格不必全選，可只拉出部分算子拆堆！）；③ 同格同時啟動的問號會自動綁成堆疊一起走，不同格則分別獨立移動！走進敵方問號格「不會自動翻牌」，移動完畢即「移交主動權」！",
       focusHex: "1607",
-      hint: "請點【2. 行軍移動】選擇紅色系並移動至少 1 枚紅問號到 1608 格與敵同格，最後按「確認完成行軍」（或點「示範執行」）。",
+      hint: "請點【2. 行軍移動】先選紅方未暴露編隊，再勾選想啟動的紅問號，走進 1608 格並按「確認完成行軍」（或點「示範執行」）。",
       requireAction: "move",
       autoDemo: (eng) => {
         if (eng.state.pendingInitiative) eng.resolveSI(false);
         const redCs = eng.state.counters.filter((c) => c.color === "red");
         const plans = [];
-        for (const c of redCs.slice(0, 2)) {
-          const path = root.IntelAI.planPathToward(eng, "red", "red", false, c.hex, "1608", 5);
-          if (path.length > 0) plans.push({ tokenId: c.id, path });
+        const chosen = redCs.slice(0, 2);
+        const pathByHex = new Map();
+        for (const c of chosen) {
+          if (!pathByHex.has(c.hex)) {
+            pathByHex.set(c.hex, root.IntelAI.planPathToward(eng, "red", "red", false, c.hex, "1608", 6));
+          }
+          const path = pathByHex.get(c.hex);
+          if (path && path.length > 0) plans.push({ tokenId: c.id, path });
         }
         if (plans.length > 0) return eng.executeMovePlan("red", "TF-R4", plans);
         eng.handoverInitiative("教學示範移交主動權");
