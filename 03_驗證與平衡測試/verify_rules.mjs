@@ -633,8 +633,23 @@ check("16. 線上圖文規則書、16 張全彩實戰圖例、可下載手冊、
   const idxHtml = fs.readFileSync(`${WEB}/index.html`, "utf8");
   const uiJs = fs.readFileSync(`${WEB}/ui.js`, "utf8");
   assert.ok(idxHtml.includes("rulebook.html"), "index.html 必須包含線上閱讀圖文規則書連結");
+  assert.ok(idxHtml.includes("player_aid.html"), "index.html 必須包含玩家幫助卡與戰鬥圖連結");
   assert.ok(idxHtml.includes("download=\"赤水情報戰_正式規則書與圖解手冊.pdf\""), "index.html 必須包含正式規則書下載連結");
   assert.ok(uiJs.includes("rulebook.html") && uiJs.includes("download=\"赤水情報戰_正式規則書與圖解手冊.pdf\""), "ui.js 首頁大廳與規則視窗必須包含閱讀與下載連結");
+  assert.ok(uiJs.includes("player_aid.html") && uiJs.includes("download=\"赤水情報戰_玩家幫助卡與戰鬥圖.pdf\""), "ui.js 必須包含玩家幫助卡與戰鬥圖閱讀／下載連結");
+
+  const aidHtmlPath = `${WEB}/player_aid.html`;
+  const aidPdfWeb = `${WEB}/docs/赤水情報戰_玩家幫助卡與戰鬥圖.pdf`;
+  const aidPdfArc = `/Users/robin/Documents/中國之命運/赤水情報戰/01_規則書與文件/赤水情報戰_玩家幫助卡與戰鬥圖.pdf`;
+  const aidBg = `${WEB}/assets/rulebook/battle_board_terrain.png`;
+  assert.ok(fs.existsSync(aidHtmlPath), "必須存在線上玩家幫助卡與戰鬥圖 player_aid.html");
+  assert.ok(fs.existsSync(aidPdfWeb) && fs.statSync(aidPdfWeb).size > 500_000, "必須存在網站可下載玩家幫助卡與戰鬥圖手冊");
+  assert.ok(fs.existsSync(aidPdfArc) && fs.statSync(aidPdfArc).size > 500_000, "必須存在文件夾歸檔版玩家幫助卡與戰鬥圖手冊");
+  assert.ok(fs.existsSync(aidBg) && fs.statSync(aidBg).size > 50_000, "必須存在實體戰鬥圖山岳底紋圖檔");
+  const aidHtml = fs.readFileSync(aidHtmlPath, "utf8");
+  const aidVisible = aidHtml.replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ");
+  const badAidAbbr = aidVisible.match(/\b(?:AI|MP|VP|SP|SW|OC|OP|DRM|CRT|SI|VforI|IC|1d6|2d6|HQ|MCTS|LLM|API|JSON|PDF|HTML|PNG|vs)\b/g);
+  assert.strictEqual(badAidAbbr, null, `player_aid.html 不可出現任何英文縮寫，發現：${badAidAbbr}`);
 });
 
 console.log(`\n✅ 全部 ${passed} 項核心規則與語文紅線驗證全數通過！`);
