@@ -310,7 +310,7 @@
       { id: "solitaire_kmt", label: "🔵 扮演國軍（對電腦）" },
       { id: "hotseat", label: "👥 雙人同機對決（遮牌）" },
       { id: "spectator", label: "👁 觀戰解說（電腦對決）" },
-      { id: "fast", label: "⚡ 快速推演" },
+      { id: "fast", label: "⚡ 快速模擬（1／30／50／100 局）" },
     ];
 
     const scCardsHtml = DATA.scenarios
@@ -418,6 +418,10 @@
     UI.selectedHexId = st.scenario.structured.focusHex || (myFirst ? myFirst.hex : "1708");
     renderHomeLobby();
     setTimeout(() => focusHex(UI.selectedHexId), 40);
+    if (mode === "fast") {
+      // 選擇「快速模擬」後直接開啟 1／30／50／100 局批次快速模擬控制台，絕不空停在靜止地圖！
+      setTimeout(() => openBalanceLabModal(scNum), 60);
+    }
   }
 
   function stopAllTimers() {
@@ -1652,12 +1656,14 @@
       dock.classList.add("dock-strip-mode");
       dock.innerHTML = `
         <div class="dock-strip">
+          ${st.mode === "fast" ? `<button class="btn-crimson" id="btnSpecBatchLab">⚡ 開啟快速模擬面板（1／30／50／100 局）</button>` : ""}
           <button class="${UI.specPlaying ? "btn-outline" : "btn-crimson"}" id="btnSpecPlay">${UI.specPlaying ? "⏸ 暫停" : "▶ 自動推演"}</button>
           <button class="btn-brass" id="btnSpecStep">⏭ 單步推演</button>
           <button class="btn-outline" id="btnSpecInstant">⏩ 直達終局</button>
           <button class="btn-outline" id="btnSpecCore">🧠 雙腦核心</button>
         </div>
       `;
+      if ($("btnSpecBatchLab")) $("btnSpecBatchLab").onclick = () => openBalanceLabModal(st.scenarioNum);
       $("btnSpecPlay").onclick = () => toggleSpecPlay();
       $("btnSpecStep").onclick = () => stepSpecOnce();
       $("btnSpecInstant").onclick = () => runInstantFinish();
@@ -1756,7 +1762,7 @@
     }
 
     const canHideAny = st.units.some((u) => ENG.canHideOrReplenish(u.id));
-    const recallOptions = ENG.getLegalRecallBlankOptions(side);
+    const flipOwnOptions = ENG.getLegalFlipOwnCounterOptions(side);
     const groundReconTargets = ENG.getLegalGroundReconTargets(side);
     const engagePairs = ENG.getLegalEngagePairs(side);
     const airReconTargets = side === "kmt" ? ENG.getLegalAirReconTargets() : [];
@@ -1858,11 +1864,11 @@
         fn: () => openObjectiveModal(objActions),
       },
       {
-        id: "recall_blank",
-        name: "9. 回收空白",
-        sub: recallOptions.length ? `可示牌收回 ${recallOptions.length} 枚（保權）` : "無可回收空白或儲備滿",
-        enabled: recallOptions.length > 0,
-        fn: () => openRecallBlankModal(side, recallOptions),
+        id: "flip_own",
+        name: "9. 主動翻牌",
+        sub: flipOwnOptions.length ? `可翻 ${flipOwnOptions.length} 枚算子（保權）` : "場上無己方未翻問號",
+        enabled: flipOwnOptions.length > 0,
+        fn: () => openFlipOwnCounterModal(side, flipOwnOptions),
       },
     ];
 
@@ -1883,7 +1889,7 @@
     openModal(`
       <div class="modal-hdr"><h2>🌫 選擇執行【1. 隱匿佈霧】之縱隊</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body" style="display:flex;flex-direction:column;gap:8px;">
-        <p style="margin-top:0;">選中縱隊若已暴露將翻回問號面，並<strong>僅能將存在自己縱隊儲備欄內的空白問號</strong>補充到同格（絕不從地圖上或友軍儲備抽拿），執行後<strong>保留主動權</strong>！若本隊儲備為 0，建議先執行【9. 回收空白】示牌收回再蓋霧。</p>
+        <p style="margin-top:0;">選中縱隊若已暴露將翻回問號面，並<strong>僅能將存在自己縱隊儲備欄內的空白問號</strong>補充到同格（絕不從地圖上或友軍儲備抽拿），執行後<strong>保留主動權</strong>！若本隊儲備為 0，可先執行【9. 主動翻牌】公開掀開空白收回儲備再蓋霧。</p>
         ${elig
           .map((u) => {
             const ownRes = u.blankReserve || 0;
@@ -1906,9 +1912,43 @@
     });
   }
 
-  function openRecallBlankModal(side, recallOptions) {
+  function openFlipOwnCounterModal(side, flipOptions) {
     const st = ENG.state;
-    const rows = recallOptions
+    const oppSide = side === "red" ? "kmt" : "red";
+    const realOpts = flipOptions.filter((o) => o.isReal && o.realUnit);
+    const blankOpts = flipOptions.filter((o) => !o.isReal);
+
+    const realRows = realOpts
+      .map((opt) => {
+        const c = opt.counter;
+        const u = opt.realUnit;
+        const oppRevHere = st.units.find(
+          (e) => e.side === oppSide && e.revealed && !e.eliminated && !e.completed && e.hex === c.hex
+        );
+        const allyRevHere = st.units.find(
+          (a) => a.side === side && a.id !== u.id && a.revealed && !a.eliminated && !a.completed && a.hex === c.hex
+        );
+        const clearedAir =
+          side === "red" &&
+          (DATA.meta.airbases || []).includes(c.hex) &&
+          (!ENG.getAirbaseGarrison(c.hex) || ENG.getAirbaseGarrison(c.hex).cubes <= 0);
+        const hints = [];
+        if (oppRevHere) hints.push(`⚔ 同格有已暴露敵軍【${oppRevHere.name}】，翻開後可緊接發動【5. 圍殲交戰】`);
+        if (clearedAir) hints.push(`🚩 此機場守軍已清，翻開留駐可立即癱瘓機場`);
+        if (allyRevHere) hints.push(`★ 同格有明牌友軍【${allyRevHere.name}】，可於野戰第 2 輪馳援`);
+        return `
+          <div class="hex-card" style="border-color:rgba(244,210,139,0.55);">
+            <div style="font-weight:800;color:var(--brass-bright);margin-bottom:6px;">
+              📍 ${H.hexLabel(c.hex)}｜【${COUNTER_STYLES[c.color].label}・真實縱隊】<b>${u.name}</b>（${u.cubes} 塊・移動力 ${ENG.getUnitMP(u)}）
+            </div>
+            ${hints.length ? `<div style="font-size:12px;color:#ffd884;margin-bottom:6px;">${hints.join("｜")}</div>` : ""}
+            <button class="btn-brass btn-do-flip-real" data-cid="${c.id}" style="padding:9px 14px;">🃏 主動翻開真身留駐 ${H.hexLabel(c.hex)}（保留主動權）</button>
+          </div>
+        `;
+      })
+      .join("");
+
+    const blankRows = blankOpts
       .map((opt) => {
         const c = opt.counter;
         const hasRealFriendHere = st.units.some(
@@ -1919,17 +1959,21 @@
           : "";
         return `
           <div class="hex-card">
-            <div style="font-weight:800;color:var(--brass-bright);margin-bottom:6px;">
-              📍 自 <b>${H.hexLabel(c.hex)}</b> 拿起 1 枚【${COUNTER_STYLES[c.color].label}・空白疑兵】${warn}
+            <div style="font-weight:800;color:#cfe5ff;margin-bottom:6px;">
+              📍 ${H.hexLabel(c.hex)}｜【${COUNTER_STYLES[c.color].label}・空白疑兵】${warn}
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:6px;">
-              ${opt.receivers
-                .map((u) => {
-                  const res = u.blankReserve || 0;
-                  const cap = ENG.getUnitBlankCap(u);
-                  return `<button class="btn-outline btn-do-recall" data-cid="${c.id}" data-uid="${u.id}">示牌收回 ➔ 歸入【<b>${u.name}</b>】儲備（${res}➔${res + 1}/${cap}${u.revealed ? "・目前暴露" : ""}）</button>`;
-                })
-                .join("")}
+              ${
+                opt.receivers.length > 0
+                  ? opt.receivers
+                      .map((u) => {
+                        const res = u.blankReserve || 0;
+                        const cap = ENG.getUnitBlankCap(u);
+                        return `<button class="btn-outline btn-do-flip-blank" data-cid="${c.id}" data-uid="${u.id}">示牌收回 ➔ 歸入【<b>${u.name}</b>】儲備（${res}➔${res + 1}/${cap}${u.revealed ? "・目前暴露" : ""}）</button>`;
+                      })
+                      .join("")
+                  : `<button class="btn-outline btn-do-flip-blank" data-cid="${c.id}" data-uid="">示牌撤除此枚額外疑兵（各隊儲備已滿）</button>`
+              }
             </div>
           </div>
         `;
@@ -1937,19 +1981,31 @@
       .join("");
 
     openModal(`
-      <div class="modal-hdr"><h2>📥 9. 回收空白（公開示牌歸隊・保留主動權）</h2><button class="btn-outline" id="mClose">取消</button></div>
-      <div class="modal-body" style="display:flex;flex-direction:column;gap:8px;">
-        <p style="margin-top:0;">從地圖上回收 1 枚己方<strong>空白問號</strong>，收回時須<strong>向對手公開翻面展示確認為空白（防作弊）</strong>，再歸入任一支尚有儲備空位之同色存活縱隊（受各隊上限約束）。此為獨立行動、<strong>不觸發任何主動權易手／奪權／爭權（保留主動權）</strong>！</p>
-        ${rows || `<div style="color:var(--muted);">目前沒有可回收的空白問號，或所有存活縱隊本隊儲備皆已滿額。</div>`}
+      <div class="modal-hdr"><h2>🃏 9. 主動翻牌（掀開己方算子・保留主動權）</h2><button class="btn-outline" id="mClose">取消</button></div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <p style="margin:0;">主動挑選地圖上任一枚己方問號公開翻面：<strong>若是真實縱隊</strong>即明牌留駐原格；<strong>若是空白疑兵</strong>則向對手公開確認為空白（防作弊）後，放入任一支尚有空位之同色存活編隊儲備內。本行動為獨立行動、<strong>不觸發任何主動權移交／奪權／爭權（保留主動權）</strong>！</p>
+        ${realRows ? `<h3 style="color:var(--brass-bright);margin:4px 0 0;">🚩 己方真實縱隊問號（翻開後明牌留駐原格）</h3>${realRows}` : ""}
+        ${blankRows ? `<h3 style="color:#9fd0ff;margin:6px 0 0;">📥 己方空白疑兵問號（公開示牌為空白後歸隊儲備）</h3>${blankRows}` : ""}
       </div>
     `);
     $("mClose").onclick = closeModal;
-    document.querySelectorAll(".btn-do-recall").forEach((b) => {
+    document.querySelectorAll(".btn-do-flip-real").forEach((b) => {
       b.onclick = () => {
-        const r = ENG.actionRecallBlank(b.getAttribute("data-cid"), b.getAttribute("data-uid"));
+        const r = ENG.actionFlipOwnCounter(b.getAttribute("data-cid"));
         closeModal();
         if (!r.ok && r.msg) showBanner(r.msg, true);
-        else showBanner(`📥 已公開展示為空白並歸入【${r.targetUnit.name}】本隊儲備（${r.reserveNow}/${r.cap}），保留主動權！`);
+        else showBanner(`🃏 【${r.unit.name}】已於 ${H.hexLabel(r.hex)} 主動翻開真身留駐原格（保留主動權）！`);
+        renderAll();
+      };
+    });
+    document.querySelectorAll(".btn-do-flip-blank").forEach((b) => {
+      b.onclick = () => {
+        const uid = b.getAttribute("data-uid") || null;
+        const r = ENG.actionFlipOwnCounter(b.getAttribute("data-cid"), uid);
+        closeModal();
+        if (!r.ok && r.msg) showBanner(r.msg, true);
+        else if (r.targetUnit) showBanner(`📥 已公開展示為空白並歸入【${r.targetUnit.name}】本隊儲備（${r.reserveNow}/${r.cap}），保留主動權！`);
+        else showBanner(`📥 已公開展示並撤除該枚額外空白疑兵（保留主動權）！`);
         renderAll();
       };
     });
@@ -2907,7 +2963,7 @@
         <p style="margin-top:0;">本作無時間軸與固定回合，握有【主動權】者可連續行動，直至觸發以下結尾機制：</p>
         <table class="rules-table">
           <tr><th>結尾機制</th><th>擲骰與判定規則</th><th>失敗計數與迴避</th><th>主要觸發時機</th></tr>
-          <tr><td><strong>保留主動權（保權）</strong></td><td><b>不擲骰</b>，原方直接繼續行動（100% 保權）</td><td>皆不變</td><td>隱匿佈霧、<b>9. 回收空白（公開示牌歸隊）</b>、偵查 <b>11+ 翻出敵真身</b>、空地首派偵察兵、增援成功、拆浮橋、多數將領特技</td></tr>
+          <tr><td><strong>保留主動權（保權）</strong></td><td><b>不擲骰</b>，原方直接繼續行動（100% 保權）</td><td>皆不變</td><td>隱匿佈霧、<b>9. 主動翻牌（翻真身留格／示牌收空白）</b>、偵查 <b>11+ 翻出敵真身</b>、空地首派偵察兵、增援成功、拆浮橋、多數將領特技</td></tr>
           <tr><td><strong>移交主動權（直接交權）</strong></td><td><b>不擲骰、無條件換邊</b>（0% 保權）</td><td><b>失敗計數歸零</b>，不領迴避</td><td><b>行軍移動結束</b>、奪船檢定失敗、增援檢定未果、主動讓權</td></tr>
           <tr><td><strong>奪取主動權（奪權）</strong></td><td><b>非主動方二選一</b>：<br/>① <b>放棄奪權</b>：不擲骰，改領 <b>＋1 迴避</b>，原方保權；<br/>② <b>發動奪權</b>：擲<b>兩顆六面骰＋失敗計數＋可耗迴避</b>，<b>≥ 9</b> 奪權成功，≤ 8 失敗（基礎保權率 <b>72.2%</b>）</td><td>成功歸零（阻截突圍再 <b>＋2 分</b>）；失敗 <b>計數 ＋1</b>；放棄不變且實拿 <b>＋1 迴避</b></td><td>偵查 <b>7～8（掛情報）</b>或 <b>≤ 6（撲空先＋1計數）</b>、偵察兵踩敵掛情報、空襲、亮牌宣告（要點／會合／任務／突圍）、奪船成功、扎西、架浮橋、築碉、城鎮擴紅整補</td></tr>
           <tr><td><strong>爭奪主動權（爭權）</strong></td><td><b>強制雙方對擲，不可改領迴避！</b><br/>各擲<b>一顆六面骰</b>（非主動方加<b>失敗計數＋可耗迴避</b>），須<b>嚴格大於</b>原方始搶權，<b>平手原方保權</b>（基礎保權率 <b>58.3%</b>）</td><td>易主歸零；原方保權則 <b>計數 ＋1</b>；<b>無放棄領迴避選項</b></td><td><b>拆分縱隊、合併調撥</b>、偵查 <b>9～10</b>、偵查 <b>11+ 卻翻出空白疑兵</b>、黑游擊伏擊、山地野戰結束</td></tr>
@@ -2915,7 +2971,7 @@
 
         <h3 style="color:var(--brass-bright);">三、四大核心鐵律（無時間軸）</h3>
         <ul>
-          <li><strong>分隊空白儲備與【1. 隱匿佈霧】／【9. 回收空白】</strong>：每支存活縱隊各自擁有獨立的「本隊空白儲備」（上限 ＝ 該隊問號額度 − 1：11 塊以上 0、6～10 塊 1、5 塊以下 2、黑游擊與白保安團 3）。單一真身翻開時<strong>絕不從場上自動收回空白</strong>；空白被敵方掃雷撤除時，持有方可自由指定放回<strong>任一支尚有儲備空位之同色存活縱隊</strong>。日後翻回隱蔽面（【1. 隱匿佈霧】）時<strong>只能把存在自己本隊儲備內的空白放到真身格</strong>，不可從場上抽拿！若想主動把場上閒置空白調回某隊儲備，須執行獨立行動<strong>【9. 回收空白】</strong>——<strong>必須向對手公開翻面確認為空白（防作弊）</strong>後歸隊，且<strong>不觸發任何主動權易手／奪權／爭權（保留主動權）</strong>！</li>
+          <li><strong>分隊空白儲備與【1. 隱匿佈霧】／【9. 主動翻牌】</strong>：每支存活縱隊各自擁有獨立的「本隊空白儲備」（上限 ＝ 該隊問號額度 − 1：11 塊以上 0、6～10 塊 1、5 塊以下 2、黑游擊與白保安團 3）。單一真身翻開時<strong>絕不從場上自動收回空白</strong>；空白被敵方掃雷撤除時，持有方可自由指定放回<strong>任一支尚有儲備空位之同色存活縱隊</strong>。日後翻回隱蔽面（【1. 隱匿佈霧】）時<strong>只能把存在自己本隊儲備內的空白放到真身格</strong>，不可從場上抽拿！獨立行動<strong>【9. 主動翻牌】</strong>可主動挑選地圖上任一枚己方問號公開翻面：<strong>若是真身則明牌留駐原格</strong>，<strong>若是空白則向對手公開確認為空白（防作弊）後歸入任一支未滿額同色存活編隊儲備</strong>，皆<strong>不觸發任何主動權易手／奪權／爭權（保留主動權）</strong>！</li>
           <li><strong>宣告未發現真身編隊・高速傘攻防</strong>：移動時地圖上的問號<strong>僅能宣告「場上仍存活、且目前尚未被發現真身（仍處於問號面）」的同色編隊</strong>，宣告後該色全部問號即<strong>統一獲得該編隊之移動力</strong>，無須記牌亦不靠速度洩密！若您原計畫拆出 1 塊輕裝高速分隊來帶動全色問號疾行，但該分隊遭敵軍偵查翻開真身（或殲滅），剩餘問號便立刻失去宣告資格、被迫退回宣告尚未被發現的重裝編隊，不僅計畫受挫更當場拖慢節奏（須奪回主動權再【隱匿佈霧】蓋回方可恢復高速傘）！<strong>移動結束直接移交主動權</strong>，走進敵格不自動翻牌。</li>
           <li><strong>主動暴露三大時機與分兵爭權</strong>：僅於 <b>① 滿足勝利條件時</b>、<b>② 戰鬥時（限雙方皆為真身）</b>、<b>③ 拆分或合併時</b> 主動暴露真身。拆分受各色固定縱隊上限約束（單方上限 8 支），不限對半、可自由拆出 <b>1 塊</b> 擴增問號；分兵／合併後雙隊暴露並進入<strong>【爭奪主動權（爭權）】</strong>——保權成功可立刻【隱匿佈霧】化霧分流，爭權失利則須承受敵軍乘虛圍殲風險！</li>
           <li><strong>同色全真身暴露清場</strong>：單一真身翻開不撤空白（每支敵縱隊首次遭偵破真身得 ＋1 勝利分）；唯有該色<strong>全部存活真身同時暴露</strong>，才一次清除地圖上全部該色空白問號（異色不受波及，敵方偵破促成首次全揭得 ＋2 勝利分、後續 ＋1 分）。</li>
@@ -2946,7 +3002,12 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂十一（分隊空白儲備欄・自由歸隊分配・新增第九行動【9. 回收空白】）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂十二（第九行動統一升級為【9. 主動翻牌】・全面完善快速模擬 1／30／50／100 局與完整過程匯出）</h3>
+        <ul>
+          <li><strong>第九行動升級為統一的【9. 主動翻牌（掀開算子）】</strong>：主動挑選地圖上任一枚己方問號公開翻面——<b>若是真身即明牌留駐原格</b>（可緊接圍殲、接管已清守軍機場或提供第 2 輪馳援）；<b>若是空白則向對手公開確認為空白後放入任一支同色未滿額存活編隊儲備</b>，兩種結果皆完全不觸發主動權檢定（保留主動權）！雙腦電腦亦已實裝「主動亮牌伏擊／主動亮牌控場」。</li>
+          <li><strong>修正並全面升級「⚡ 快速模擬」</strong>：於大廳選取「⚡ 快速模擬」進入後直接開啟批次模擬控制台（不再停滯於靜止畫面），提供 <b>1 局／30 局／50 局／100 局</b> 非同步分批推演與即時進度條，逐局全程記錄每一步決策、戰術意圖、骰點戰報與終局盤面，完成後呈現完整簡易統計、單局過程檢視器，並支援一鍵匯出含全部過程之完整紀錄檔供深度分析！</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第一版修訂十一（分隊空白儲備欄・自由歸隊分配・新增第九行動【9. 回收空白】）</h3>
         <ul>
           <li><strong>空白問號改採「分隊獨立儲備欄（受各隊上限約束）」</strong>：真身暴露時絕不從場上回收空白；當空白問號遭敵掃雷撤除時，玩家可自由指定放進任一支尚有空位的同色存活縱隊儲備內。執行【1. 隱匿佈霧】時嚴格僅能投放「本隊儲備」內現有之空白（無儲備則僅孤身蓋牌），左側縱隊名冊即時顯示各隊 <code>儲備空白 現值/上限</code>！</li>
           <li><strong>新增獨立行動【9. 回收空白（示牌歸隊）】</strong>：隨時可將場上己方空白問號<strong>向對手公開翻面確認為空白（防作弊）</strong>後撤離地圖並歸入任一支同色未滿額縱隊儲備，<strong>完全不觸發任何主動權判定（保留主動權）</strong>；雙腦電腦亦已學會先回收遠方閒置空白充實暴露主力儲備，再緊接【1. 隱匿佈霧】帶霧脫身！</li>
@@ -3042,66 +3103,381 @@
     $("btnKmtTree").onclick = () => { AI.setCore("kmt", "tree"); openAiConfigModal(); };
   }
 
-  function openBalanceLabModal() {
-    const curSc = ENG.state ? ENG.state.scenarioNum || 1 : 1;
+  function stripHtmlTags(str) {
+    return String(str || "")
+      .replace(/<[^>]+>/g, "")
+      .replace(/&nbsp;/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  let activeBatchCancel = null;
+
+  function openBalanceLabModal(defaultScNum = null) {
+    if (activeBatchCancel) {
+      activeBatchCancel();
+      activeBatchCancel = null;
+    }
+    const rawSc = defaultScNum != null ? Number(defaultScNum) : ENG.state ? ENG.state.scenarioNum || 1 : 1;
+    const curSc = rawSc >= 1 && rawSc <= 12 ? rawSc : 1;
+    const scOptions = DATA.scenarios
+      .filter((s) => s.num >= 1)
+      .map(
+        (s) =>
+          `<option value="${s.num}" ${s.num === curSc ? "selected" : ""}>#${String(s.num).padStart(2, "0")} ${s.code}｜${s.title}</option>`
+      )
+      .join("");
+
     openModal(`
-      <div class="modal-hdr"><h2>📊 批次平衡模擬實驗室（零作弊自我對弈）</h2><button class="btn-outline" id="mClose">關閉</button></div>
-      <div class="modal-body">
-        <p style="margin-top:0;">現場以目前劇本（<strong>#${String(curSc).padStart(2, "0")}</strong>）執行無作弊電腦對電腦快速推演，統計紅藍勝率、掃雷命中率、全色清場與行動分布，並支援下載完整紀錄檔。</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-          <button class="btn-outline btn-sim-run" data-n="1">模擬 1 局</button>
-          <button class="btn-outline btn-sim-run" data-n="10">模擬 10 局</button>
-          <button class="btn-brass btn-sim-run" data-n="30">模擬 30 局</button>
-          <button class="btn-crimson btn-sim-run" data-n="100">模擬 100 局</button>
+      <div class="modal-hdr"><h2>⚡ 快速模擬控制台（1／30／50／100 局・全程記錄）</h2><button class="btn-outline" id="mClose">關閉</button></div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <p style="margin:0;">選擇戰役劇本與模擬局數，以零作弊雙腦自動完成多局推演，<strong>完整記錄每一局每一步行動、戰術意圖、擲骰與戰報</strong>，完成後提供統計總表、單局過程回顧，並可一鍵匯出完整過程紀錄檔供分析。</p>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <label for="simScSelect" style="font-weight:800;color:var(--brass-bright);">模擬劇本：</label>
+          <select id="simScSelect" style="flex:1;min-width:220px;padding:7px 10px;border-radius:8px;background:var(--bg-card);color:var(--ink);border:1.5px solid var(--border);font-size:13.5px;">
+            ${scOptions}
+          </select>
         </div>
-        <div id="simResultBox" class="hex-card" style="min-height:110px;">點選上方局數開始批次模擬…</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-outline btn-sim-run" data-n="1" style="padding:9px 14px;">⚡ 模擬 1 局</button>
+          <button class="btn-brass btn-sim-run" data-n="30" style="padding:9px 14px;">⚡ 模擬 30 局</button>
+          <button class="btn-brass btn-sim-run" data-n="50" style="padding:9px 14px;">⚡ 模擬 50 局</button>
+          <button class="btn-crimson btn-sim-run" data-n="100" style="padding:9px 14px;">⚡ 模擬 100 局</button>
+          <button class="btn-outline hidden" id="btnSimAbort" style="padding:9px 14px;border-color:#ff6e5e;color:#ffb4a2;">⏹ 中止模擬</button>
+        </div>
+        <div id="simResultBox" class="hex-card" style="min-height:130px;">請點選上方 <b>1 局／30 局／50 局／100 局</b> 開始快速模擬…</div>
       </div>
     `);
-    $("mClose").onclick = closeModal;
+    $("mClose").onclick = () => {
+      if (activeBatchCancel) {
+        activeBatchCancel();
+        activeBatchCancel = null;
+      }
+      closeModal();
+    };
     document.querySelectorAll(".btn-sim-run").forEach((btn) => {
-      btn.onclick = () => runInBrowserBatchSim(curSc, Number(btn.getAttribute("data-n")));
+      btn.onclick = () => {
+        const pickedSc = Number($("simScSelect").value) || curSc;
+        runInBrowserBatchSim(pickedSc, Number(btn.getAttribute("data-n")));
+      };
     });
   }
 
   function runInBrowserBatchSim(scNum, count) {
+    if (activeBatchCancel) {
+      activeBatchCancel();
+      activeBatchCancel = null;
+    }
     const box = $("simResultBox");
-    box.innerHTML = `<span class="hourglass-spin">⏳</span> 正在執行 ${count} 局零作弊自我對弈推演…`;
-    setTimeout(() => {
-      const simEng = new window.IntelEngineClass();
-      let redW = 0, kmtW = 0, draws = 0;
-      let totalActions = 0, totalWipes = 0, totalBattles = 0;
-      const records = [];
-      for (let i = 0; i < count; i++) {
-        simEng.loadScenario(scNum, { mode: "fast", seed: 1000 + scNum * 100 + i });
-        let guard = 0;
-        while (!simEng.state.ended && guard < 180) {
-          AI.step(simEng);
-          guard++;
-        }
-        const st = simEng.state;
-        const w = st.winner || (st.vp.red > st.vp.kmt ? "red" : st.vp.kmt > st.vp.red ? "kmt" : "draw");
-        if (w === "red") redW++;
-        else if (w === "kmt") kmtW++;
-        else draws++;
-        totalActions += st.actionCount;
-        totalWipes += st.stats.fullColorWipes.red + st.stats.fullColorWipes.kmt;
-        totalBattles += st.stats.battlesFought;
-        records.push({ seed: st.seed, winner: w, vp: st.vp, actions: st.actionCount, stats: st.stats });
-      }
+    const abortBtn = $("btnSimAbort");
+    const runBtns = [...document.querySelectorAll(".btn-sim-run")];
+    runBtns.forEach((b) => (b.disabled = true));
+    if (abortBtn) abortBtn.classList.remove("hidden");
+
+    let cancelled = false;
+    activeBatchCancel = () => {
+      cancelled = true;
+    };
+    if (abortBtn) {
+      abortBtn.onclick = () => {
+        cancelled = true;
+        abortBtn.classList.add("hidden");
+        runBtns.forEach((b) => (b.disabled = false));
+        box.innerHTML = `<div style="color:#ffb4a2;font-weight:800;">⏹ 已中止快速模擬。您可以重新點選局數再次執行。</div>`;
+      };
+    }
+
+    const scObj = DATA.scenarios.find((s) => s.num === scNum) || DATA.scenarios[1];
+    const simEng = new window.IntelEngineClass();
+    const games = [];
+    const actionsTotal = {};
+    const tacticsTotal = {};
+    let redW = 0,
+      kmtW = 0,
+      draws = 0;
+    let sumActions = 0,
+      sumRedVp = 0,
+      sumKmtVp = 0;
+    let sumReconRed = 0,
+      sumReconHitRed = 0,
+      sumReconKmt = 0,
+      sumReconHitKmt = 0;
+    let totalWipes = 0,
+      totalBattles = 0,
+      totalAirAssaults = 0,
+      totalAirCaps = 0,
+      totalOwnReveals = 0,
+      totalBlanksRecalled = 0;
+
+    let done = 0;
+    const chunkSize = count >= 50 ? 2 : 1;
+
+    const renderProgress = () => {
+      const pct = Math.round((done / count) * 100);
       box.innerHTML = `
-        <div style="font-weight:800;color:var(--brass-bright);margin-bottom:6px;">完成 ${count} 局推演結果（劇本 #${String(scNum).padStart(2, "0")}）</div>
-        <div>🔴 紅方勝：<b>${redW}</b>（${Math.round((redW / count) * 100)}%）｜🔵 藍方勝：<b>${kmtW}</b>（${Math.round((kmtW / count) * 100)}%）｜和局：<b>${draws}</b></div>
-        <div style="margin-top:4px;color:var(--muted);">場均行動數：${(totalActions / count).toFixed(1)}｜場均野戰：${(totalBattles / count).toFixed(2)}｜全色清場總次：${totalWipes}</div>
-        <button class="btn-outline" id="btnDlSim" style="margin-top:10px;">⬇ 下載本批模擬詳情檔案</button>
+        <div style="font-weight:800;color:var(--brass-bright);margin-bottom:6px;">
+          <span class="hourglass-spin">⏳</span> 正在執行快速模擬：劇本 #${String(scNum).padStart(2, "0")}《${scObj.title}》｜進度 <b>${done} / ${count} 局</b>（${pct}%）
+        </div>
+        <div style="width:100%;height:12px;border-radius:6px;background:rgba(255,255,255,0.1);overflow:hidden;margin-bottom:6px;">
+          <div style="width:${pct}%;height:100%;background:linear-gradient(90deg,#c8382e,#e4b457);transition:width 0.12s;"></div>
+        </div>
+        <div style="font-size:12.5px;color:var(--muted);">目前累計：🔴 紅勝 ${redW} ｜ 🔵 藍勝 ${kmtW} ｜ 和局 ${draws}（全程步驟與戰報即時錄製中…）</div>
       `;
+    };
+
+    const runOneGame = (idx) => {
+      const seed = 2000 + scNum * 1000 + idx;
+      simEng.loadScenario(scNum, { mode: "fast", seed });
+      const timeline = [];
+      let lastCapturedLogSeq = simEng.state.logs.length ? simEng.state.logs[0].seq : 0;
+
+      // Capture opening setup log
+      const openingLogs = [...simEng.state.logs]
+        .reverse()
+        .map((l) => ({ seq: l.seq, tag: l.tag, side: l.side, text: stripHtmlTags(l.html) }));
+
+      let guard = 0;
+      while (!simEng.state.ended && guard < 180) {
+        const stepNo = guard + 1;
+        const actorBefore = simEng.state.initiative;
+        const res = AI.step(simEng);
+        const stNow = simEng.state;
+        const c = stNow.lastCommentary || null;
+
+        // Collect all new engine logs emitted during this step in chronological order
+        const newLogs = stNow.logs
+          .filter((l) => l.seq > lastCapturedLogSeq)
+          .reverse()
+          .map((l) => ({ seq: l.seq, tag: l.tag, side: l.side, text: stripHtmlTags(l.html) }));
+        if (stNow.logs.length && stNow.logs[0].seq > lastCapturedLogSeq) {
+          lastCapturedLogSeq = stNow.logs[0].seq;
+        }
+
+        const tTag = (res && res.tacticTag) || (c && c.tacticTag) || "";
+        if (tTag) tacticsTotal[tTag] = (tacticsTotal[tTag] || 0) + 1;
+
+        timeline.push({
+          step: stepNo,
+          actor: c ? c.side : actorBefore,
+          actionCode: (res && res.action) || "",
+          actionName: c ? c.actionName : "",
+          tacticTag: tTag,
+          choice: c ? c.choiceText : "",
+          purpose: c ? c.purposeText : "",
+          initiativeAfter: stNow.initiative,
+          failureCountAfter: stNow.failureCount,
+          vpAfter: { red: stNow.vp.red, kmt: stNow.vp.kmt },
+          events: newLogs,
+        });
+        guard++;
+      }
+
+      const st = simEng.state;
+      const winner = st.winner || (st.vp.red > st.vp.kmt ? "red" : st.vp.kmt > st.vp.red ? "kmt" : "draw");
+      if (winner === "red") redW++;
+      else if (winner === "kmt") kmtW++;
+      else draws++;
+
+      sumActions += st.actionCount;
+      sumRedVp += st.vp.red;
+      sumKmtVp += st.vp.kmt;
+      sumReconRed += st.stats.reconTotal.red;
+      sumReconHitRed += st.stats.reconHits.red;
+      sumReconKmt += st.stats.reconTotal.kmt;
+      sumReconHitKmt += st.stats.reconHits.kmt;
+      totalWipes += st.stats.fullColorWipes.red + st.stats.fullColorWipes.kmt;
+      totalBattles += st.stats.battlesFought;
+      totalAirAssaults += (st.stats.airbaseAssaults && st.stats.airbaseAssaults.total) || 0;
+      totalAirCaps += (st.stats.airbasesCaptured && st.stats.airbasesCaptured.total) || 0;
+      totalOwnReveals += (st.stats.ownReveals && (st.stats.ownReveals.red + st.stats.ownReveals.kmt)) || 0;
+      totalBlanksRecalled += (st.stats.blanksRecalled && (st.stats.blanksRecalled.red + st.stats.blanksRecalled.kmt)) || 0;
+      for (const [k, v] of Object.entries(st.stats.actionsByType || {})) {
+        actionsTotal[k] = (actionsTotal[k] || 0) + v;
+      }
+
+      games.push({
+        gameIndex: idx + 1,
+        seed,
+        winner,
+        endReason: st.endReason || "達模擬上限結算",
+        totalSteps: timeline.length,
+        actionCount: st.actionCount,
+        finalVp: { red: st.vp.red, kmt: st.vp.kmt },
+        vpBreakdown: st.vpBreakdown,
+        doctrines: { red: AI.doctrineBySide.red.name, kmt: AI.doctrineBySide.kmt.name },
+        openingLogs,
+        stats: st.stats,
+        finalUnits: st.units.map((u) => ({
+          id: u.id,
+          name: u.name,
+          side: u.side,
+          color: u.color,
+          hex: u.hex,
+          cubes: u.cubes,
+          revealed: u.revealed,
+          eliminated: u.eliminated,
+          completed: u.completed,
+          blankReserve: u.blankReserve || 0,
+        })),
+        finalAirbaseGarrisons: Object.fromEntries(
+          Object.entries(st.airbaseGarrisons || {}).map(([hx, g]) => [hx, { name: g.name, cubes: g.cubes, maxCubes: g.maxCubes }])
+        ),
+        timeline,
+      });
+    };
+
+    const finishRender = () => {
+      activeBatchCancel = null;
+      if (abortBtn) abortBtn.classList.add("hidden");
+      runBtns.forEach((b) => (b.disabled = false));
+
+      const rPct = Math.round((redW / count) * 100);
+      const kPct = Math.round((kmtW / count) * 100);
+      const dPct = Math.round((draws / count) * 100);
+      const hitRedPct = sumReconRed > 0 ? Math.round((sumReconHitRed / sumReconRed) * 100) : 0;
+      const hitKmtPct = sumReconKmt > 0 ? Math.round((sumReconHitKmt / sumReconKmt) * 100) : 0;
+
+      const exportPayload = {
+        meta: {
+          game: "赤水情報戰",
+          version: "2.4",
+          exportedAt: new Date().toISOString(),
+          scenarioNum: scNum,
+          scenarioCode: scObj.code,
+          scenarioTitle: scObj.title,
+          totalGames: count,
+          redCore: AI.coreBySide.red === "tree" ? "樹搜索深思核心" : "規則戰術核心",
+          kmtCore: AI.coreBySide.kmt === "tree" ? "樹搜索深思核心" : "規則戰術核心",
+        },
+        summary: {
+          redWins: redW,
+          kmtWins: kmtW,
+          draws,
+          redWinRatePct: rPct,
+          kmtWinRatePct: kPct,
+          avgActions: Number((sumActions / count).toFixed(2)),
+          avgRedVp: Number((sumRedVp / count).toFixed(2)),
+          avgKmtVp: Number((sumKmtVp / count).toFixed(2)),
+          redReconHitPct: hitRedPct,
+          kmtReconHitPct: hitKmtPct,
+          totalWipes,
+          totalBattles,
+          totalAirbaseAssaults: totalAirAssaults,
+          totalAirbasesCaptured: totalAirCaps,
+          totalOwnReveals,
+          totalBlanksRecalled,
+          actionsByType: actionsTotal,
+          tacticsByTag: tacticsTotal,
+        },
+        games,
+      };
+
+      const actNameZh = {
+        hide: "隱匿佈霧",
+        move: "行軍移動",
+        recon: "實兵偵查",
+        air_recon: "空軍偵照",
+        infiltrate: "滲透偵查",
+        engage: "圍殲野戰",
+        scout: "偵察兵",
+        objective: "亮牌目標",
+        flip_own: "主動翻牌",
+        reorg_split: "分兵整編",
+        leader_skill: "將領特技",
+        air_strike: "空襲轟炸",
+        guerrilla_ambush: "游擊伏擊",
+        recruit: "城鎮擴紅整補",
+        pillbox: "構築碉堡",
+        pontoon: "架設浮橋",
+      };
+      const topActsHtml = Object.entries(actionsTotal)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 10)
+        .map(([k, v]) => `<span class="buff-pill">${actNameZh[k] || k}：${v}</span>`)
+        .join(" ");
+
+      const gameOpts = games
+        .map(
+          (g) =>
+            `<option value="${g.gameIndex - 1}">第 ${g.gameIndex} 局｜${g.winner === "red" ? "🔴 紅勝" : g.winner === "kmt" ? "🔵 藍勝" : "⚪ 和局"}（紅 ${g.finalVp.red}：藍 ${g.finalVp.kmt}・共 ${g.totalSteps} 步）</option>`
+        )
+        .join("");
+
+      box.innerHTML = `
+        <div style="font-weight:800;color:var(--brass-bright);font-size:15px;margin-bottom:8px;">
+          ✅ 快速模擬完成：劇本 #${String(scNum).padStart(2, "0")}《${scObj.title}》（共 ${count} 局・全程已記錄）
+        </div>
+        <table class="rules-table" style="margin-bottom:8px;">
+          <tr><th>統計指標</th><th>數值結果</th></tr>
+          <tr><td>勝敗分布</td><td>🔴 紅方勝 <b>${redW}</b> 局（<b>${rPct}%</b>）｜🔵 藍方勝 <b>${kmtW}</b> 局（<b>${kPct}%</b>）｜和局 <b>${draws}</b>（${dPct}%）</td></tr>
+          <tr><td>場均得分與節奏</td><td>平均紅 <b>${(sumRedVp / count).toFixed(1)}</b> 分對藍 <b>${(sumKmtVp / count).toFixed(1)}</b> 分｜場均行動 <b>${(sumActions / count).toFixed(1)}</b> 次</td></tr>
+          <tr><td>偵查掃雷命中率</td><td>紅方 <b>${hitRedPct}%</b>（${sumReconHitRed}/${sumReconRed}）｜藍方 <b>${hitKmtPct}%</b>（${sumReconHitKmt}/${sumReconKmt}）</td></tr>
+          <tr><td>關鍵戰況總計</td><td>全色清場 <b>${totalWipes}</b> 次｜山地野戰 <b>${totalBattles}</b> 次｜強攻機場 <b>${totalAirAssaults}</b> 次（癱瘓 <b>${totalAirCaps}</b> 次）</td></tr>
+          <tr><td>主動翻牌統計</td><td>翻開真身 <b>${totalOwnReveals}</b> 次｜示牌收回空白 <b>${totalBlanksRecalled}</b> 次</td></tr>
+        </table>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;">${topActsHtml}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+          <button class="btn-crimson" id="btnDlSim" style="padding:10px 16px;font-size:14px;">⬇ 匯出完整過程資料檔（共 ${count} 局逐步驟紀錄）</button>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:8px;">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px;">
+            <span style="font-weight:800;color:var(--brass-bright);font-size:13px;">📜 單局完整過程檢視：</span>
+            <select id="simGamePreviewSel" style="flex:1;min-width:200px;padding:5px 8px;border-radius:6px;background:var(--bg-panel);color:var(--ink);border:1px solid var(--border);font-size:12.5px;">
+              ${gameOpts}
+            </select>
+          </div>
+          <div id="simGamePreviewLog" style="max-height:200px;overflow-y:auto;background:rgba(0,0,0,0.28);border-radius:8px;padding:8px;font-size:12px;line-height:1.55;"></div>
+        </div>
+      `;
+
+      const renderGamePreview = (gIdx) => {
+        const g = games[gIdx];
+        const pre = $("simGamePreviewLog");
+        if (!g || !pre) return;
+        pre.innerHTML =
+          `<div style="color:var(--brass-bright);font-weight:800;margin-bottom:4px;">第 ${g.gameIndex} 局（種子 ${g.seed}｜紅派別：${g.doctrines.red}・藍派別：${g.doctrines.kmt}｜結局：${g.endReason}）</div>` +
+          g.timeline
+            .map(
+              (s) =>
+                `<div style="margin-bottom:4px;border-bottom:1px dashed rgba(255,255,255,0.08);padding-bottom:3px;">
+                  <b>第 ${s.step} 步［${s.actor === "red" ? "🔴紅" : "🔵藍"}・${s.actionName || s.actionCode}${s.tacticTag ? `｜${s.tacticTag}` : ""}］</b>
+                  ${s.choice || ""} <span style="color:var(--muted);">（紅${s.vpAfter.red}:藍${s.vpAfter.kmt}）</span>
+                  ${s.events && s.events.length ? `<div style="color:#d6cbb8;padding-left:10px;">${s.events.map((e) => `• [${e.tag}] ${e.text}`).join("<br/>")}</div>` : ""}
+                </div>`
+            )
+            .join("");
+      };
+      renderGamePreview(0);
+      $("simGamePreviewSel").onchange = (e) => renderGamePreview(Number(e.target.value) || 0);
+
       $("btnDlSim").onclick = () => {
-        const blob = new Blob([JSON.stringify({ scenario: scNum, count, redW, kmtW, draws, records }, null, 2)], { type: "application/json" });
+        const jsonText = JSON.stringify(exportPayload, null, 2);
+        const blob = new Blob([jsonText], { type: "application/json;charset=utf-8" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = `赤水情報戰_劇本${scNum}_${count}局平衡紀錄.json`;
+        a.download = `赤水情報戰_劇本${String(scNum).padStart(2, "0")}_${count}局完整過程紀錄.json`;
         a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       };
-    }, 30);
+    };
+
+    const stepChunk = () => {
+      if (cancelled) return;
+      const target = Math.min(count, done + chunkSize);
+      while (done < target) {
+        runOneGame(done);
+        done++;
+      }
+      if (done < count) {
+        renderProgress();
+        setTimeout(stepChunk, 0);
+      } else {
+        finishRender();
+      }
+    };
+
+    renderProgress();
+    setTimeout(stepChunk, 10);
   }
 
   function openDebriefModal() {

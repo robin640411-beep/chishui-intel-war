@@ -402,7 +402,7 @@ check("12. 五大機場預設藍軍守軍（大城3塊／小城2塊）、圍殲�
   assert.strictEqual(ENG.isAirbaseActive("1104"), true, "失去紅軍真身留駐後，該國軍機場必須立即恢復起降！");
 });
 
-check("13. 分隊空白儲備欄（受本隊上限約束）、掃雷空白自由歸隊、蓋牌絕不偷拿場上空白與【9. 回收空白】示牌保權", () => {
+check("13. 分隊空白儲備欄（受本隊上限約束）、掃雷空白自由歸隊、蓋牌絕不偷拿場上空白與【9. 主動翻牌】（真身留格／空白示牌歸隊皆保權）", () => {
   ENG.loadScenario(0, { mode: "hotseat", seed: 1313 });
   ENG.actionHideAndFog("TF-R1"); // Now R1(8塊, 上限1空, 儲備0) & R4(4塊, 上限2空, 儲備0) both hidden; 3 red blanks on map!
   const r1 = ENG.getUnit("TF-R1");
@@ -419,23 +419,33 @@ check("13. 分隊空白儲備欄（受本隊上限約束）、掃雷空白自由
   assert.strictEqual(hideEmpty.ok, true);
   assert.strictEqual(hideEmpty.addedBlanks, 0, "本隊儲備為 0 時翻回問號面只能單身蓋牌，絕不可從場上抽空白！");
 
-  // 2. Action 9 【9. 回收空白】: strictly rejects real counter (anti-cheat!), accepts blank -> keeps Initiative, NO SI/VforI!
-  const realR4Counter = ENG.getRealCounterForUnit("TF-R4");
-  assert.strictEqual(ENG.actionRecallBlank(realR4Counter.id, "TF-R1").ok, false, "防作弊鐵律：真實縱隊問號不可被回收！");
+  // 2. Action 9 【9. 主動翻牌】分支一：翻開己方【空白疑兵】 ➔ 示牌歸入同色存活編隊儲備、保留主動權且無奪權／爭權！
   const farBlank = ENG.state.counters.find((c) => c.color === "red" && !c.isReal && c.hex !== r1.hex);
   assert.ok(farBlank, "應存在異格紅方空白問號");
-  const recRes = ENG.actionRecallBlank(farBlank.id, "TF-R1");
-  assert.strictEqual(recRes.ok, true, "公開示牌回收空白歸入紅一軍團儲備應成功");
+  const recRes = ENG.actionFlipOwnCounter(farBlank.id, "TF-R1");
+  assert.strictEqual(recRes.ok, true, "主動翻開空白歸入紅一軍團儲備應成功");
+  assert.strictEqual(recRes.flippedKind, "blank");
   assert.strictEqual(r1.blankReserve, 1, "紅一軍團本隊儲備應升至 1/1");
-  assert.strictEqual(ENG.state.initiative, "red", "【9. 回收空白】絕不移交主動權");
-  assert.strictEqual(ENG.state.pendingInitiative, null, "【9. 回收空白】絕不觸發任何奪權或爭權");
+  assert.strictEqual(ENG.state.initiative, "red", "【9. 主動翻牌】絕不移交主動權");
+  assert.strictEqual(ENG.state.pendingInitiative, null, "【9. 主動翻牌】絕不觸發任何奪權或爭權");
 
   // 3. Per-corps cap (甲): R1 (8 cubes -> max 1 blank) MUST reject a 2nd blank!
   const anotherBlank = ENG.state.counters.find((c) => c.color === "red" && !c.isReal && c.hex !== r1.hex);
-  assert.strictEqual(ENG.actionRecallBlank(anotherBlank.id, "TF-R1").ok, false, "超出本隊空白上限（1/1）應被拒絕");
+  assert.strictEqual(ENG.actionFlipOwnCounter(anotherBlank.id, "TF-R1").ok, false, "超出本隊空白上限（1/1）應被拒絕");
 
-  // 4. R4 cannot steal R1's blankReserve when R4 hides; R1 deploys ONLY its own 1 blank!
-  ENG.revealRealUnit("TF-R4");
+  // 4. Action 9 【9. 主動翻牌】分支二：翻開己方【真實縱隊】 ➔ 明牌留駐原格、保留主動權且不誤歸入儲備！
+  const realR4Counter = ENG.getRealCounterForUnit("TF-R4");
+  assert.ok(realR4Counter && !r4.revealed);
+  const r4HexBefore = realR4Counter.hex;
+  const flipRealRes = ENG.actionFlipOwnCounter(realR4Counter.id);
+  assert.strictEqual(flipRealRes.ok, true, "【9. 主動翻牌】應允許主動翻開己方真實縱隊留駐原格");
+  assert.strictEqual(flipRealRes.flippedKind, "real");
+  assert.strictEqual(r4.revealed, true, "翻開真身後應明牌留在原格");
+  assert.strictEqual(r4.hex, r4HexBefore);
+  assert.strictEqual(ENG.state.initiative, "red", "主動翻開真身亦保留主動權");
+  assert.strictEqual(ENG.state.pendingInitiative, null, "主動翻開真身不觸發奪權或爭權");
+
+  // 5. R4 cannot steal R1's blankReserve when R4 hides; R1 deploys ONLY its own 1 blank!
   assert.strictEqual(r4.blankReserve, 0);
   const hideR4 = ENG.actionHideAndFog("TF-R4");
   assert.strictEqual(hideR4.addedBlanks, 0, "紅九軍團不可挪用紅一軍團儲備裡的那枚空白！");
@@ -444,7 +454,7 @@ check("13. 分隊空白儲備欄（受本隊上限約束）、掃雷空白自由
   assert.strictEqual(hideR1Deploy.addedBlanks, 1, "紅一軍團可將自己儲備裡的 1 枚空白投放至本隊所在格");
   assert.strictEqual(r1.blankReserve, 0);
 
-  // 5. Swept blank return: in hotseat when both R1(0/1) & R4(0/2) have space, player chooses freely!
+  // 6. Swept blank return: in hotseat when both R1(0/1) & R4(0/2) have space, player chooses freely!
   ENG.handleRemovedBlankReturn("red", "red", { kind: "VforI", reason: "測試掃雷歸隊後爭權" });
   assert.ok(ENG.state.pendingBlankReturn, "兩隊皆有空位時應觸發由玩家自由指定歸隊縱隊");
   ENG.resolveBlankReturn("TF-R4");

@@ -1049,18 +1049,60 @@
         });
       }
 
-      // ---- 3. ACTION 1: 隱匿佈霧（嚴格僅動用本隊儲備空白！）＆ ACTION 9: 回收空白（示牌歸隊・保權） ----
+      // ---- 3. ACTION 1: 隱匿佈霧（嚴格僅動用本隊儲備空白！）＆ ACTION 9: 主動翻牌（翻真身強攻／示牌收空白，皆保權！） ----
       const lastLog = eng.state.logs[0];
       const justHid = lastLog && lastLog.tag === "隱匿佈霧" && lastLog.side === side;
-      let recallsInRow = 0;
+      let flipsInRow = 0;
       for (const l of eng.state.logs) {
-        if (l.side === side && l.tag === "回收空白") recallsInRow++;
+        if (l.side === side && (l.tag === "主動翻牌" || l.tag === "回收空白")) flipsInRow++;
         else break;
       }
 
-      // 3A. 【9. 回收空白】：當某支已暴露縱隊準備翻回問號面但本隊儲備為 0（或受威脅真身缺掩護）時，
-      //     把遠方孤立無用（不在友軍真身同格、亦不在敵軍問號同格）的空白公開示牌收回給該隊，保留主動權緊接蓋霧！
-      if (recallsInRow < 2 && !justHid) {
+      // 3A-1. 【9. 主動翻牌（翻開真身留駐原格）】：
+      //   ① 當己方隱藏真身與「已暴露之弱敵」同格時，先主動翻開真身（保留主動權）➔ 緊接下一步立刻【5. 圍殲交戰】痛擊！
+      //   ② 當紅軍隱藏真身站在「守軍已歸零、無國軍明牌」之機場城時，主動翻開真身立即接管並癱瘓機場！
+      if (flipsInRow < 2 && !justHid) {
+        const flipOpts = eng.getLegalFlipOwnCounterOptions(side);
+        for (const opt of flipOpts) {
+          if (!opt.isReal || !opt.realUnit) continue;
+          const ru = opt.realUnit;
+          const beatableOpp = enRevealed.find((e) => e.hex === ru.hex && ru.cubes >= e.cubes * 0.9);
+          if (beatableOpp) {
+            const ratio = ru.cubes / Math.max(1, beatableOpp.cubes);
+            candidates.push({
+              kind: "flip_own_real",
+              tacticTag: "主動亮牌伏擊",
+              score: Math.min(86, (64 + ratio * 16 + (beatableOpp.cubes <= 3 ? 12 : 0)) * (doc.aggro || 1)),
+              actionName: "9. 主動翻牌",
+              choiceText: `於 ${root.INTEL_HELPERS.hexLabel(ru.hex)} 發動【9. 主動翻牌】令【${ru.name}（${ru.cubes}塊）】明牌現形（保留主動權）！`,
+              purposeText: `同格敵軍【${beatableOpp.name}（${beatableOpp.cubes}塊）】已暴露且我方兵力佔優，先主動亮牌保權、緊接發起【5. 圍殲交戰】！`,
+              exec: () => eng.actionFlipOwnCounter(opt.counter.id),
+            });
+          } else if (
+            side === "red" &&
+            (DATA.meta.airbases || []).includes(ru.hex) &&
+            eng.isAirbaseActive(ru.hex) &&
+            !enRevealed.some((e) => e.hex === ru.hex)
+          ) {
+            const g = pub.airbaseGarrisons && pub.airbaseGarrisons[ru.hex];
+            if (!g || g.eliminated || g.cubes <= 0) {
+              candidates.push({
+                kind: "flip_own_real",
+                tacticTag: "主動亮牌控場",
+                score: 80,
+                actionName: "9. 主動翻牌",
+                choiceText: `於 ${root.INTEL_HELPERS.hexLabel(ru.hex)} 發動【9. 主動翻牌】令【${ru.name}】明牌坐鎮機場城（保留主動權）！`,
+                purposeText: "該機場警備守軍已清且無國軍抗衡，主動亮出紅軍真身留駐即可立即癱瘓機場！",
+                exec: () => eng.actionFlipOwnCounter(opt.counter.id),
+              });
+            }
+          }
+        }
+      }
+
+      // 3A-2. 【9. 主動翻牌（公開示牌回收空白）】：當某支已暴露縱隊準備翻回問號面但本隊儲備為 0（或受威脅真身缺掩護）時，
+      //       把遠方孤立無用（不在友軍真身同格、亦不在敵軍問號同格）的空白公開示牌收回給該隊，保留主動權緊接蓋霧！
+      if (flipsInRow < 2 && !justHid) {
         const recallOpts = eng.getLegalRecallBlankOptions(side);
         if (recallOpts.length > 0) {
           const enemyQHexes = new Set(pub.enemyCountersPublic.map((ec) => ec.hex));
@@ -1069,14 +1111,12 @@
           let bestRScore = -1e9;
           for (const opt of recallOpts) {
             const c = opt.counter;
-            // 絕不掀掉正在幫己方真身撐護盾、或正在幫我方同格＋1助搜敵人的空白！
             if (friendlyRealHexes.has(c.hex) || enemyQHexes.has(c.hex)) continue;
             for (const recv of opt.receivers) {
               const recvRes = recv.blankReserve || 0;
               const recvCap = eng.getUnitBlankCap(recv);
               if (recvRes >= recvCap) continue;
               const recvStack = pub.friendlyCounters.filter((f) => f.hex === recv.hex && f.color === recv.color).length;
-              // 最有價值：目標縱隊目前暴露真身且儲備為 0（先收空白、下一步立刻蓋牌帶空白護盾！）
               const needsForHide = recv.revealed && recvRes === 0;
               const needsForShield = !recv.revealed && recvStack <= 1 && recvRes === 0 && (recv.intel || enRevealed.some((e) => root.INTEL_HELPERS.hexDistance(e.hex, recv.hex) <= 2));
               if (!needsForHide && !needsForShield) continue;
@@ -1091,15 +1131,15 @@
             const c = bestRecall.counter;
             const recv = bestRecall.receiver;
             candidates.push({
-              kind: "recall_blank",
+              kind: "flip_own_blank",
               tacticTag: "示牌收霧備逃",
               score: bestRScore * (doc.hideW || 1),
-              actionName: "9. 回收空白",
-              choiceText: `自 ${root.INTEL_HELPERS.hexLabel(c.hex)} 公開展示並回收 1 枚孤立空白問號歸入【${recv.name}】本隊儲備（保留主動權）！`,
+              actionName: "9. 主動翻牌",
+              choiceText: `自 ${root.INTEL_HELPERS.hexLabel(c.hex)} 主動翻開並公開示牌回收 1 枚孤立空白歸入【${recv.name}】本隊儲備（保留主動權）！`,
               purposeText: bestRecall.needsForHide
                 ? `【${recv.name}】目前暴露且本隊儲備為 0；先將遠方閒置空白示牌收回充實本隊儲備，緊接立刻執行【1. 隱匿佈霧】帶霧逃脫！`
                 : `把遠方閒置空白調回前線【${recv.name}】本隊儲備，準備同格增厚迷霧護盾！`,
-              exec: () => eng.actionRecallBlank(c.id, recv.id),
+              exec: () => eng.actionFlipOwnCounter(c.id, recv.id),
             });
           }
         }

@@ -719,6 +719,7 @@
           vforiTriggered: 0,
           hidesUsed: { red: 0, kmt: 0 },
           blanksRecalled: { red: 0, kmt: 0 },
+          ownReveals: { red: 0, kmt: 0 },
         },
         logs: [],
       };
@@ -1210,61 +1211,123 @@
       return { ok: true, wasRevealed, addedBlanks, hex: u.hex };
     }
 
-    // ==================== ACTION 9: 回收空白（公開示牌確認為空白後歸隊・不觸發任何主動權檢定！） ====================
+    // ==================== ACTION 9: 主動翻牌（翻開己方算子：真身留駐原格／空白公開示牌歸隊，不觸發主動權檢定！） ====================
 
-    getLegalRecallBlankOptions(side) {
+    getLegalFlipOwnCounterOptions(side) {
       const st = this.state;
       if (!st || st.ended || st.battle || st.pendingInitiative || st.pendingBlankReturn || st.moveDraft) return [];
-      const myBlanks = st.counters.filter((c) => c.side === side && !c.isReal);
-      if (myBlanks.length === 0) return [];
+      const myCounters = st.counters.filter((c) => c.side === side);
       const out = [];
-      for (const c of myBlanks) {
-        const receivers = this.getBlankReturnEligibleUnits(side, c.color).filter((u) => u.hex !== c.hex);
-        if (receivers.length > 0) {
-          out.push({ counter: c, receivers });
+      for (const c of myCounters) {
+        if (c.isReal) {
+          const u = this.getUnit(c.realUnitId);
+          if (u && !u.eliminated && !u.completed) {
+            out.push({ counter: c, isReal: true, realUnit: u, receivers: [] });
+          }
+        } else {
+          const receivers = this.getBlankReturnEligibleUnits(side, c.color);
+          out.push({ counter: c, isReal: false, realUnit: null, receivers });
         }
       }
       return out;
     }
 
-    actionRecallBlank(counterId, targetUnitId) {
+    getLegalRecallBlankOptions(side) {
+      return this.getLegalFlipOwnCounterOptions(side)
+        .filter((o) => !o.isReal && o.receivers.some((u) => u.hex !== o.counter.hex))
+        .map((o) => ({ counter: o.counter, receivers: o.receivers.filter((u) => u.hex !== o.counter.hex) }));
+    }
+
+    /**
+     * 【9. 主動翻牌（獨立行動・保留主動權）】：
+     *  - 主動公開翻開地圖上任一枚己方問號算子：
+     *    ① 若底牌為【真實縱隊】：該真身即刻明牌留駐原格（觸發同格進駐效果與清場檢查但不白送敵清場分）；
+     *    ② 若底牌為【空白疑兵】：向對手公開翻面確認為空白後撤離地圖，歸入您指定之任一支同色存活縱隊本隊儲備（受本隊上限約束）；
+     *  - 完全不觸發任何主動權移交、奪權或爭權檢定！
+     */
+    actionFlipOwnCounter(counterId, targetUnitId = null) {
       const st = this.state;
       if (!st || st.ended || st.battle || st.pendingInitiative || st.pendingBlankReturn || st.moveDraft) {
-        return { ok: false, msg: "目前無法執行【9. 回收空白】。" };
+        return { ok: false, msg: "目前無法執行【9. 主動翻牌】。" };
       }
       const side = st.initiative;
       const c = this.getCounter(counterId);
       if (!c || c.side !== side) {
-        return { ok: false, msg: "找不到合法的己方地圖問號。" };
+        return { ok: false, msg: "找不到合法的己方地圖問號算子。" };
       }
+
+      // 分支一：翻開的是【真實縱隊】 ➔ 明牌留駐原格，保留主動權！
       if (c.isReal) {
-        return { ok: false, msg: "防作弊鐵律：回收時須公開翻面展示為【空白疑兵】，真實縱隊絕不可透過【9. 回收空白】收走！" };
+        const u = this.getUnit(c.realUnitId);
+        if (!u || u.eliminated || u.completed) {
+          return { ok: false, msg: "找不到對應的真實縱隊。" };
+        }
+        const fromHex = c.hex;
+        // 主動翻牌暴露真身（若因此觸發全色清場，不白送敵方清場勝利分）
+        const rev = this.revealRealUnit(u.id, "", false);
+        this.recordActionStat("flip_own");
+        if (st.stats && st.stats.ownReveals) st.stats.ownReveals[side]++;
+        this.log(
+          "主動翻牌",
+          side,
+          `🃏 <b>【9. 主動翻牌・真身現形】</b>${side === "red" ? "紅方" : "藍方"}於 <b>${hexLabel(fromHex)}</b> 主動翻開問號，真實縱隊 <b>【${u.name}（${u.cubes} 塊・移動力 ${this.getUnitMP(
+            u
+          )}）】</b> 明牌留駐該格${rev.wipedCount > 0 ? `（全同色已現形，撤回 ${rev.wipedCount} 枚空白至各隊儲備）` : ""}，<b>保留主動權</b>！`
+        );
+        this.checkEndConditions();
+        this.emit();
+        return { ok: true, flippedKind: "real", hex: fromHex, unit: u, wipedCount: rev.wipedCount || 0 };
       }
-      const u = this.getUnit(targetUnitId);
-      if (!u || u.side !== side || u.color !== c.color || u.eliminated || u.completed) {
-        return { ok: false, msg: "必須歸入一支場上存活的同色真實縱隊！" };
-      }
-      const cap = this.getUnitBlankCap(u);
-      if ((u.blankReserve || 0) >= cap) {
-        return { ok: false, msg: `【${u.name}】本隊空白儲備已達上限（${cap}/${cap}），無法再收進更多空白問號。` };
-      }
-      if (c.hex === u.hex) {
-        return { ok: false, msg: "該枚空白問號已與目標縱隊位於同一格，無須公開掀牌收回。" };
+
+      // 分支二：翻開的是【空白疑兵】 ➔ 公開示牌確認為空白後歸入任一支同色存活縱隊儲備，保留主動權！
+      const elig = this.getBlankReturnEligibleUnits(side, c.color);
+      let u = null;
+      if (targetUnitId) {
+        u = this.getUnit(targetUnitId);
+        if (!u || u.side !== side || u.color !== c.color || u.eliminated || u.completed) {
+          return { ok: false, msg: "空白問號必須歸入一支場上存活的同色真實縱隊！" };
+        }
+        const cap = this.getUnitBlankCap(u);
+        if ((u.blankReserve || 0) >= cap) {
+          return { ok: false, msg: `【${u.name}】本隊空白儲備已達上限（${cap}/${cap}），請改選其他同色縱隊。` };
+        }
+      } else if (elig.length > 0) {
+        u = this.pickDefaultBlankReturnUnit(side, c.color) || elig[0];
       }
 
       const fromHex = c.hex;
       st.counters = st.counters.filter((x) => x.id !== c.id);
-      u.blankReserve = (u.blankReserve || 0) + 1;
-      this.recordActionStat("recall_blank");
+      this.recordActionStat("flip_own");
       if (st.stats && st.stats.blanksRecalled) st.stats.blanksRecalled[side]++;
 
+      if (u) {
+        const cap = this.getUnitBlankCap(u);
+        u.blankReserve = (u.blankReserve || 0) + 1;
+        this.log(
+          "主動翻牌",
+          side,
+          `📥 <b>【9. 主動翻牌・示牌空白歸隊】</b>${side === "red" ? "紅方" : "藍方"}自 <b>${hexLabel(fromHex)}</b> 主動翻開 1 枚${COLOR_META[c.color].short}色問號，<b>向對手公開翻面確認為【空白疑兵】</b>後撤離地圖，歸入 <b>【${u.name}】</b> 本隊儲備（現 ${u.blankReserve}/${cap}），<b>保留主動權</b>！`
+        );
+        this.emit();
+        return { ok: true, flippedKind: "blank", fromHex, targetUnit: u, reserveNow: u.blankReserve, cap };
+      }
+
+      // 極罕見特例（例如羅炳輝額外投入暫破上限之疑兵，且全色儲備皆已滿額）：直接公開示牌移除
       this.log(
-        "回收空白",
+        "主動翻牌",
         side,
-        `📥 <b>【9. 回收空白・公開示牌】</b>${side === "red" ? "紅方" : "藍方"}自 <b>${hexLabel(fromHex)}</b> 撤回 1 枚${COLOR_META[c.color].short}色問號，<b>向對手公開翻面確認為【空白疑兵】</b>後歸入 <b>【${u.name}】</b> 本隊儲備（現 ${u.blankReserve}/${cap}），<b>保留主動權</b>！`
+        `📥 <b>【9. 主動翻牌・示牌撤除額外疑兵】</b>${side === "red" ? "紅方" : "藍方"}自 <b>${hexLabel(fromHex)}</b> 主動翻開 1 枚額外疑兵，向對手確認為空白後撤離地圖，<b>保留主動權</b>！`
       );
       this.emit();
-      return { ok: true, fromHex, targetUnit: u, reserveNow: u.blankReserve, cap };
+      return { ok: true, flippedKind: "blank", fromHex, targetUnit: null, reserveNow: 0, cap: 0 };
+    }
+
+    actionRecallBlank(counterId, targetUnitId) {
+      const c = this.getCounter(counterId);
+      if (c && c.isReal) {
+        return { ok: false, msg: "此為真實縱隊；若欲翻開真身留駐原格，請使用【9. 主動翻牌】。" };
+      }
+      return this.actionFlipOwnCounter(counterId, targetUnitId);
     }
 
     // ==================== ACTION 2: 行軍移動（宣告同縱隊集體移動） ====================
