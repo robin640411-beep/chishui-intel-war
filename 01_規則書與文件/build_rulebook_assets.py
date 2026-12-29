@@ -268,7 +268,7 @@ def make_fig02():
     img = Image.new("RGBA", (W, H), BG)
     draw = draw_header(
         img,
-        "圖例二｜地形高程、公路、六大江渡口、赤水河與史實機場實景圖解",
+        "圖例四｜地形高程、公路、六大江渡口、赤水河與史實機場實景圖解",
         "取自真實戰場版圖（土城—太平渡—婁山關—遵義—烏江渡—貴陽一線），呈現移動力消耗與關鍵地形標示"
     )
 
@@ -368,7 +368,7 @@ def make_fig03():
     img = Image.new("RGBA", (W, H), BG)
     draw = draw_header(
         img,
-        "圖例三｜全新三步驟【2. 行軍移動】：正反嚴格分流 · 同格堆疊同走 · 抽兵拆堆",
+        "圖例六｜全新三步驟【2. 行軍移動】：正反嚴格分流 · 同格堆疊同走 · 抽兵拆堆",
         "順序：① 宣告本次移動的編隊 → ② 勾選欲啟動的單位 → ③ 同格啟動必整疊同走、異格分別移動，走完移交主動權"
     )
 
@@ -474,7 +474,7 @@ def make_fig04():
     img = Image.new("RGBA", (W, H), BG)
     draw = draw_header(
         img,
-        "圖例四｜單格問號偵查修正階梯與實戰算例（統一目標：兩顆六面骰修正後 ≥ 9）",
+        "圖例七｜單格問號偵查修正階梯與實戰算例（統一目標：兩顆六面骰修正後 ≥ 9）",
         "取消複雜接觸表！目標格內敵問號越少越容易識破、越多越難查穿（封頂 －3）；同格己方算子越多加值越高！"
     )
 
@@ -665,7 +665,7 @@ def make_fig06():
     img = Image.new("RGBA", (W, H), BG)
     draw = draw_header(
         img,
-        "圖例六｜非輪流【主動權】四種結尾機制總覽（無固定回合 · 保權連打與搶權博弈）",
+        "圖例三｜非輪流【主動權】四種結尾機制總覽（無固定回合 · 保權連打與搶權博弈）",
         "握有主動權者可連續執行行動，直到行動結尾觸發以下易手機制；務必分清「直接交權」「奪權」與「爭權」！"
     )
 
@@ -747,128 +747,169 @@ def make_fig06():
 # 圖例七：三區山地梯隊野戰板與四大進階規則圖解
 # ==============================================================================
 def make_fig07():
-    W, H = 1800, 960
+    W, H = 1800, 1040
     img = Image.new("RGBA", (W, H), BG)
     draw = draw_header(
         img,
-        "圖例七｜【5. 圍殲交戰】三區山地梯隊野戰板與四大進階規則圖解",
-        "限雙方皆為已翻開真身且同格始可開戰！每 1～3 塊編成 1 梯隊；藍軍遠距優勢、紅軍貼近白刃猛攻，戰後雙方爭權"
+        "圖例八｜【5. 圍殲交戰】三區山地梯隊野戰板、四段射程擲骰法與四大進階規則",
+        "限雙方皆為已翻開真身且同格始可開戰！每 1～3 塊編成 1 梯隊；四段射程決定擲骰方式，統一修正總和 ≥ 9 命中！"
     )
 
     zones = [
-        ("遠區（遠距對射區）", (236, 242, 248), BLUE, "藍軍火力佔優 · 旗艦預設區\n（有前衛時免疫敵方直擊！）"),
-        ("近區（中距拉鋸區）", (252, 246, 232), (166, 102, 16), "主力交鋒前衛遮蔽線\n（名將率紅正規可穿插突擊）"),
-        ("貼近區（白刃衝鋒區）", (252, 236, 234), RED, "8 以上高命中白刃決死！\n（紅軍近戰手榴彈突擊區）"),
+        ("遠區（區號 0 · 遠距對射）", (236, 242, 248), BLUE, "藍中央軍遠距重火器 ＋1 · 旗艦預設區\n（近／貼近有前衛時，敵禁直擊遠區旗艦！）"),
+        ("近區（區號 1 · 中距拉鋸）", (252, 246, 232), (166, 102, 16), "主力交鋒前衛遮蔽線\n（名將率領紅軍正規可自此區穿插突擊）"),
+        ("貼近區（區號 2 · 白刃衝鋒）", (252, 236, 234), RED, "貼近對決 3 骰取高 2 顆決死！\n（紅軍正規手榴彈近戰穿插突擊主場）"),
     ]
     zw = 548
     zgap = 32
     zx0 = 46
-    zy0, zy1 = 138, 560
+    zy0, zy1 = 134, 606
 
     for i, (ztitle, zbg, zcol, zdesc) in enumerate(zones):
         x0 = zx0 + i * (zw + zgap)
         x1 = x0 + zw
         rounded_rect(draw, [x0, zy0, x1, zy1], 14, fill=zbg, outline=zcol, width=4)
         rounded_rect(draw, [x0 + 10, zy0 + 10, x1 - 10, zy0 + 62], 10, fill=zcol)
-        text_center(draw, (x0 + x1) // 2, zy0 + 36, ztitle, F(24, True), (255, 252, 245))
+        text_center(draw, (x0 + x1) // 2, zy0 + 36, ztitle, F(22, True), (255, 252, 245))
         lines = zdesc.split("\n")
         text_center(draw, (x0 + x1) // 2, zy0 + 88, lines[0], F(17, True), INK)
-        text_center(draw, (x0 + x1) // 2, zy0 + 114, lines[1], F(16, False), MUTED)
+        text_center(draw, (x0 + x1) // 2, zy0 + 114, lines[1], F(15, False), MUTED)
 
     x0 = zx0
-    rounded_rect(draw, [x0 + 24, zy0 + 148, x0 + 266, zy0 + 394], 12, fill=CARD, outline=BLUE, width=3)
+    rounded_rect(draw, [x0 + 24, zy0 + 144, x0 + 266, zy0 + 448], 12, fill=CARD, outline=BLUE, width=3)
     pr_wu = load_portrait("吳奇偉.webp", 74)
-    img.paste(pr_wu, (x0 + 40, zy0 + 166), pr_wu)
-    T(draw, (x0 + 124, zy0 + 170), "藍 · 旗艦梯隊", F(19, True), BLUE)
-    T(draw, (x0 + 124, zy0 + 198), "吳奇偉（戰術＋2）", F(15, False), INK)
+    img.paste(pr_wu, (x0 + 40, zy0 + 162), pr_wu)
+    T(draw, (x0 + 124, zy0 + 166), "藍 · 旗艦梯隊", F(19, True), BLUE)
+    T(draw, (x0 + 124, zy0 + 194), "將領坐鎮（＋戰術）", F(14, False), INK)
     for k in range(3):
-        draw_cube(draw, x0 + 70 + k * 42, zy0 + 276, 30, BLUE)
-    text_center(draw, x0 + 145, zy0 + 322, "3 塊藍木塊（1 梯隊）", F(16, True), BLUE)
-    rounded_rect(draw, [x0 + 38, zy0 + 344, x0 + 252, zy0 + 380], 8, fill=BLUE_BG, outline=BLUE, width=2)
-    text_center(draw, x0 + 145, zy0 + 362, "◆ 受近區前衛遮蔽保護", F(15, True), BLUE)
+        draw_cube(draw, x0 + 70 + k * 42, zy0 + 272, 30, BLUE)
+    text_center(draw, x0 + 145, zy0 + 318, "3 塊藍木塊（火力＋3）", F(16, True), BLUE)
+    text_center(draw, x0 + 145, zy0 + 348, "藍中央極遠／遠距 ＋1", F(14, True), (36, 78, 136))
+    rounded_rect(draw, [x0 + 36, zy0 + 382, x0 + 254, zy0 + 422], 8, fill=BLUE_BG, outline=BLUE, width=2)
+    text_center(draw, x0 + 145, zy0 + 402, "◆ 受近區前衛遮蔽保護", F(15, True), BLUE)
 
-    rounded_rect(draw, [x0 + 286, zy0 + 148, x0 + 524, zy0 + 394], 12, fill=CARD, outline=RED, width=3)
-    pr_zh = load_portrait("董振堂.webp", 74)
-    img.paste(pr_zh, (x0 + 302, zy0 + 166), pr_zh)
-    T(draw, (x0 + 386, zy0 + 170), "紅 · 第 2 輪馳援", F(18, True), RED)
-    T(draw, (x0 + 386, zy0 + 198), "同格暴露友軍進場", F(15, False), INK)
+    rounded_rect(draw, [x0 + 286, zy0 + 144, x0 + 524, zy0 + 448], 12, fill=CARD, outline=RED, width=3)
+    pr_zh = load_portrait("董振堂.webp", 70)
+    img.paste(pr_zh, (x0 + 298, zy0 + 162), pr_zh)
+    T(draw, (x0 + 376, zy0 + 166), "紅 · 第2輪馳援", F(17, True), RED)
+    T(draw, (x0 + 376, zy0 + 194), "同格暴露友軍進場", F(14, False), INK)
     for k in range(2):
-        draw_cube(draw, x0 + 356 + k * 42, zy0 + 276, 30, RED)
-    text_center(draw, x0 + 405, zy0 + 322, "2 塊紅木塊馳援", F(16, True), RED)
-    rounded_rect(draw, [x0 + 300, zy0 + 344, x0 + 510, zy0 + 380], 8, fill=RED_BG, outline=RED, width=2)
-    text_center(draw, x0 + 405, zy0 + 362, "★ 第 2 輪投入遠區", F(15, True), RED)
+        draw_cube(draw, x0 + 356 + k * 42, zy0 + 272, 30, RED)
+    text_center(draw, x0 + 405, zy0 + 318, "2 塊紅木塊（火力＋2）", F(16, True), RED)
+    text_center(draw, x0 + 405, zy0 + 348, "每方限 1 支同格暴露友軍", F(14, False), MUTED)
+    rounded_rect(draw, [x0 + 300, zy0 + 382, x0 + 510, zy0 + 422], 8, fill=RED_BG, outline=RED, width=2)
+    text_center(draw, x0 + 405, zy0 + 402, "★ 第 2 輪投入遠區參戰", F(15, True), RED)
 
     x1z = zx0 + zw + zgap
-    rounded_rect(draw, [x1z + 24, zy0 + 148, x1z + 266, zy0 + 394], 12, fill=CARD, outline=BLUE, width=3)
-    T(draw, (x1z + 44, zy0 + 168), "● 藍 · 前衛梯隊", F(20, True), BLUE)
-    T(draw, (x1z + 44, zy0 + 198), "吸收主力火力 · 遮蔽旗艦", F(15, False), MUTED)
+    rounded_rect(draw, [x1z + 24, zy0 + 144, x1z + 266, zy0 + 448], 12, fill=CARD, outline=BLUE, width=3)
+    T(draw, (x1z + 44, zy0 + 164), "● 藍 · 前衛梯隊", F(20, True), BLUE)
+    T(draw, (x1z + 44, zy0 + 194), "吸收主力火力 · 遮蔽旗艦", F(15, False), MUTED)
     for k in range(3):
-        draw_cube(draw, x1z + 70 + k * 42, zy0 + 266, 30, BLUE)
+        draw_cube(draw, x1z + 70 + k * 42, zy0 + 260, 30, BLUE)
     im_cov = load_marker("cover.png", 58)
-    img.paste(im_cov, (x1z + 116, zy0 + 308), im_cov)
-    text_center(draw, x1z + 145, zy0 + 380, "山地掩護（敵命中 －1）", F(15, True), BLUE)
+    img.paste(im_cov, (x1z + 116, zy0 + 300), im_cov)
+    text_center(draw, x1z + 145, zy0 + 380, "山地掩護（敵射 －1）", F(15, True), BLUE)
+    text_center(draw, x1z + 145, zy0 + 412, "（開掩護者下輪自射亦 －1）", F(13, False), MUTED)
 
-    rounded_rect(draw, [x1z + 286, zy0 + 148, x1z + 524, zy0 + 394], 12, fill=CARD, outline=RED, width=3)
-    pr_pd = load_portrait("彭德懷.webp", 74)
-    img.paste(pr_pd, (x1z + 302, zy0 + 166), pr_pd)
-    T(draw, (x1z + 386, zy0 + 170), "紅 · 突擊梯隊", F(19, True), RED)
-    T(draw, (x1z + 386, zy0 + 198), "彭德懷（戰術＋2）", F(15, False), INK)
+    rounded_rect(draw, [x1z + 286, zy0 + 144, x1z + 524, zy0 + 448], 12, fill=CARD, outline=RED, width=3)
+    pr_pd = load_portrait("彭德懷.webp", 70)
+    img.paste(pr_pd, (x1z + 298, zy0 + 162), pr_pd)
+    T(draw, (x1z + 376, zy0 + 166), "紅 · 旗艦突擊隊", F(17, True), RED)
+    T(draw, (x1z + 376, zy0 + 194), "將領坐鎮（＋戰術）", F(14, False), INK)
     for k in range(3):
-        draw_cube(draw, x1z + 332 + k * 42, zy0 + 276, 30, RED)
-    rounded_rect(draw, [x1z + 300, zy0 + 332, x1z + 510, zy0 + 378], 8, fill=RED_BG, outline=RED, width=2)
-    text_center(draw, x1z + 405, zy0 + 355, "★ 可發動近戰穿插突擊", F(15, True), RED)
+        draw_cube(draw, x1z + 332 + k * 42, zy0 + 272, 30, RED)
+    text_center(draw, x1z + 405, zy0 + 318, "3 塊紅木塊（火力＋3）", F(16, True), RED)
+    text_center(draw, x1z + 405, zy0 + 348, "紅軍名將可自近區穿插！", F(14, True), RED)
+    rounded_rect(draw, [x1z + 300, zy0 + 382, x1z + 510, zy0 + 422], 8, fill=RED_BG, outline=RED, width=2)
+    text_center(draw, x1z + 405, zy0 + 402, "★ 可發動近戰穿插突擊", F(15, True), RED)
 
     x2z = zx0 + 2 * (zw + zgap)
-    rounded_rect(draw, [x2z + 22, zy0 + 146, x2z + zw - 22, zy0 + 398], 12, fill=CARD, outline=RED, width=3)
-    text_center(draw, x2z + zw // 2, zy0 + 174, "四段射程基礎命中值（兩顆六面骰）", F(20, True), RED)
+    rounded_rect(draw, [x2z + 18, zy0 + 140, x2z + zw - 18, zy0 + 454], 12, fill=CARD, outline=RED, width=3)
+    text_center(draw, x2z + zw // 2, zy0 + 166, "四段射程擲骰法（依雙方區號相加）", F(20, True), RED)
+
+    def draw_small_die(cx, cy, val, col, dropped=False):
+        r = 16
+        fill = (168, 162, 152) if dropped else ((178, 36, 30) if col == "red" else (30, 78, 146))
+        edge = (110, 102, 92) if dropped else (246, 224, 178)
+        rounded_rect(draw, [cx - r, cy - r, cx + r, cy + r], 5, fill=fill, outline=edge, width=2)
+        text_center(draw, cx, cy, str(val), F(18, True), (235, 230, 224) if dropped else (255, 252, 245))
+        if dropped:
+            draw.line([(cx - r + 2, cy - r + 2), (cx + r - 2, cy + r - 2)], fill=(70, 24, 18), width=3)
+
     ftbl = [
-        ("遠區 ↔ 遠區（遠距對射）", "≥ 11 命中"),
-        ("遠區 ↔ 近區 / 近區 ↔ 貼近", "≥ 10 命中"),
-        ("近區 ↔ 近區（中距交火）", "≥ 9 命中"),
-        ("貼近 ↔ 貼近（白刃血戰）", "≥ 8 命中"),
+        ("極遠射程", "遠↔遠（和 0）", "3骰取低2", [(2, "red", False), (4, "blue", False), (6, "red", True)]),
+        ("遠距射程", "遠↔近（和 1）", "正常 2 骰", [(3, "red", False), (5, "blue", False)]),
+        ("近距射程", "近↔近 / 涉貼近", "正常 2 骰", [(4, "red", False), (5, "blue", False)]),
+        ("貼近肉搏", "貼近↔貼近（和4）", "3骰取高2", [(2, "red", True), (5, "blue", False), (6, "red", False)]),
     ]
-    fy = zy0 + 206
-    for rng_t, hit_t in ftbl:
-        T(draw, (x2z + 40, fy), rng_t, F(17, False), INK)
-        T(draw, (x2z + 398, fy), hit_t, F(19, True), RED)
-        draw.line([(x2z + 40, fy + 32), (x2z + zw - 40, fy + 32)], fill=(232, 214, 200), width=2)
-        fy += 42
-    text_center(draw, x2z + zw // 2, zy0 + 382, "加減：戰術差、標定＋1、關隘／碉堡／城防／掩護 －1", F(15, True), MUTED)
+    fy = zy0 + 194
+    for rname, rpair, rrule, dlist in ftbl:
+        T(draw, (x2z + 30, fy + 2), rname, F(17, True), RED if rname == "貼近肉搏" else (BLUE if rname == "極遠射程" else INK))
+        T(draw, (x2z + 30, fy + 24), rpair, F(14, False), MUTED)
+        T(draw, (x2z + 208, fy + 12), rrule, F(17, True), INK)
+        dx0 = x2z + 356
+        for idx_d, (dv, dcol, ddrop) in enumerate(dlist):
+            draw_small_die(dx0 + idx_d * 42, fy + 20, dv, dcol, ddrop)
+        draw.line([(x2z + 30, fy + 48), (x2z + zw - 30, fy + 48)], fill=(232, 214, 200), width=2)
+        fy += 53
+
+    rounded_rect(draw, [x2z + 26, zy0 + 408, x2z + zw - 26, zy0 + 444], 8, fill=RED_BG, outline=RED, width=2)
+    text_center(draw, x2z + zw // 2, zy0 + 426, "統一門檻：9～11 打 1 塊｜12+ 打 2 塊｜雙6或14+ 再多打 1 塊", F(15, True), RED)
 
     advs = [
-        ("① 前衛遮蔽線", BLUE, "己方在近區或貼近區尚有存活梯隊時，敵方不可直接點名射擊遠區旗艦將領梯隊！"),
-        ("② 紅軍近戰穿插突擊", RED, "貼近區（或名將率領於近區）紅軍正規梯隊每戰限 1 次無視掩護手榴彈突擊（10 打 1、11+ 打 2）！"),
-        ("③ 致命重創與脫離", (166, 98, 16), "開火自然雙 6 或總和 ≥14 額外多損 1 塊，並使敵本戰脫離 －2！脫離須兩骰 ≥9，失敗可耗迴避先撤遠區 1 梯隊。"),
-        ("④ 標定射界＆機動順序", GREEN, "連射同一未換區目標自動 ＋1；每輪開火後由「慢速方先動、快速方後動」調整梯隊區域或施放掩護！"),
+        ("① 完整火力修正算式", BLUE,
+         ["總和 ＝ 保留兩骰 ＋ 木塊數（1～3）",
+          "＋ 藍軍極遠／遠距重火器（＋1）",
+          "－ 黑游擊隊輕武器（－1）",
+          "＋ 旗艦將領戰術（含白軍閥本省＋1）",
+          "＋ 慢速大靶（＋1）＋ 標定射界（＋1）",
+          "＋ 將領猛攻特技（＋2）－ 己方掩護（1）",
+          "－ 敵方掩護／關隘／碉堡／城防（1～2）"]),
+        ("② 前衛遮蔽＆紅近戰穿插", RED,
+         ["● 近區或貼近區尚有存活友軍時，",
+          "  敵方嚴禁直擊遠區旗艦將領梯隊！",
+          "● 紅軍正規梯隊未開掩護且位於貼近區",
+          "  （或四位紅軍先鋒名將於近區），",
+          "  每梯隊每戰限 1 次手榴彈近戰穿插：",
+          "  擲兩骰＋敵慢速（＋1～＋2），",
+          "  完全無視掩護，10 打 1、11 以上打 2！"]),
+        ("③ 致命重創＆脫離檢定", (166, 98, 16),
+         ["● 命中且保留雙 6 或總和 14 以上：",
+          "  額外再多打 1 塊，並使敵方本戰後續",
+          "  脫離檢定累計 －2！",
+          "● 脫離擲兩骰：全在遠區＋2、敵近迫－1、",
+          "  速度慢於敵－1、將領加成、減重創罰值；",
+          "  合計 9 以上全撤，或耗迴避先撤遠區！"]),
+        ("④ 奇襲先攻＆機動馳援", GREEN,
+         ["● 攻方移動力較快且木塊數 ≤ 守方時，",
+          "  擲單骰 5～6 奇襲成功：守方被迫進入",
+          "  近區並失去首輪地形與工事掩護，",
+          "  第 1 輪改由攻方先開火先扣敵血！",
+          "● 每輪依「慢速先動」調整區域或掩護；",
+          "  第 2 輪同格已暴露友軍自動投入遠區！"]),
     ]
     aw = 414
     agap = 24
-    ay0, ay1 = 584, 926
-    for i, (at, acol, adesc) in enumerate(advs):
+    ay0, ay1 = 628, 1012
+    for i, (at, acol, alines) in enumerate(advs):
         ax0 = 36 + i * (aw + agap)
         rounded_rect(draw, [ax0, ay0, ax0 + aw, ay1], 14, fill=CARD, outline=acol, width=3)
-        rounded_rect(draw, [ax0 + 10, ay0 + 10, ax0 + aw - 10, ay0 + 58], 8, fill=acol)
-        text_center(draw, ax0 + aw // 2, ay0 + 34, at, F(21, True), (255, 252, 245))
-        y_t = ay0 + 78
-        buf = ""
-        for ch in adesc:
-            buf += ch
-            if len(buf) >= 18:
-                T(draw, (ax0 + 20, y_t), buf, F(19, False), INK)
-                y_t += 34
-                buf = ""
-        if buf:
-            T(draw, (ax0 + 20, y_t), buf, F(19, False), INK)
+        rounded_rect(draw, [ax0 + 10, ay0 + 10, ax0 + aw - 10, ay0 + 56], 8, fill=acol)
+        text_center(draw, ax0 + aw // 2, ay0 + 33, at, F(20, True), (255, 252, 245))
+        y_t = ay0 + 74
+        for ln in alines:
+            T(draw, (ax0 + 18, y_t), ln, F(17, False), INK)
+            y_t += 33
 
         if i == 2:
-            draw_die(draw, ax0 + aw // 2 - 36, ay1 - 48, 48, 6, "red")
-            draw_die(draw, ax0 + aw // 2 + 36, ay1 - 48, 48, 6, "blue")
+            draw_die(draw, ax0 + aw // 2 - 36, ay1 - 40, 44, 6, "red")
+            draw_die(draw, ax0 + aw // 2 + 36, ay1 - 40, 44, 6, "blue")
         elif i == 1:
-            text_center(draw, ax0 + aw // 2, ay1 - 46, "無視掩護 · 10打1／11+打2", F(18, True), RED)
+            text_center(draw, ax0 + aw // 2, ay1 - 38, "無視關隘碉堡 · 10打1 ／ 11+打2", F(17, True), RED)
         elif i == 0:
-            text_center(draw, ax0 + aw // 2, ay1 - 46, "保護主帥 · 梯隊承傷分攤", F(18, True), BLUE)
+            text_center(draw, ax0 + aw // 2, ay1 - 38, "9～11 打 1 塊 ｜ 12 以上打 2 塊", F(17, True), BLUE)
         else:
-            text_center(draw, ax0 + aw // 2, ay1 - 46, "最多 3 輪 · 戰後雙方爭權", F(18, True), GREEN)
+            text_center(draw, ax0 + aw // 2, ay1 - 38, "上限 3 輪（山霧 2 輪）· 戰後雙方爭權", F(17, True), GREEN)
 
     out = os.path.join(OUT_DIR, "fig07_mountain_battle_board.png")
     img.convert("RGB").save(out, "PNG", optimize=True)
@@ -882,7 +923,7 @@ def make_fig08():
     img = Image.new("RGBA", (W, H), BG)
     draw = draw_header(
         img,
-        "圖例八｜全套實體戰場標記圖鑑、五大機場警備守軍與斷橋搶修機制",
+        "圖例二｜全套實體戰場標記圖鑑、五大機場警備守軍與斷橋搶修機制",
         "所有版圖與輔助標記均採高辨識專屬插畫呈現，一圖查清全部戰場功能"
     )
 

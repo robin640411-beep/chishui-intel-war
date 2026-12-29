@@ -345,8 +345,8 @@
         </div>
         <div class="lobby-hdr-tools">
           <button class="btn-tutorial" id="lobbyTutorialBtn">🎓 十步新手教學</button>
-          <a class="btn-brass" href="rulebook.html?v=2.7" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📖 線上閱讀圖文規則書</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=2.7" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載正式規則書</a>
+          <a class="btn-brass" href="rulebook.html?v=2.8" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📖 線上閱讀完整規則書</a>
+          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=2.8" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載正式規則書</a>
           <button class="btn-outline" id="lobbyRulesBtn">🔎 規則速查表</button>
           <button class="btn-outline" id="lobbyChangelogBtn">📋 版本更新說明</button>
           ${ENG.state ? `<button class="btn-brass" id="lobbyResumeBtn">↩ 回到目前戰局</button>` : ""}
@@ -3163,11 +3163,11 @@
       <div class="modal-body">
         <div class="hex-card" style="border-color:var(--brass);background:rgba(244,210,139,0.12);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px;">
           <div style="font-size:13.5px;color:var(--ink);">
-            <b>📚 15 頁全彩精裝《赤水情報戰》正式規則書</b>（含 8 張實戰圖解、22 位將領肖像圖鑑與隨身速查頁）
+            <b>📚 29 頁全彩《赤水情報戰》正式規則書（完整實戰手冊）</b>（含 18 款標記全圖鑑、主動權詳解、九大行動、四張戰鬥表與實戰示範）
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <a class="btn-brass" href="rulebook.html?v=2.7" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📖 線上閱讀完整圖文規則書</a>
-            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=2.7" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載正式規則書（可列印保存）</a>
+            <a class="btn-brass" href="rulebook.html?v=2.8" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📖 線上閱讀完整規則書</a>
+            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=2.8" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載正式規則書（可列印保存）</a>
           </div>
         </div>
         <h3 style="color:var(--brass-bright);margin-top:0;">一、四色雙面問號上限（含真身 1 枚，異色不互通）</h3>
@@ -3212,7 +3212,7 @@
           <li><strong>五大機場預設藍軍守軍（🟦🟦🟦／🟦🟦）與留駐癱瘓規則</strong>：三大省會機場（重慶、貴陽、昆明）格內預設駐守 <b>3 塊藍木塊</b>，川南兩座小城機場（瀘州、宜賓）預設駐守 <b>2 塊藍木塊</b>（明牌不可移動、首輪城防掩護 −1、不佔 8 支編制上限）。紅軍問號走進機場格不自動翻牌（可演「佯攻貴陽」）；欲控制癱瘓機場須亮出真身發動【5. 圍殲交戰】擊潰全部藍木塊守軍（並清除同格國軍真身），奪城首占獲 <b>＋3 勝利分</b>！<strong>須由紅軍明牌真身留駐該格</strong>，機場方持續停飛；一旦紅軍撤離或蓋回問號，機場即恢復起降。</li>
           <li><strong>史實「斷橋斷渡」專屬標記與破壞／搶修行動</strong>：還原 1935 年土城燒浮橋、吳奇偉砍烏江浮橋與金沙江焚船史實！雙方駐守完好橋樑／渡口之部隊可於【3. 整編／會合】亮出真身發動<strong>【破壞橋樑／焚毀渡口】</strong>（全圖「斷橋斷渡」標記上限 <b>4 處</b>，同步焚毀已奪渡船、禁止通行，結尾觸發對手<b>奪權</b>）；遭破壞之橋渡亦可由任一方相鄰部隊亮牌發動<strong>【工兵搶修斷橋／復渡】</strong>（擲兩顆六面骰：赤水河或陳賡指揮 <b>≥ 6</b>、其餘六大江 <b>≥ 8</b>；搶通成功撤除斷橋標記由對手<b>奪權</b>，失敗則<b>移交主動權</b>），絕不鎖死戰局！</li>
           <li><strong>五大戰略保留規則與插畫標記</strong>：版圖完整呈現會合點、民團封鎖、國軍永久碉堡群（上限 6 處）、紅軍工兵臨時浮橋（上限 3 座）、扎西整編、已奪渡船、<b>斷橋斷渡（專屬火焚斷橋插畫標記，精準對齊橋渡座標）</b>與插畫偵察兵；並完整保留城鎮擴紅／保安團整補、劇本增援（兩骰 ≥ 7）、黑游擊隊伏擊、二局每 3 輪重整、軍閥省外雙 1 保存實力、自然雙 1 濃霧停飛／雙 6 赤水山洪與奪權／爭權消耗迴避加值！</li>
-          <li><strong>四大進階三區山地野戰</strong>：完整保留🛡前衛遮蔽線、💣紅軍近戰穿插手榴彈突擊、💥致命重創（多損 1 塊且敵脫離 −2）、🎯標定射界（＋1）、★第 2 輪同格已暴露友軍馳援、慢速先動機動、山地掩護與遠區梯隊迴避局部撤離！</li>
+          <li><strong>四大進階三區山地野戰與四段射程擲骰</strong>：四段射程決定擲骰方式（<b>極遠 3 骰取低 2 ／ 遠距 2 骰 ／ 近距 2 骰 ／ 貼近 3 骰取高 2</b>），加上木塊數（1~3）、藍中央遠距重火器（＋1）、黑游擊（−1）、旗艦戰術、慢速大靶、標定射界（＋1）與雙方掩護後，統一 <b>9～11 打 1 塊、12 以上打 2 塊</b>！並完整保留🛡前衛遮蔽線、💣紅軍近戰穿插手榴彈突擊（無視掩護 10 打 1／11+ 打 2）、💥致命重創（保留雙 6 或 ≥14 多損 1 塊且敵脫離 −2）、★第 2 輪同格已暴露友軍馳援、慢速先動機動、山地掩護與遠區梯隊迴避局部撤離！</li>
         </ul>
       </div>
     `);
@@ -3223,7 +3223,12 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂十五（正式編撰 15 頁全彩圖解規則書與線上圖文閱讀版・網站全面接入閱讀與下載連結）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂十六（全面重寫為 29 頁完整實戰正式規則書・補齊怎麼玩、主動權詳解、18 款標記全圖鑑、全套行動修正與四張戰鬥表）</h3>
+        <ul>
+          <li><strong>全面重構為純規則完整實戰手冊（29 頁無壓縮護眼大字版）</strong>：將劇本配置與 22 位個別史實將領留待另冊《劇本書》，本規則書從「一分鐘看懂怎麼玩、怎麼進行」與「什麼是【主動權】」從零寫起，完整詳述<b>四種主動權結尾（保權／移交／奪權／爭權）</b>、<b>失敗計數與迴避標記</b>、<b>全套 18 款遊戲標記逐一插畫圖鑑</b>、<b>九大行動與 10 項整編子行動完整前置條件與擲骰修正</b>、<b>三種偵查表／空襲表／游擊伏擊表</b>、<b>完整勝利分計分總表</b>與<b>新手連續四動實戰示範</b>！</li>
+          <li><strong>補齊並精校三區山地野戰四張核心戰鬥表與圖例八</strong>：徹底修正圖例與文字中舊版命中描述，精確呈現與核心引擎完全一致之<b>四段射程擲骰法（極遠 3 骰取低 2、遠距／近距 2 骰、貼近 3 骰取高 2）</b>、<b>十項火力修正算式</b>、<b>統一傷害與致命重創門檻（9～11 打 1 塊、12+ 打 2 塊）</b>、<b>紅軍手榴彈穿插表</b>、<b>脫離檢定表</b>與完整一輪野戰算例，同步更新網頁快取版本與封底單頁隨身速查表！</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第一版修訂十五（正式編撰初版全彩圖解規則書與線上圖文閱讀版・網站全面接入閱讀與下載連結）</h3>
         <ul>
           <li><strong>全新 15 頁全彩精裝《赤水情報戰》正式規則書與圖解手冊</strong>：取用遊戲真實 375 格地形版圖、全套 16 款實體插畫標記與 22 位史實將領肖像，親繪 <b>8 張高解析戰術圖解</b>（四色雙面算子構造、實景地形與機場斷橋、三步驟行軍移動與抽兵拆堆、單格偵查修正階梯與實戰算例、同色清場與主動翻牌、非輪流主動權四種結尾、三區山地梯隊野戰板、全套標記圖鑑與斷橋搶修），並收錄全 22 位將領全彩肖像圖鑑、12 場戰役總覽與封底一頁隨身速查頁！</li>
           <li><strong>網站全面接入「線上閱讀」與「一鍵下載」入口</strong>：無論於首頁劇本大廳、戰場頂部工具列或手機／桌機規則視窗，皆可直接一鍵開啟線上圖文規則書細讀，或直接下載 15 頁全彩正式規則書手冊離線閱讀與列印保存。</li>
