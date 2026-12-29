@@ -345,7 +345,9 @@
         </div>
         <div class="lobby-hdr-tools">
           <button class="btn-tutorial" id="lobbyTutorialBtn">🎓 十步新手教學</button>
-          <button class="btn-outline" id="lobbyRulesBtn">📖 規則與三種偵查表</button>
+          <a class="btn-brass" href="rulebook.html?v=2.7" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📖 線上閱讀圖文規則書</a>
+          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=2.7" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載正式規則書</a>
+          <button class="btn-outline" id="lobbyRulesBtn">🔎 規則速查表</button>
           <button class="btn-outline" id="lobbyChangelogBtn">📋 版本更新說明</button>
           ${ENG.state ? `<button class="btn-brass" id="lobbyResumeBtn">↩ 回到目前戰局</button>` : ""}
         </div>
@@ -3159,6 +3161,15 @@
     openModal(`
       <div class="modal-hdr"><h2>📖 《赤水情報戰》核心規則與三種偵查表</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
+        <div class="hex-card" style="border-color:var(--brass);background:rgba(244,210,139,0.12);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px;">
+          <div style="font-size:13.5px;color:var(--ink);">
+            <b>📚 15 頁全彩精裝《赤水情報戰》正式規則書</b>（含 8 張實戰圖解、22 位將領肖像圖鑑與隨身速查頁）
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a class="btn-brass" href="rulebook.html?v=2.7" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📖 線上閱讀完整圖文規則書</a>
+            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=2.7" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載正式規則書（可列印保存）</a>
+          </div>
+        </div>
         <h3 style="color:var(--brass-bright);margin-top:0;">一、四色雙面問號上限（含真身 1 枚，異色不互通）</h3>
         <table class="rules-table">
           <tr><th>顏色系</th><th>部隊類型（固定編制上限）</th><th>問號上限（含真身）</th></tr>
@@ -3212,7 +3223,12 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂十四（三步驟行軍移動新規則：真假面嚴格分流・同格堆疊同走・雙腦電腦大踏步機動升級）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂十五（正式編撰 15 頁全彩圖解規則書與線上圖文閱讀版・網站全面接入閱讀與下載連結）</h3>
+        <ul>
+          <li><strong>全新 15 頁全彩精裝《赤水情報戰》正式規則書與圖解手冊</strong>：取用遊戲真實 375 格地形版圖、全套 16 款實體插畫標記與 22 位史實將領肖像，親繪 <b>8 張高解析戰術圖解</b>（四色雙面算子構造、實景地形與機場斷橋、三步驟行軍移動與抽兵拆堆、單格偵查修正階梯與實戰算例、同色清場與主動翻牌、非輪流主動權四種結尾、三區山地梯隊野戰板、全套標記圖鑑與斷橋搶修），並收錄全 22 位將領全彩肖像圖鑑、12 場戰役總覽與封底一頁隨身速查頁！</li>
+          <li><strong>網站全面接入「線上閱讀」與「一鍵下載」入口</strong>：無論於首頁劇本大廳、戰場頂部工具列或手機／桌機規則視窗，皆可直接一鍵開啟線上圖文規則書細讀，或直接下載 15 頁全彩正式規則書手冊離線閱讀與列印保存。</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第一版修訂十四（三步驟行軍移動新規則：真假面嚴格分流・同格堆疊同走・雙腦電腦大踏步機動升級）</h3>
         <ul>
           <li><strong>全面實裝全新三步驟【2. 行軍移動】規則與兩段式介面</strong>：① 先宣告本次移動的編隊；② 勾選欲啟動的單位（<strong>非問號面已翻開真身嚴禁與問號算子混同啟動</strong>：宣告明牌真身僅單獨移動該支真身；宣告問號編隊可自由勾選任意數量的同色問號，同格不必全選）；③ <strong>同格同時啟動的問號強制綁成堆疊一起移動</strong>（欲拆堆須只勾選部分走出去、其餘留原地），不同格則分別獨立移動，走完立即<strong>移交主動權</strong>！</li>
           <li><strong>徹底修正「電腦不愛移動」並全面升級雙腦機動戰術</strong>：改寫雙腦行軍決策與防原地僵持機制——嚴格遵守真假面分流與同格堆疊同走（實裝「抽兵拆堆金蟬脫殼」、「厚霧整疊推進」、「明牌突擊／撤離」與「佈霧後立即脫身機動」），大幅拉高目標推進、穿插包抄與反包圍機動權重，擺脫過去原地互掃互蓋的呆滯節奏，重現四渡赤水大踏步機動情報戰！</li>
@@ -3560,7 +3576,7 @@
       const exportPayload = {
         meta: {
           game: "赤水情報戰",
-          version: "2.6",
+          version: "2.7",
           exportedAt: new Date().toISOString(),
           scenarioNum: scNum,
           scenarioCode: scObj.code,

@@ -590,4 +590,39 @@ check("15. 全新三步驟行軍移動鐵律：嚴禁真身與問號混同啟動
   assert.strictEqual(mix2.ok, false, "宣告已翻開真身時嚴禁啟動任何問號算子！");
 });
 
+check("16. 線上圖文規則書、8 張專屬圖解素材、可下載手冊與網站閱讀／下載連結完整性與純繁中檢核", () => {
+  const rbHtmlPath = `${WEB}/rulebook.html`;
+  const rbPdfWeb = `${WEB}/docs/赤水情報戰_正式規則書與圖解手冊.pdf`;
+  const rbPdfArc = `/Users/robin/Documents/中國之命運/赤水情報戰/01_規則書與文件/赤水情報戰_正式規則書與圖解手冊.pdf`;
+  assert.ok(fs.existsSync(rbHtmlPath), "必須存在線上圖文規則書 rulebook.html");
+  assert.ok(fs.existsSync(rbPdfWeb) && fs.statSync(rbPdfWeb).size > 1_000_000, "必須存在網站可下載正式規則書手冊");
+  assert.ok(fs.existsSync(rbPdfArc) && fs.statSync(rbPdfArc).size > 1_000_000, "必須存在文件夾歸檔版正式規則書手冊");
+
+  const figs = [
+    "fig01_four_color_counters.png",
+    "fig02_terrain_and_rivers.png",
+    "fig03_three_step_movement.png",
+    "fig04_recon_worked_example.png",
+    "fig05_reserve_wipe_flip.png",
+    "fig06_initiative_four_endings.png",
+    "fig07_mountain_battle_board.png",
+    "fig08_markers_and_specials.png",
+  ];
+  for (const fn of figs) {
+    const fp = `${WEB}/assets/rulebook/${fn}`;
+    assert.ok(fs.existsSync(fp) && fs.statSync(fp).size > 50_000, `規則書圖解素材 ${fn} 必須存在且為高解析圖檔`);
+  }
+
+  const rbHtml = fs.readFileSync(rbHtmlPath, "utf8");
+  const rbVisible = rbHtml.replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ");
+  const badAbbr = rbVisible.match(/\b(?:AI|MP|VP|SP|SW|OC|OP|DRM|CRT|SI|VforI|IC|1d6|2d6|HQ|MCTS|LLM|API|JSON|PDF|HTML|vs)\b/g);
+  assert.strictEqual(badAbbr, null, `rulebook.html 不可出現任何英文縮寫，發現：${badAbbr}`);
+
+  const idxHtml = fs.readFileSync(`${WEB}/index.html`, "utf8");
+  const uiJs = fs.readFileSync(`${WEB}/ui.js`, "utf8");
+  assert.ok(idxHtml.includes("rulebook.html"), "index.html 必須包含線上閱讀圖文規則書連結");
+  assert.ok(idxHtml.includes("download=\"赤水情報戰_正式規則書與圖解手冊.pdf\""), "index.html 必須包含正式規則書下載連結");
+  assert.ok(uiJs.includes("rulebook.html") && uiJs.includes("download=\"赤水情報戰_正式規則書與圖解手冊.pdf\""), "ui.js 首頁大廳與規則視窗必須包含閱讀與下載連結");
+});
+
 console.log(`\n✅ 全部 ${passed} 項核心規則與語文紅線驗證全數通過！`);
