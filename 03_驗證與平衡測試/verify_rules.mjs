@@ -463,4 +463,64 @@ check("13. 分隊空白儲備欄（受本隊上限約束）、掃雷空白自由
   assert.ok(ENG.state.pendingInitiative && ENG.state.pendingInitiative.kind === "VforI", "完成歸隊選擇後應緊接進入爭權！");
 });
 
+check("14. 專屬「斷橋斷渡」標記資源存在、破壞橋渡（上限 4 處・封斷通行・對手奪權）與工兵搶修復渡", () => {
+  const brokenPng = `${WEB}/assets/markers/broken_bridge.png`;
+  assert.ok(fs.existsSync(brokenPng), "必須存在專屬斷橋插畫標記 assets/markers/broken_bridge.png");
+  assert.ok(fs.statSync(brokenPng).size > 5000, "broken_bridge.png 應為有效高解析圖檔");
+
+  // Scenario #01 starts with 3 broken Wujiang bridges -> room for 1 more before hitting 4-marker cap!
+  ENG.loadScenario(1, { mode: "hotseat", seed: 1414 });
+  assert.strictEqual(ENG.state.markers.burnedFerries.size, 3, "劇本 1 開局應有 3 處烏江斷橋");
+  const r4 = ENG.getUnit("TF-R4");
+  // Put R4 on 1506 (太平渡, adjacent to intact 1406-1506 太平渡) to test Chishui destruction + repair cleanly
+  r4.hex = "1506";
+  const cR4 = ENG.getRealCounterForUnit("TF-R4");
+  if (cR4) cR4.hex = "1506";
+  const ekTaiping = globalThis.INTEL_HELPERS.edgeKey("1406", "1506");
+  assert.ok(DATA.ferries[ekTaiping], "1406-1506 太平渡應為合法橋渡");
+  assert.strictEqual(ENG.canDestroyBridge("TF-R4", ekTaiping).ok, true, "尚未達 4 處上限時應可破壞相鄰完好橋渡");
+
+  const dRes = ENG.actionDestroyBridge("TF-R4", ekTaiping);
+  assert.strictEqual(dRes.ok, true, "破壞太平渡應成功");
+  assert.strictEqual(r4.revealed, true, "破壞橋渡必須主動亮出真身");
+  assert.strictEqual(ENG.state.markers.burnedFerries.has(ekTaiping), true, "太平渡應加入斷橋斷渡集合");
+  assert.strictEqual(ENG.state.markers.burnedFerries.size, 4, "全圖斷橋總數應達 4 處上限");
+  assert.ok(ENG.state.pendingInitiative && ENG.state.pendingInitiative.kind === "SI", "破壞橋渡結尾應觸發對手奪權");
+
+  // Movement across broken bridge MUST be blocked!
+  const stepChk = ENG.checkStepLegality("red", "1506", "1406");
+  assert.strictEqual(stepChk.ok, false, "遭破壞之斷橋斷渡必須禁止部隊跨越");
+
+  // 5th destruction MUST be blocked by 4-marker physical cap!
+  ENG.state.pendingInitiative = null;
+  ENG.state.initiative = "red";
+  const intactOthers = ENG.getAdjacentIntactBridges("1506");
+  if (intactOthers.length > 0) {
+    assert.strictEqual(ENG.canDestroyBridge("TF-R4", intactOthers[0].ek).ok, false, "已達 4 處實體上限不可再破壞第 5 處");
+  }
+
+  // Repair on Chishui River (target >= 6): force deterministic high roll to verify reopening!
+  const origRoll = ENG.roll2d6.bind(ENG);
+  ENG.roll2d6 = () => ({ red: 4, blue: 4, sum: 8 });
+  const repRes = ENG.actionRepairBridge("TF-R4", ekTaiping);
+  ENG.roll2d6 = origRoll;
+  assert.strictEqual(repRes.ok, true);
+  assert.strictEqual(repRes.repaired, true, "赤水河搶修擲出 8 ≥ 6 應搶通成功");
+  assert.strictEqual(ENG.state.markers.burnedFerries.has(ekTaiping), false, "搶修成功應移除斷橋斷渡標記");
+  assert.strictEqual(ENG.checkStepLegality("red", "1506", "1406").ok, true, "搶修通車後部隊應可再次通行");
+  assert.ok(ENG.state.pendingInitiative && ENG.state.pendingInitiative.kind === "SI", "搶修成功應觸發對手奪權");
+
+  // Repair failure on major river MUST handover initiative!
+  ENG.state.pendingInitiative = null;
+  ENG.state.initiative = "red";
+  const ekWujiang = globalThis.INTEL_HELPERS.edgeKey("1708", "1709");
+  r4.hex = "1708";
+  ENG.roll2d6 = () => ({ red: 2, blue: 3, sum: 5 });
+  const failRep = ENG.actionRepairBridge("TF-R4", ekWujiang);
+  ENG.roll2d6 = origRoll;
+  assert.strictEqual(failRep.ok, true);
+  assert.strictEqual(failRep.repaired, false, "烏江搶修擲出 5 < 8 應受阻失敗");
+  assert.strictEqual(ENG.state.initiative, "kmt", "工兵搶修失敗應直接移交主動權給對手");
+});
+
 console.log(`\n✅ 全部 ${passed} 項核心規則與語文紅線驗證全數通過！`);

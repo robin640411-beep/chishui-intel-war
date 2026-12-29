@@ -720,6 +720,8 @@
           hidesUsed: { red: 0, kmt: 0 },
           blanksRecalled: { red: 0, kmt: 0 },
           ownReveals: { red: 0, kmt: 0 },
+          bridgesDestroyed: { red: 0, kmt: 0 },
+          bridgesRepaired: { red: 0, kmt: 0 },
         },
         logs: [],
       };
@@ -1813,13 +1815,16 @@
         if (!targetEk && h) {
           for (const nb of h.nb || []) {
             const ek = edgeKey(u.hex, nb);
-            if (FERRIES[ek] && FERRIES[ek].breakout && !st.markers.boats.has(ek)) {
+            if (FERRIES[ek] && FERRIES[ek].breakout && !st.markers.boats.has(ek) && !st.markers.burnedFerries.has(ek)) {
               targetEk = ek;
               break;
             }
           }
         }
         if (!targetEk || !FERRIES[targetEk]) return { ok: false, msg: "所在格旁沒有待奪取之封江渡口。" };
+        if (st.markers.burnedFerries.has(targetEk)) {
+          return { ok: false, msg: "此處渡口已遭破壞斷絕，須先執行【工兵搶修斷橋／復渡】通車後方可奪船！" };
+        }
         const ferry = FERRIES[targetEk];
         this.revealRealUnit(u.id, "執行【奪取渡船】主動亮牌：");
         const roll = this.roll2d6();
@@ -1915,6 +1920,152 @@
         if (this.state.markers.pontoonBridges.has(ek)) out.push({ ek, fromHex: hexId, toHex: nb });
       }
       return out;
+    }
+
+    getAdjacentIntactBridges(hexId) {
+      const h = HEXES[hexId];
+      if (!h || !this.state) return [];
+      const out = [];
+      for (const nb of h.nb || []) {
+        const ek = edgeKey(hexId, nb);
+        if (FERRIES[ek] && !this.state.markers.burnedFerries.has(ek)) {
+          out.push({ ek, fromHex: hexId, toHex: nb, ferry: FERRIES[ek] });
+        }
+      }
+      return out;
+    }
+
+    getAdjacentBrokenBridges(hexId) {
+      const h = HEXES[hexId];
+      if (!h || !this.state) return [];
+      const out = [];
+      for (const nb of h.nb || []) {
+        const ek = edgeKey(hexId, nb);
+        if (FERRIES[ek] && this.state.markers.burnedFerries.has(ek)) {
+          out.push({ ek, fromHex: hexId, toHex: nb, ferry: FERRIES[ek] });
+        }
+      }
+      return out;
+    }
+
+    canDestroyBridge(unitId, ek) {
+      const st = this.state;
+      if (!st || st.ended || st.battle || st.pendingInitiative || st.pendingBlankReturn || st.moveDraft) {
+        return { ok: false, reason: "目前無法執行破壞橋樑／焚毀渡口。" };
+      }
+      const u = this.getUnit(unitId);
+      if (!u || u.side !== st.initiative || u.eliminated || u.completed) {
+        return { ok: false, reason: "找不到合法己方縱隊。" };
+      }
+      if (st.markers.burnedFerries.size >= 4) {
+        return { ok: false, reason: "全圖「斷橋斷渡」標記已達 4 處實體上限（須先搶通他處方能再破壞）。" };
+      }
+      const adj = this.getAdjacentIntactBridges(u.hex).find((x) => x.ek === ek);
+      if (!adj) return { ok: false, reason: "該處非相鄰之完好橋樑／渡口，或已遭破壞斷絕。" };
+      const oppSide = u.side === "red" ? "kmt" : "red";
+      const enemyRevealedHere = st.units.some(
+        (e) => e.side === oppSide && e.revealed && !e.eliminated && !e.completed && e.hex === u.hex
+      );
+      if (enemyRevealedHere) return { ok: false, reason: "同格尚有敵方明牌真實縱隊交鋒，無法安心破壞橋渡。" };
+      return { ok: true, ferry: adj.ferry, toHex: adj.toHex };
+    }
+
+    /**
+     * 史實破壞橋樑／焚毀渡口（全圖「斷橋斷渡」實體標記上限 4 處）：
+     *  - 須主動亮出真實縱隊、同步焚毀該處已奪渡船、放置「斷橋斷渡」標記徹底封斷通行；
+     *  - 結尾觸發對手【奪權】檢定（避免無代價連拆）。
+     */
+    actionDestroyBridge(unitId, ek) {
+      const chk = this.canDestroyBridge(unitId, ek);
+      if (!chk.ok) return { ok: false, msg: chk.reason };
+      const st = this.state;
+      const u = this.getUnit(unitId);
+      const ferry = chk.ferry;
+      this.revealRealUnit(u.id, "執行【破壞橋樑／焚毀渡口】主動亮牌：", false);
+      const hadBoats = st.markers.boats.has(ek);
+      if (hadBoats) st.markers.boats.delete(ek);
+      st.markers.burnedFerries.add(ek);
+      this.recordActionStat("destroy_bridge");
+      if (st.stats && st.stats.bridgesDestroyed) st.stats.bridgesDestroyed[u.side]++;
+      this.log(
+        "破壞橋渡",
+        u.side,
+        `🔥 <b>${u.name}</b> 於 <b>${ferry.name}（${ferry.river}）</b>破壞橋樑焚毀渡口，放置「斷橋斷渡」標記徹底封斷通行${
+          hadBoats ? "（並同步焚毀已奪渡船）" : ""
+        }（全圖斷橋 ${st.markers.burnedFerries.size}/4）！對手可發動奪權！`
+      );
+      this.promptInitiative("SI", `${ferry.name}遭破壞斷絕，對手可發動奪權`);
+      return { ok: true, ek, ferry };
+    }
+
+    canRepairBridge(unitId, ek) {
+      const st = this.state;
+      if (!st || st.ended || st.battle || st.pendingInitiative || st.pendingBlankReturn || st.moveDraft) {
+        return { ok: false, reason: "目前無法執行工兵搶修斷橋。" };
+      }
+      const u = this.getUnit(unitId);
+      if (!u || u.side !== st.initiative || u.eliminated || u.completed) {
+        return { ok: false, reason: "找不到合法己方縱隊。" };
+      }
+      const adj = this.getAdjacentBrokenBridges(u.hex).find((x) => x.ek === ek);
+      if (!adj) return { ok: false, reason: "所在格旁沒有已遭破壞之斷橋或斷渡。" };
+      const oppSide = u.side === "red" ? "kmt" : "red";
+      const enemyRevealedHere = st.units.some(
+        (e) => e.side === oppSide && e.revealed && !e.eliminated && !e.completed && e.hex === u.hex
+      );
+      if (enemyRevealedHere) return { ok: false, reason: "同格尚有敵方明牌真實縱隊交鋒，無法進行搶修工程。" };
+      const target = adj.ferry.river === "赤水河" || (u.leaders && u.leaders.includes("陳賡")) ? 6 : 8;
+      return { ok: true, ferry: adj.ferry, toHex: adj.toHex, target };
+    }
+
+    /**
+     * 工兵搶修斷橋／復渡（防戰局鎖死並重現反覆架橋）：
+     *  - 須亮牌擲兩顆六面骰（赤水河或陳賡指揮 ≥ 6；其餘六大江 ≥ 8）；
+     *  - 成功撤除「斷橋斷渡」標記恢復通行並由對手【奪權】；失敗則【移交主動權】。
+     */
+    actionRepairBridge(unitId, ek) {
+      const chk = this.canRepairBridge(unitId, ek);
+      if (!chk.ok) return { ok: false, msg: chk.reason };
+      const st = this.state;
+      const u = this.getUnit(unitId);
+      const ferry = chk.ferry;
+      const target = chk.target;
+      this.revealRealUnit(u.id, "執行【工兵搶修斷橋／復渡】主動亮牌：", false);
+      const roll = this.roll2d6();
+      this.checkDynamicWeatherFromPair(roll.red, roll.blue);
+      let dieNote = "";
+      if (st.leaderBuffs && st.leaderBuffs.dieTo6 && st.leaderBuffs.dieTo6[u.side]) {
+        st.leaderBuffs.dieTo6[u.side] = false;
+        if (roll.red <= roll.blue) roll.red = 6;
+        else roll.blue = 6;
+        roll.sum = roll.red + roll.blue;
+        dieNote = "［督戰改一骰為6］";
+      }
+      const diceHtml = renderDiceStripHtml([
+        { color: "red", value: roll.red },
+        { color: "blue", value: roll.blue },
+      ]);
+      this.recordActionStat("repair_bridge");
+      if (roll.sum >= target) {
+        st.markers.burnedFerries.delete(ek);
+        if (st.stats && st.stats.bridgesRepaired) st.stats.bridgesRepaired[u.side]++;
+        this.log(
+          "搶修斷橋",
+          u.side,
+          `🔧 <b>${u.name}</b> 工兵於 <b>${ferry.name}（${ferry.river}）</b>搶修斷橋${dieNote}擲 <b>${roll.sum} ≥ ${target}</b> ➔ 搶通成功，撤除「斷橋斷渡」標記恢復橋渡通行！對手可發動奪權！`,
+          diceHtml
+        );
+        this.promptInitiative("SI", `${ferry.name}搶修復渡後對手可發動奪權`);
+        return { ok: true, repaired: true, roll, target };
+      }
+      this.log(
+        "搶修受阻",
+        u.side,
+        `⛔ <b>${u.name}</b> 於 <b>${ferry.name}（${ferry.river}）</b>搶修斷橋${dieNote}擲 <b>${roll.sum} ＜ ${target}</b> ➔ 水急工艱尚未通車，<b>主動權移交對手</b>！`,
+        diceHtml
+      );
+      this.handoverInitiative("工兵搶修斷橋受阻，主動權移交對手");
+      return { ok: true, repaired: false, roll, target };
     }
 
     actionBuildPontoon(unitId, ek) {
@@ -4012,7 +4163,7 @@
         if (!targetEk && h) {
           for (const nb of h.nb || []) {
             const ek = edgeKey(u.hex, nb);
-            if (FERRIES[ek] && FERRIES[ek].breakout && !st.markers.boats.has(ek)) {
+            if (FERRIES[ek] && FERRIES[ek].breakout && !st.markers.boats.has(ek) && !st.markers.burnedFerries.has(ek)) {
               targetEk = ek;
               break;
             }
@@ -4020,6 +4171,9 @@
         }
         if (!targetEk || !FERRIES[targetEk]) {
           return { ok: false, msg: "陳賡所在格旁目前沒有待奪取之★封江渡口！" };
+        }
+        if (st.markers.burnedFerries.has(targetEk)) {
+          return { ok: false, msg: "此處渡口已遭破壞斷絕，請先執行【工兵搶修斷橋／復渡】通車（陳賡指揮僅須 6 以上）！" };
         }
         st.leaderUses[leaderName]--;
         this.revealRealUnit(u.id, "發動【陳賡・奇襲奪船】主動亮牌：", false);

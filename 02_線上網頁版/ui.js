@@ -118,6 +118,7 @@
       "assets/markers/militia.png?v=1.0",
       "assets/markers/fort.png?v=1.0",
       "assets/markers/boats.png?v=1.0",
+      "assets/markers/broken_bridge.png?v=1.0",
       "assets/markers/zhaxi.png?v=1.0",
       "assets/markers/scout_red.png?v=1.0",
       "assets/markers/scout_kmt.png?v=1.0",
@@ -537,9 +538,13 @@
     if (!st.zhaxiDone && HEXES["1206"] && st.units.some((u) => u.side === "red" && u.hasBaggage)) {
       drawMarkerTile(gObj, HEXES["1206"].x + 122, HEXES["1206"].y - 108, "zhaxi.png", 98, "1206");
     }
-    // Seized Boats (已奪渡船), Burned Ferries (斷渡紅叉), & Red Pontoon Bridges (工兵浮橋) along river edges!
+    // Seized Boats (已奪渡船), Burned Ferries (專屬「斷橋斷渡」插畫標記), & Red Pontoon Bridges (工兵浮橋) along river edges!
     const edgeMidpoint = (ek) => {
+      const f = DATA.ferries && DATA.ferries[ek];
       const [a, b] = String(ek).split("-");
+      if (f && Array.isArray(f.mid) && f.mid.length === 2) {
+        return { x: f.mid[0], y: f.mid[1], a };
+      }
       if (!HEXES[a] || !HEXES[b]) return null;
       return { x: (HEXES[a].x + HEXES[b].x) / 2, y: (HEXES[a].y + HEXES[b].y) / 2, a };
     };
@@ -549,12 +554,7 @@
     }
     for (const ek of st.markers.burnedFerries || []) {
       const m = edgeMidpoint(ek);
-      if (!m) continue;
-      const bg = svgEl("g");
-      bg.appendChild(svgEl("circle", { cx: m.x, cy: m.y, r: 44, fill: "rgba(32, 18, 14, 0.88)", stroke: "#ff5252", "stroke-width": 7 }));
-      bg.appendChild(svgEl("line", { x1: m.x - 24, y1: m.y - 24, x2: m.x + 24, y2: m.y + 24, stroke: "#ff4438", "stroke-width": 12, "stroke-linecap": "round" }));
-      bg.appendChild(svgEl("line", { x1: m.x + 24, y1: m.y - 24, x2: m.x - 24, y2: m.y + 24, stroke: "#ff4438", "stroke-width": 12, "stroke-linecap": "round" }));
-      gObj.appendChild(bg);
+      if (m) drawMarkerTile(gObj, m.x, m.y, "broken_bridge.png", 104, m.a);
     }
     for (const ek of st.markers.pontoonBridges || []) {
       const m = edgeMidpoint(ek);
@@ -1459,6 +1459,38 @@
       .filter(Boolean)
       .join("｜");
 
+    // Adjacent Bridges / Ferries / Pontoons status card
+    const adjBridgeRows = [];
+    for (const nb of h.nb || []) {
+      const ek = H.edgeKey(h.id, nb);
+      const ferry = DATA.ferries && DATA.ferries[ek];
+      if (ferry) {
+        const isBroken = st.markers.burnedFerries && st.markers.burnedFerries.has(ek);
+        const hasBoats = st.markers.boats && st.markers.boats.has(ek);
+        const statusHtml = isBroken
+          ? `<span style="color:#ff8a7a;font-weight:800;">🔥 斷橋斷渡（禁止通行・可於【3. 整編】工兵搶修）</span>`
+          : ferry.breakout
+          ? hasBoats
+            ? `<span style="color:#9ee39e;font-weight:700;">⛵ 已奪渡船（紅藍皆可 1 點通行）</span>`
+            : `<span style="color:#ffd884;">🚧 封江無船（紅軍須先奪船方能渡江）</span>`
+          : `<span style="color:#b6e3ff;">🌉 完好通車（跨河固定 1 點）</span>`;
+        adjBridgeRows.push(
+          `<div style="font-size:12.5px;margin-top:3px;">• <b>${ferry.name}</b>（${ferry.river}・通往 ${H.hexLabel(nb)}）：${statusHtml}</div>`
+        );
+      } else if (st.markers.pontoonBridges && st.markers.pontoonBridges.has(ek)) {
+        adjBridgeRows.push(
+          `<div style="font-size:12.5px;margin-top:3px;">• <b>紅軍工兵臨時浮橋</b>（通往 ${H.hexLabel(nb)}）：<span style="color:#ffd884;">🌉 跨河固定 1 點免擲單骰</span></div>`
+        );
+      }
+    }
+    const bridgesCardHtml =
+      adjBridgeRows.length > 0
+        ? `<div class="hex-card" style="border-color:rgba(228,180,87,0.5);">
+             <div style="font-weight:800;color:var(--brass-bright);margin-bottom:2px;">🌉 鄰接橋樑與渡口狀態</div>
+             ${adjBridgeRows.join("")}
+           </div>`
+        : "";
+
     // Airbase Garrison card (if this hex is one of the 5 historical KMT airbases)
     let airbaseCardHtml = "";
     if (h.air) {
@@ -1581,6 +1613,7 @@
         <div style="font-size:12.5px;color:var(--muted);">${terrainTags}</div>
         ${scoutsHere.length ? `<div style="margin-top:6px;font-size:12.5px;color:#ffd884;">哨站：${scoutsHere.join("、")}</div>` : ""}
       </div>
+      ${bridgesCardHtml}
       ${airbaseCardHtml}
       ${reconPreviewHtml}
       <div class="hex-card">
@@ -2127,7 +2160,12 @@
         const h = HEXES[u.hex];
         for (const nb of (h && h.nb) || []) {
           const ek = H.edgeKey(u.hex, nb);
-          if (DATA.ferries[ek] && DATA.ferries[ek].breakout && !ENG.state.markers.boats.has(ek)) {
+          if (
+            DATA.ferries[ek] &&
+            DATA.ferries[ek].breakout &&
+            !ENG.state.markers.boats.has(ek) &&
+            !ENG.state.markers.burnedFerries.has(ek)
+          ) {
             boatCandidates.push({ u, ek, name: DATA.ferries[ek].name });
           }
         }
@@ -2136,6 +2174,8 @@
 
     const pontoonBuildList = [];
     const pontoonBurnList = [];
+    const destroyBridgeList = [];
+    const repairBridgeList = [];
     const pillboxUnits = [];
     const recruitUnits = [];
     const burnBoatList = [];
@@ -2144,6 +2184,13 @@
         for (const adj of ENG.getAdjacentUnbridgedEdges(u.hex)) pontoonBuildList.push({ u, ...adj });
       }
       for (const adjP of ENG.getAdjacentPontoons(u.hex)) pontoonBurnList.push({ u, ...adjP });
+      for (const adjB of ENG.getAdjacentIntactBridges(u.hex)) {
+        if (ENG.canDestroyBridge(u.id, adjB.ek).ok) destroyBridgeList.push({ u, ...adjB });
+      }
+      for (const adjBrk of ENG.getAdjacentBrokenBridges(u.hex)) {
+        const chkR = ENG.canRepairBridge(u.id, adjBrk.ek);
+        if (chkR.ok) repairBridgeList.push({ u, ...adjBrk, target: chkR.target });
+      }
       if (side === "kmt" && ENG.canBuildPillbox(u.id).ok) pillboxUnits.push(u);
       if (ENG.canRecruitAtTown(u.id).ok) recruitUnits.push(u);
       if (side === "kmt" && ENG.state.scenario.structured.canKmtBurnBoats) {
@@ -2162,9 +2209,9 @@
     const canBurnBaggage09 = side === "red" && ENG.state.scenario.structured.canBurnBaggage && !ENG.state.burnBaggageDone;
 
     openModal(`
-      <div class="modal-hdr"><h2>✂ 3. 整編／會合（含浮橋、碉堡、擴紅、劇本增援）</h2><button class="btn-outline" id="mClose">關閉</button></div>
+      <div class="modal-hdr"><h2>✂ 3. 整編／會合（含斷橋搶修、浮橋、碉堡、擴紅、增援）</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
-        <p style="margin:0;color:var(--muted);">拆分或合併縱隊、築碉、架橋、擴紅整補與奪取渡船，均須主動翻開該真實縱隊。</p>
+        <p style="margin:0;color:var(--muted);">拆分或合併縱隊、破壞／搶修橋渡、築碉、架橋、擴紅整補與奪取渡船，均須主動翻開該真實縱隊。</p>
         ${
           zhaxiU
             ? `<button class="btn-crimson" id="btnReorgZhaxi">🚩 【扎西整編】令 ${zhaxiU.name} 於 1206 卸除輜重（＋2分）</button>`
@@ -2201,6 +2248,27 @@
                         `<button class="btn-brass btn-do-reinf" data-idx="${r.idx}">＋調用【${r.name}】${r.cubes ? `${r.cubes}塊 @${r.hex}` : ""}（−${
                           r.vpCost || 0
                         }分）</button>`
+                    )
+                    .join("")}
+                </div>
+              </div>`
+            : ""
+        }
+        ${
+          destroyBridgeList.length > 0 || repairBridgeList.length > 0
+            ? `<div class="hex-card" style="border-color:rgba(255,120,90,0.55);">
+                <div style="font-weight:800;color:var(--brass-bright);margin-bottom:6px;">🔥 破壞橋渡與工兵搶修（全圖斷橋斷渡標記 ${ENG.state.markers.burnedFerries.size}/4）</div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                  ${destroyBridgeList
+                    .map(
+                      (db) =>
+                        `<button class="btn-crimson btn-destroy-bridge" data-uid="${db.u.id}" data-ek="${db.ek}">🔥 【破壞橋渡】${db.u.name} 拆焚「${db.ferry.name}」（封斷通行・奪權）</button>`
+                    )
+                    .join("")}
+                  ${repairBridgeList
+                    .map(
+                      (rb) =>
+                        `<button class="btn-brass btn-repair-bridge" data-uid="${rb.u.id}" data-ek="${rb.ek}">🔧 【工兵搶修】${rb.u.name} 搶通「${rb.ferry.name}」（兩骰≥${rb.target}，成奪權／敗交權）</button>`
                     )
                     .join("")}
                 </div>
@@ -2312,6 +2380,22 @@
     document.querySelectorAll(".btn-do-reinf").forEach((b) => {
       b.onclick = () => {
         const r = ENG.actionDeployReinforcement(Number(b.getAttribute("data-idx")));
+        closeModal();
+        if (!r.ok && r.msg) showBanner(r.msg, true);
+        renderAll();
+      };
+    });
+    document.querySelectorAll(".btn-destroy-bridge").forEach((b) => {
+      b.onclick = () => {
+        const r = ENG.actionDestroyBridge(b.getAttribute("data-uid"), b.getAttribute("data-ek"));
+        closeModal();
+        if (!r.ok && r.msg) showBanner(r.msg, true);
+        renderAll();
+      };
+    });
+    document.querySelectorAll(".btn-repair-bridge").forEach((b) => {
+      b.onclick = () => {
+        const r = ENG.actionRepairBridge(b.getAttribute("data-uid"), b.getAttribute("data-ek"));
         closeModal();
         if (!r.ok && r.msg) showBanner(r.msg, true);
         renderAll();
@@ -2964,8 +3048,8 @@
         <table class="rules-table">
           <tr><th>結尾機制</th><th>擲骰與判定規則</th><th>失敗計數與迴避</th><th>主要觸發時機</th></tr>
           <tr><td><strong>保留主動權（保權）</strong></td><td><b>不擲骰</b>，原方直接繼續行動（100% 保權）</td><td>皆不變</td><td>隱匿佈霧、<b>9. 主動翻牌（翻真身留格／示牌收空白）</b>、偵查 <b>11+ 翻出敵真身</b>、空地首派偵察兵、增援成功、拆浮橋、多數將領特技</td></tr>
-          <tr><td><strong>移交主動權（直接交權）</strong></td><td><b>不擲骰、無條件換邊</b>（0% 保權）</td><td><b>失敗計數歸零</b>，不領迴避</td><td><b>行軍移動結束</b>、奪船檢定失敗、增援檢定未果、主動讓權</td></tr>
-          <tr><td><strong>奪取主動權（奪權）</strong></td><td><b>非主動方二選一</b>：<br/>① <b>放棄奪權</b>：不擲骰，改領 <b>＋1 迴避</b>，原方保權；<br/>② <b>發動奪權</b>：擲<b>兩顆六面骰＋失敗計數＋可耗迴避</b>，<b>≥ 9</b> 奪權成功，≤ 8 失敗（基礎保權率 <b>72.2%</b>）</td><td>成功歸零（阻截突圍再 <b>＋2 分</b>）；失敗 <b>計數 ＋1</b>；放棄不變且實拿 <b>＋1 迴避</b></td><td>偵查 <b>7～8（掛情報）</b>或 <b>≤ 6（撲空先＋1計數）</b>、偵察兵踩敵掛情報、空襲、亮牌宣告（要點／會合／任務／突圍）、奪船成功、扎西、架浮橋、築碉、城鎮擴紅整補</td></tr>
+          <tr><td><strong>移交主動權（直接交權）</strong></td><td><b>不擲骰、無條件換邊</b>（0% 保權）</td><td><b>失敗計數歸零</b>，不領迴避</td><td><b>行軍移動結束</b>、奪船檢定失敗、搶修斷橋失敗、增援檢定未果、主動讓權</td></tr>
+          <tr><td><strong>奪取主動權（奪權）</strong></td><td><b>非主動方二選一</b>：<br/>① <b>放棄奪權</b>：不擲骰，改領 <b>＋1 迴避</b>，原方保權；<br/>② <b>發動奪權</b>：擲<b>兩顆六面骰＋失敗計數＋可耗迴避</b>，<b>≥ 9</b> 奪權成功，≤ 8 失敗（基礎保權率 <b>72.2%</b>）</td><td>成功歸零（阻截突圍再 <b>＋2 分</b>）；失敗 <b>計數 ＋1</b>；放棄不變且實拿 <b>＋1 迴避</b></td><td>偵查 <b>7～8（掛情報）</b>或 <b>≤ 6（撲空先＋1計數）</b>、偵察兵踩敵掛情報、空襲、亮牌宣告（要點／會合／任務／突圍）、奪船成功、扎西、<b>破壞橋渡／搶修成功</b>、架浮橋、築碉、城鎮擴紅整補</td></tr>
           <tr><td><strong>爭奪主動權（爭權）</strong></td><td><b>強制雙方對擲，不可改領迴避！</b><br/>各擲<b>一顆六面骰</b>（非主動方加<b>失敗計數＋可耗迴避</b>），須<b>嚴格大於</b>原方始搶權，<b>平手原方保權</b>（基礎保權率 <b>58.3%</b>）</td><td>易主歸零；原方保權則 <b>計數 ＋1</b>；<b>無放棄領迴避選項</b></td><td><b>拆分縱隊、合併調撥</b>、偵查 <b>9～10</b>、偵查 <b>11+ 卻翻出空白疑兵</b>、黑游擊伏擊、山地野戰結束</td></tr>
         </table>
 
@@ -2990,7 +3074,8 @@
         <ul>
           <li><strong>22 位史實將領與總部督戰</strong>：每個縱隊皆配有專屬將領頭像、戰術修正與特殊能力（含周恩來、曾希聖、薛岳、蔣介石總部督戰），己方可於真身問號角標見頭像（敵方僅見問號不洩密）。</li>
           <li><strong>五大機場預設藍軍守軍（🟦🟦🟦／🟦🟦）與留駐癱瘓規則</strong>：三大省會機場（重慶、貴陽、昆明）格內預設駐守 <b>3 塊藍木塊</b>，川南兩座小城機場（瀘州、宜賓）預設駐守 <b>2 塊藍木塊</b>（明牌不可移動、首輪城防掩護 −1、不佔 8 支編制上限）。紅軍問號走進機場格不自動翻牌（可演「佯攻貴陽」）；欲控制癱瘓機場須亮出真身發動【5. 圍殲交戰】擊潰全部藍木塊守軍（並清除同格國軍真身），奪城首占獲 <b>＋3 勝利分</b>！<strong>須由紅軍明牌真身留駐該格</strong>，機場方持續停飛；一旦紅軍撤離或蓋回問號，機場即恢復起降。</li>
-          <li><strong>五大戰略保留規則與插畫標記</strong>：版圖完整呈現會合點、民團封鎖、國軍永久碉堡群（上限 6 處）、紅軍工兵臨時浮橋（上限 3 座）、扎西整編、已奪渡船、斷渡紅叉與插畫偵察兵；並完整保留城鎮擴紅／保安團整補、劇本增援（兩骰 ≥ 7）、黑游擊隊伏擊、二局每 3 輪重整、軍閥省外雙 1 保存實力、自然雙 1 濃霧停飛／雙 6 赤水山洪與奪權／爭權消耗迴避加值！</li>
+          <li><strong>史實「斷橋斷渡」專屬標記與破壞／搶修行動</strong>：還原 1935 年土城燒浮橋、吳奇偉砍烏江浮橋與金沙江焚船史實！雙方駐守完好橋樑／渡口之部隊可於【3. 整編／會合】亮出真身發動<strong>【破壞橋樑／焚毀渡口】</strong>（全圖「斷橋斷渡」標記上限 <b>4 處</b>，同步焚毀已奪渡船、禁止通行，結尾觸發對手<b>奪權</b>）；遭破壞之橋渡亦可由任一方相鄰部隊亮牌發動<strong>【工兵搶修斷橋／復渡】</strong>（擲兩顆六面骰：赤水河或陳賡指揮 <b>≥ 6</b>、其餘六大江 <b>≥ 8</b>；搶通成功撤除斷橋標記由對手<b>奪權</b>，失敗則<b>移交主動權</b>），絕不鎖死戰局！</li>
+          <li><strong>五大戰略保留規則與插畫標記</strong>：版圖完整呈現會合點、民團封鎖、國軍永久碉堡群（上限 6 處）、紅軍工兵臨時浮橋（上限 3 座）、扎西整編、已奪渡船、<b>斷橋斷渡（專屬火焚斷橋插畫標記，精準對齊橋渡座標）</b>與插畫偵察兵；並完整保留城鎮擴紅／保安團整補、劇本增援（兩骰 ≥ 7）、黑游擊隊伏擊、二局每 3 輪重整、軍閥省外雙 1 保存實力、自然雙 1 濃霧停飛／雙 6 赤水山洪與奪權／爭權消耗迴避加值！</li>
           <li><strong>四大進階三區山地野戰</strong>：完整保留🛡前衛遮蔽線、💣紅軍近戰穿插手榴彈突擊、💥致命重創（多損 1 塊且敵脫離 −2）、🎯標定射界（＋1）、★第 2 輪同格已暴露友軍馳援、慢速先動機動、山地掩護與遠區梯隊迴避局部撤離！</li>
         </ul>
       </div>
@@ -3002,7 +3087,12 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂十二（第九行動統一升級為【9. 主動翻牌】・全面完善快速模擬 1／30／50／100 局與完整過程匯出）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂十三（專屬「斷橋斷渡」插畫標記・史實破壞橋樑與工兵搶修行動）</h3>
+        <ul>
+          <li><strong>專屬「斷橋斷渡」高解析插畫標記精準落位</strong>：取代原本簡易紅叉圓圈，全新繪製與渡船、碉堡同規格之火焚斷橋算子標記（<code>斷橋斷渡／禁止通行</code>），並直接對齊地圖上每座橋樑與渡口之精確座標；點擊任一濱河六角格時，右側「格內算子」同步列出所有鄰接橋渡之即時狀態（完好通車／斷橋斷渡／已奪渡船／封江無船／工兵浮橋）。</li>
+          <li><strong>依四渡赤水史實新增【破壞橋渡】與【工兵搶修】一般行動</strong>：重現 1935 年土城燒浮橋、二三四渡反覆拆橋焚渡、吳奇偉砍斷烏江浮橋與金沙江焚船史實！雙方相鄰完好橋渡之縱隊皆可於【3. 整編／會合】主動亮牌<strong>破壞橋渡</strong>（全圖實體標記上限 <b>4 處</b>、同步焚毀已奪渡船、結尾觸發對手<b>奪權</b>）；遭破壞之橋渡亦可由雙方發動<strong>工兵搶修復渡</strong>（赤水河或陳賡指揮兩骰 <b>≥ 6</b>、六大江 <b>≥ 8</b>；成奪權、敗交權），兼顧斷橋戰術與防鎖死！雙腦電腦亦同步習得「過河斷橋阻追」、「焦土封渡」與「工兵搶修通道」戰術。</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第一版修訂十二（第九行動統一升級為【9. 主動翻牌】・全面完善快速模擬 1／30／50／100 局與完整過程匯出）</h3>
         <ul>
           <li><strong>第九行動升級為統一的【9. 主動翻牌（掀開算子）】</strong>：主動挑選地圖上任一枚己方問號公開翻面——<b>若是真身即明牌留駐原格</b>（可緊接圍殲、接管已清守軍機場或提供第 2 輪馳援）；<b>若是空白則向對手公開確認為空白後放入任一支同色未滿額存活編隊儲備</b>，兩種結果皆完全不觸發主動權檢定（保留主動權）！雙腦電腦亦已實裝「主動亮牌伏擊／主動亮牌控場」。</li>
           <li><strong>修正並全面升級「⚡ 快速模擬」</strong>：於大廳選取「⚡ 快速模擬」進入後直接開啟批次模擬控制台（不再停滯於靜止畫面），提供 <b>1 局／30 局／50 局／100 局</b> 非同步分批推演與即時進度條，逐局全程記錄每一步決策、戰術意圖、骰點戰報與終局盤面，完成後呈現完整簡易統計、單局過程檢視器，並支援一鍵匯出含全部過程之完整紀錄檔供深度分析！</li>
@@ -3340,7 +3430,7 @@
       const exportPayload = {
         meta: {
           game: "赤水情報戰",
-          version: "2.4",
+          version: "2.5",
           exportedAt: new Date().toISOString(),
           scenarioNum: scNum,
           scenarioCode: scObj.code,
@@ -3389,6 +3479,8 @@
         recruit: "城鎮擴紅整補",
         pillbox: "構築碉堡",
         pontoon: "架設浮橋",
+        destroy_bridge: "破壞橋渡",
+        repair_bridge: "搶修斷橋",
       };
       const topActsHtml = Object.entries(actionsTotal)
         .sort((a, b) => b[1] - a[1])

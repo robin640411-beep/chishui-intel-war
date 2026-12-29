@@ -836,7 +836,7 @@
             if (h) {
               for (const nb of h.nb || []) {
                 const ek = root.INTEL_HELPERS.edgeKey(u.hex, nb);
-                if (FERRIES[ek] && FERRIES[ek].breakout && !pub.markers.boats.has(ek)) {
+                if (FERRIES[ek] && FERRIES[ek].breakout && !pub.markers.boats.has(ek) && !pub.markers.burnedFerries.has(ek)) {
                   lockEk = ek;
                   break;
                 }
@@ -1421,6 +1421,104 @@
             });
           }
         }
+        // 6A-1b. 史實破壞橋樑／焚毀渡口（上限 4 處）＆ 工兵搶修斷橋／復渡（嚴格零作弊）
+        if (pub.scenarioNum !== 0) {
+          const scStBr = eng.state.scenario.structured;
+          const redObjHexes = [
+            ...(scStBr.breakoutHexes || []),
+            ...(scStBr.rvHexes || []).filter((h) => !pub.markers.rvClaimed.has(h)),
+            ...(scStBr.goalCities || []),
+          ];
+          const enemyPubHexes = [
+            ...pub.enemyCountersPublic.map((c) => c.hex),
+            ...pub.enemyUnitsPublic.filter((e) => e.revealed && !e.eliminated && !e.completed && e.hex).map((e) => e.hex),
+          ];
+          const minDistTo = (hx, arr) => {
+            let best = 99;
+            for (const t of arr) {
+              const d = root.INTEL_HELPERS.hexDistance(hx, t);
+              if (d < best) best = d;
+            }
+            return best;
+          };
+
+          // 破壞完好橋渡
+          if (pub.markers.burnedFerries.size < 4) {
+            for (const adjB of eng.getAdjacentIntactBridges(u.hex)) {
+              if (!eng.canDestroyBridge(u.id, adjB.ek).ok) continue;
+              const enDistToOther = minDistTo(adjB.toHex, enemyPubHexes);
+              const enDistHere = minDistTo(u.hex, enemyPubHexes);
+              const uDistRedObj = minDistTo(u.hex, redObjHexes);
+              const otherDistRedObj = minDistTo(adjB.toHex, redObjHexes);
+
+              if (side === "kmt") {
+                const isBreakoutWithBoats = adjB.ferry.breakout && pub.markers.boats.has(adjB.ek);
+                const isThreatenedBreakout = adjB.ferry.breakout && Math.min(enDistToOther, enDistHere) <= 2;
+                const blocksRedAdvance = enDistToOther <= 2 && uDistRedObj < otherDistRedObj;
+                if (isBreakoutWithBoats || isThreatenedBreakout || blocksRedAdvance) {
+                  const baseS = isBreakoutWithBoats ? 74 : isThreatenedBreakout ? 64 : 58;
+                  const s = baseS + (u.revealed ? 8 : 0);
+                  candidates.push({
+                    kind: "reorg",
+                    tacticTag: "焦土斷橋阻渡",
+                    score: s,
+                    actionName: "3. 整編／會合",
+                    choiceText: `【${u.name}】搶先破壞 ${adjB.ferry.name}（${adjB.ferry.river}）放置「斷橋斷渡」標記封鎖紅軍渡口！`,
+                    purposeText: isBreakoutWithBoats
+                      ? "徹底焚毀紅軍已奪渡船並破壞渡口，逼使紅軍改道或耗費行動重修！"
+                      : "趁紅軍逼近要衝之際先下手斷橋封江，切斷其突圍捷徑！",
+                    exec: () => eng.actionDestroyBridge(u.id, adjB.ek),
+                  });
+                }
+              } else {
+                // 紅軍：絕不自斷突圍渡口；僅當已跨至目標岸且敵追兵在對岸 ≤2 格時斷橋阻追！
+                const enemyChasingBehind = !adjB.ferry.breakout && enDistToOther <= 2 && uDistRedObj < otherDistRedObj;
+                if (enemyChasingBehind) {
+                  const s = 56 + (u.revealed ? 9 : 0);
+                  candidates.push({
+                    kind: "reorg",
+                    tacticTag: "過河斷橋阻追",
+                    score: s,
+                    actionName: "3. 整編／會合",
+                    choiceText: `【${u.name}】過河後果斷破壞身後 ${adjB.ferry.name}（${adjB.ferry.river}）放置「斷橋斷渡」標記截斷追兵！`,
+                    purposeText: "重現四渡赤水拆橋阻追戰法，將緊追在後的國軍主力隔絕於對岸！",
+                    exec: () => eng.actionDestroyBridge(u.id, adjB.ek),
+                  });
+                }
+              }
+            }
+          }
+
+          // 工兵搶修斷橋／復渡（當斷橋正好攔住己方前往主要戰略目標的最短路線時！）
+          const repairGoalList =
+            side === "red"
+              ? redObjHexes
+              : enemyPubHexes.length > 0
+              ? enemyPubHexes
+              : redObjHexes;
+          const uGoal = this.pickBestTargetForReal(pub, eng, side, u, repairGoalList);
+          for (const adjBrk of eng.getAdjacentBrokenBridges(u.hex)) {
+            const chkR = eng.canRepairBridge(u.id, adjBrk.ek);
+            if (!chkR.ok) continue;
+            const needBreakout = side === "red" && adjBrk.ferry.breakout;
+            const bringsCloser =
+              uGoal &&
+              root.INTEL_HELPERS.hexDistance(adjBrk.toHex, uGoal) < root.INTEL_HELPERS.hexDistance(u.hex, uGoal);
+            if (needBreakout || bringsCloser) {
+              const easyBonus = chkR.target <= 6 ? 6 : 0;
+              const s = (needBreakout ? 75 : 64) + easyBonus + (u.revealed ? 5 : 0);
+              candidates.push({
+                kind: "reorg",
+                tacticTag: "工兵搶修斷橋",
+                score: s,
+                actionName: "3. 整編／會合",
+                choiceText: `【${u.name}】動員工兵搶修 ${adjBrk.ferry.name}（${adjBrk.ferry.river}）斷橋（須兩骰 ≥ ${chkR.target}）！`,
+                purposeText: "搶通被毀橋渡以打通通往關鍵目標之最短動脈！",
+                exec: () => eng.actionRepairBridge(u.id, adjBrk.ek),
+              });
+            }
+          }
+        }
       }
       if (side === "red") {
         for (const u of myLiving) {
@@ -1438,7 +1536,7 @@
           const h = HEXES[u.hex];
           for (const nb of (h && h.nb) || []) {
             const ek = root.INTEL_HELPERS.edgeKey(u.hex, nb);
-            if (FERRIES[ek] && FERRIES[ek].breakout && !pub.markers.boats.has(ek)) {
+            if (FERRIES[ek] && FERRIES[ek].breakout && !pub.markers.boats.has(ek) && !pub.markers.burnedFerries.has(ek)) {
               candidates.push({
                 kind: "reorg",
                 tacticTag: "",
