@@ -58,13 +58,19 @@ for (const scNum of [1, 3, 6, 12]) {
     });
 
     ENG.state.initiative = viewer;
-    for (const core of ["tom", "base"]) {
+    for (const core of ["base", "tom", "tom2", "psych"]) {
       AI.setCore(viewer, core);
       const doc = AI.doctrineBySide[viewer];
       const cands = AI.enumerateCandidates(ENG, pub, viewer, doc, core);
       assert.ok(Array.isArray(cands) && cands.length > 0, `Sc#${scNum} ${viewer}/${core} must produce candidates`);
       checks++;
     }
+
+    // 3. Also verify 4-generation War Room Advisor consultation under strict Proxy trap!
+    const advRes = AI.consultAdvisors(ENG, viewer, ["base", "tom", "tom2", "psych"]);
+    assert.strictEqual(advRes.ok, true, `Sc#${scNum} ${viewer} consultAdvisors must succeed`);
+    assert.strictEqual(advRes.opinions.length, 4, `Sc#${scNum} ${viewer} consultAdvisors must return all 4 opinions`);
+    checks++;
 
     ENG.state.counters = origCounters;
     assert.strictEqual(cheatViolations, 0, "Zero cheat violations required!");

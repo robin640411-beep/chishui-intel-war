@@ -39,6 +39,11 @@
     specTimer: null,
     specSpeedMs: 1300,
     aiTimer: null,
+    advisorEnabled: false,
+    advisorCollapsed: false,
+    advisorSelected: { base: true, tom: true, tom2: true, psych: true },
+    advisorCacheKey: "",
+    advisorCacheResult: null,
     mobileTab: "map",
     seenLogSeq: 0,
     lastShownAnimSeq: 0,
@@ -345,12 +350,14 @@
         </div>
         <div class="lobby-hdr-tools">
           <button class="btn-tutorial" id="lobbyTutorialBtn">🎓 十步新手教學</button>
-          <a class="btn-brass" href="rulebook.html?v=4.3" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📖 線上閱讀完整規則書</a>
-          <a class="btn-brass" href="scenario_book.html?v=4.3" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📜 劇本書與將領圖鑑</a>
-          <a class="btn-brass" href="player_aid.html?v=4.3" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">🃏 玩家幫助卡與戰鬥圖</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=4.3" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載規則書</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf?v=4.3" download="赤水情報戰_正式劇本書與將領圖鑑.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載劇本書</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=4.3" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載幫助卡＆戰鬥圖</a>
+          <a class="btn-brass" href="beginner_guide.html?v=4.6" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">🎯 新手白箱攻略手冊</a>
+          <a class="btn-brass" href="rulebook.html?v=4.6" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📖 線上閱讀完整規則書</a>
+          <a class="btn-brass" href="scenario_book.html?v=4.6" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📜 劇本書與將領圖鑑</a>
+          <a class="btn-brass" href="player_aid.html?v=4.6" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">🃏 玩家幫助卡與戰鬥圖</a>
+          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%96%B0%E6%89%8B%E6%95%99%E5%AD%B8%E8%88%87%E7%99%BD%E7%AE%B1%E6%94%BB%E7%95%A5%E6%89%8B%E5%86%8A.pdf?v=4.6" download="赤水情報戰_新手教學與白箱攻略手冊.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載新手攻略</a>
+          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=4.6" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載規則書</a>
+          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf?v=4.6" download="赤水情報戰_正式劇本書與將領圖鑑.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載劇本書</a>
+          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=4.6" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載幫助卡＆戰鬥圖</a>
           <button class="btn-outline" id="lobbyRulesBtn">🔎 規則速查表</button>
           <button class="btn-outline" id="lobbyChangelogBtn">📋 版本更新說明</button>
           ${ENG.state ? `<button class="btn-brass" id="lobbyResumeBtn">↩ 回到目前戰局</button>` : ""}
@@ -396,6 +403,8 @@
     UI.actionMode = null;
     UI.relocateScoutFrom = null;
     UI.lobbyOpen = false;
+    UI.advisorCacheKey = "";
+    UI.advisorCacheResult = null;
 
     let mode = "solitaire";
     let playerSide = "red";
@@ -2832,6 +2841,262 @@
     }
   }
 
+  // ==================== FOUR-GENERATION WAR ROOM ADVISOR UI ====================
+
+  function getActiveAdvisorIds() {
+    const order = ["base", "tom", "tom2", "psych"];
+    return order.filter((id) => UI.advisorSelected[id]);
+  }
+
+  function invalidateAdvisorCache() {
+    UI.advisorCacheKey = "";
+    UI.advisorCacheResult = null;
+  }
+
+  function syncAdvisorToggleButtons() {
+    const btnDesk = $("btnToggleAdvisor");
+    if (btnDesk) {
+      btnDesk.textContent = UI.advisorEnabled ? "🎖 參謀團：開" : "🎖 參謀團：關";
+      btnDesk.className = UI.advisorEnabled ? "btn-brass" : "btn-outline";
+    }
+    const btnMob = $("btnMobileAdvisor");
+    if (btnMob) {
+      btnMob.textContent = UI.advisorEnabled ? "🎖參謀開" : "🎖參謀";
+    }
+  }
+
+  function getHumanAdvisorSide(st) {
+    if (!st || st.ended || st.mode === "spectator" || st.mode === "fast") return null;
+    if (st.mode === "hotseat") {
+      if (st.hotseatCurtain) return null;
+      if (st.pendingBlankReturn) return st.pendingBlankReturn.ownerSide;
+      if (st.pendingInitiative) {
+        return st.pendingInitiative.kind === "VforI"
+          ? st.pendingInitiative.activeSide === "red"
+            ? "kmt"
+            : "red"
+          : st.pendingInitiative.deciderSide;
+      }
+      if (st.battle) return st.battle.phase === "fire" ? "red" : st.hotseatViewer || st.initiative;
+      return st.initiative;
+    }
+    return st.playerSide || "red";
+  }
+
+  function getAdvisorConsultation(st, targetSide) {
+    const ids = getActiveAdvisorIds();
+    const key = [
+      st.scenarioNum,
+      st.actionCount,
+      st.initiative,
+      targetSide,
+      st.moveDraft ? "draft" : "no",
+      st.pendingBlankReturn ? `br:${st.pendingBlankReturn.color}` : "no",
+      st.pendingInitiative ? `pi:${st.pendingInitiative.kind}:${st.pendingInitiative.deciderSide}` : "no",
+      st.battle ? `bt:${st.battle.round}:${st.battle.phase}:${st.battle.redEchelons.map((e) => e.cubes).join(",")}` : "no",
+      st.failureCount,
+      ids.join(","),
+    ].join("|");
+    if (UI.advisorCacheKey === key && UI.advisorCacheResult) return UI.advisorCacheResult;
+    const res = AI.consultAdvisors(ENG, targetSide, ids);
+    UI.advisorCacheKey = key;
+    UI.advisorCacheResult = res;
+    return res;
+  }
+
+  function buildAdvisorInnerHtml(result, compact = false) {
+    const catalog = AI.getAdvisorCatalog();
+    const checksHtml = catalog
+      .map((c) => {
+        const chk = Boolean(UI.advisorSelected[c.id]);
+        return `<label class="adv-chk${chk ? " checked" : ""}" style="border-left:3px solid ${c.color};">
+          <input type="checkbox" data-adv-chk="${c.id}" ${chk ? "checked" : ""} />
+          <span>${c.shortName}</span>
+        </label>`;
+      })
+      .join("");
+
+    const cons = result.consensus || { level: "none", text: "" };
+    const cardsHtml =
+      result.opinions && result.opinions.length > 0
+        ? result.opinions
+            .map((op, idx) => {
+              const reasonsHtml =
+                op.reasons && op.reasons.length > 0
+                  ? `<div class="adv-meta"><b>白箱主因：</b>${op.reasons.join("、")}</div>`
+                  : "";
+              const predHtml = op.predictionText ? `<div class="adv-pred">🔮 ${op.predictionText}</div>` : "";
+              const runnerHtml =
+                !compact && op.runnerUpText ? `<div class="adv-meta">次選備案：${op.runnerUpText}</div>` : "";
+              const focusBtn = op.targetHex
+                ? `<button class="btn-outline" data-adv-focus="${op.targetHex}">📍 聚焦 ${H.hexLabel(op.targetHex)}</button>`
+                : "";
+              const adoptBtn = op.canAdopt
+                ? `<button class="btn-brass" data-adv-adopt="${idx}">▶ 直接採納執行</button>`
+                : "";
+              return `
+                <div class="adv-card" style="border-left-color:${op.color};">
+                  <div class="adv-card-top">
+                    <div>
+                      <span class="adv-name">${op.fullName}</span>
+                      <span class="adv-badge">${op.badge}</span>
+                    </div>
+                    <span class="adv-conf">把握 ${op.confidencePct}%</span>
+                  </div>
+                  <div class="adv-choice"><b>【${op.actionName}】</b>${op.choiceText}</div>
+                  ${reasonsHtml}
+                  ${predHtml}
+                  ${runnerHtml}
+                  ${focusBtn || adoptBtn ? `<div class="adv-card-btns">${focusBtn}${adoptBtn}</div>` : ""}
+                </div>
+              `;
+            })
+            .join("")
+        : "";
+
+    return `
+      <div class="adv-checks">
+        <span style="font-size:11.5px;color:var(--muted);font-weight:700;">勾選參謀：</span>
+        ${checksHtml}
+      </div>
+      <div class="adv-consensus lvl-${cons.level}">${cons.text}</div>
+      ${cardsHtml ? `<div class="adv-cards">${cardsHtml}</div>` : ""}
+    `;
+  }
+
+  function bindAdvisorEvents(container, result, opts = {}) {
+    if (!container) return;
+    container.querySelectorAll("[data-adv-chk]").forEach((inp) => {
+      inp.onchange = () => {
+        const id = inp.getAttribute("data-adv-chk");
+        UI.advisorSelected[id] = inp.checked;
+        invalidateAdvisorCache();
+        if (opts.onRefresh) opts.onRefresh();
+        else renderAll();
+      };
+    });
+    container.querySelectorAll("[data-adv-focus]").forEach((btn) => {
+      btn.onclick = () => {
+        const hx = btn.getAttribute("data-adv-focus");
+        if (hx) {
+          UI.selectedHexId = hx;
+          focusHex(hx);
+          renderHexInspector(ENG.state);
+          renderBoardSvg(ENG.state);
+        }
+      };
+    });
+    container.querySelectorAll("[data-adv-adopt]").forEach((btn) => {
+      btn.onclick = () => {
+        const idx = Number(btn.getAttribute("data-adv-adopt"));
+        const op = result.opinions && result.opinions[idx];
+        if (!op) return;
+        invalidateAdvisorCache();
+        if (opts.onAdoptBattle && op.phase === "battle" && op.battleAct) {
+          opts.onAdoptBattle(op);
+          return;
+        }
+        if (typeof op.exec === "function") {
+          if (opts.closeModalFirst) closeModal();
+          const r = op.exec();
+          if (r && r.ok === false && r.msg) {
+            showBanner(r.msg, true);
+          } else {
+            showBanner(`🎖 已採納【${op.fullName}】方案：${op.actionName}！`);
+          }
+          renderAll();
+        }
+      };
+    });
+  }
+
+  function renderAdvisorHud(st) {
+    syncAdvisorToggleButtons();
+    const el = $("advisorHud");
+    if (!el) return;
+    const blockingModalOpen = Boolean(
+      st && ((st.pendingBlankReturn && isHumanTurn(st)) || (st.battle && isHumanTurn(st)) || (st.pendingInitiative && isHumanTurn(st)))
+    );
+    if (!UI.advisorEnabled || !st || st.ended || st.mode === "spectator" || st.mode === "fast" || UI.lobbyOpen || blockingModalOpen) {
+      el.classList.add("hidden");
+      return;
+    }
+    const side = getHumanAdvisorSide(st);
+    if (!side) {
+      el.classList.add("hidden");
+      return;
+    }
+    const result = getAdvisorConsultation(st, side);
+    const sideZh = side === "red" ? "🔴 紅方作戰室" : "🔵 藍方作戰室";
+    el.classList.remove("hidden");
+    el.classList.toggle("adv-collapsed", UI.advisorCollapsed);
+    el.innerHTML = `
+      <div class="adv-hdr">
+        <div class="adv-title">🎖 四代參謀團｜${sideZh}</div>
+        <div class="adv-hdr-btns">
+          <button class="btn-mini" id="btnAdvRefresh" title="重新彙整參謀意見">🔄 刷新</button>
+          <button class="btn-mini" id="btnAdvCollapse">${UI.advisorCollapsed ? "展開獻策" : "收合"}</button>
+          <button class="btn-mini" id="btnAdvClose" title="關閉參謀團功能">✕ 關閉</button>
+        </div>
+      </div>
+      <div class="adv-body">
+        ${buildAdvisorInnerHtml(result, false)}
+        <div style="font-size:11px;color:var(--muted);text-align:right;">🔒 嚴格零作弊：僅依您方目前公開盤面獻策，絕不窺視敵底牌</div>
+      </div>
+    `;
+    $("btnAdvRefresh").onclick = () => {
+      invalidateAdvisorCache();
+      renderAdvisorHud(ENG.state);
+    };
+    $("btnAdvCollapse").onclick = () => {
+      UI.advisorCollapsed = !UI.advisorCollapsed;
+      renderAdvisorHud(ENG.state);
+    };
+    $("btnAdvClose").onclick = () => {
+      UI.advisorEnabled = false;
+      renderAdvisorHud(ENG.state);
+    };
+    bindAdvisorEvents(el, result, { onRefresh: () => renderAdvisorHud(ENG.state) });
+  }
+
+  function mountModalAdvisor(st, targetSide, opts = {}) {
+    const wrap = $("modalAdvisorWrap");
+    if (!wrap) return;
+    if (!UI.advisorEnabled) {
+      wrap.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:12.5px;color:var(--muted);">🎖 需要四代參謀團分析此處決策嗎？（嚴格零作弊，僅讀我方公開視角）</span>
+          <button class="btn-outline" id="btnModalAdvOpen" style="padding:5px 11px;font-size:12.5px;">🎖 開啟四代參謀團</button>
+        </div>
+      `;
+      $("btnModalAdvOpen").onclick = () => {
+        UI.advisorEnabled = true;
+        syncAdvisorToggleButtons();
+        invalidateAdvisorCache();
+        mountModalAdvisor(ENG.state, targetSide, opts);
+      };
+      return;
+    }
+    const result = getAdvisorConsultation(st, targetSide);
+    wrap.innerHTML = `
+      <div class="adv-hdr" style="margin-bottom:6px;">
+        <div class="adv-title">🎖 四代參謀團即時獻策（${targetSide === "red" ? "紅方視角" : "藍方視角"}）</div>
+        <button class="btn-mini" id="btnModalAdvClose">✕ 關閉參謀團</button>
+      </div>
+      ${buildAdvisorInnerHtml(result, true)}
+    `;
+    $("btnModalAdvClose").onclick = () => {
+      UI.advisorEnabled = false;
+      syncAdvisorToggleButtons();
+      mountModalAdvisor(ENG.state, targetSide, opts);
+    };
+    bindAdvisorEvents(wrap, result, {
+      closeModalFirst: opts.closeModalFirst,
+      onAdoptBattle: opts.onAdoptBattle,
+      onRefresh: () => mountModalAdvisor(ENG.state, targetSide, opts),
+    });
+  }
+
   function renderBlankReturnModal(st) {
     const p = st.pendingBlankReturn;
     if (!p) return;
@@ -2850,6 +3115,7 @@
             </button>`;
           })
           .join("")}
+        <div id="modalAdvisorWrap" class="modal-advisor-wrap"></div>
       </div>
     `);
     document.querySelectorAll(".btn-pick-blank-ret").forEach((b) => {
@@ -2859,6 +3125,7 @@
         renderAll();
       };
     });
+    mountModalAdvisor(st, p.ownerSide, { closeModalFirst: true });
   }
 
   function renderBattleModal(st) {
@@ -2967,6 +3234,7 @@
         <div class="hex-card" style="max-height:160px;overflow-y:auto;">
           ${b.roundLog.map((l) => `<div style="margin-bottom:4px;">${l}</div>`).join("")}
         </div>
+        <div id="modalAdvisorWrap" class="modal-advisor-wrap"></div>
       </div>
     `);
 
@@ -3032,6 +3300,27 @@
         };
       }
     }
+    const advBattleSide = st.mode === "hotseat" ? (b.phase === "fire" ? "red" : st.initiative) : st.playerSide;
+    mountModalAdvisor(st, advBattleSide, {
+      onAdoptBattle: (op) => {
+        const btnMap = {
+          fire_ca: "btnBattleFireAssault",
+          fire_std: "btnBattleFire",
+          man_close: "btnManClose",
+          man_hold: "btnManHold",
+          man_cover: "btnManHoldCover",
+          man_far: "btnManFar",
+          brk_cont: "btnBrkContinue",
+          brk_roll: "btnBrkRoll",
+          brk_evade: "btnBrkEvade",
+        };
+        const targetBtn = $(btnMap[op.battleAct]);
+        if (targetBtn) {
+          showBanner(`🎖 已採納【${op.fullName}】野戰建議：${op.groupLabel}！`);
+          targetBtn.click();
+        }
+      },
+    });
   }
 
   function renderInitiativeModal(st) {
@@ -3053,6 +3342,7 @@
                 : ""
             }
           </div>
+          <div id="modalAdvisorWrap" class="modal-advisor-wrap"></div>
         </div>
       `);
       $("btnDoVforI").onclick = () => {
@@ -3066,6 +3356,12 @@
           ENG.resolveVforI({ spendEvasive: true });
           renderAll();
         };
+      }
+      if (st.mode === "hotseat" || inactiveSide === st.playerSide) {
+        mountModalAdvisor(st, inactiveSide, { closeModalFirst: true });
+      } else {
+        const w = $("modalAdvisorWrap");
+        if (w) w.style.display = "none";
       }
     } else {
       const decZh = p.deciderSide === "red" ? "紅方" : "藍方";
@@ -3091,6 +3387,7 @@
             ${canLinSI ? `<button class="btn-crimson" id="btnDoSILin" style="padding:12px 22px;font-size:15px;border-color:#ffe082;">★ 林彪【神速先鋒】自動奪權成功＋迴避！</button>` : ""}
             ${canDie6SI ? `<button class="btn-blue" id="btnDoSIDie6" style="padding:12px 22px;font-size:15px;">★ ${die6Leader}【${die6Skill}】奪權改一骰為 6！</button>` : ""}
           </div>
+          <div id="modalAdvisorWrap" class="modal-advisor-wrap"></div>
         </div>
       `);
       $("btnDoSIRoll").onclick = () => {
@@ -3124,6 +3421,7 @@
           renderAll();
         };
       }
+      mountModalAdvisor(st, p.deciderSide, { closeModalFirst: true });
     }
   }
 
@@ -3190,15 +3488,17 @@
       <div class="modal-body">
         <div class="hex-card" style="border-color:var(--brass);background:rgba(244,210,139,0.12);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px;">
           <div style="font-size:13.5px;color:var(--ink);">
-            <b>📚 34 頁正式規則書（16 張圖例）</b>＋<b>📜 33 頁劇本書與將領圖鑑（13 張開局佈防圖）</b>＋<b>🃏 四頁橫式幫助卡與實體戰鬥圖</b>
+            <b>🎯 19 頁新手白箱攻略手冊（9 張實戰數據圖例）</b>＋<b>📚 34 頁正式規則書（16 張圖例）</b>＋<b>📜 33 頁劇本書與將領圖鑑（13 張開局佈防圖）</b>＋<b>🃏 四頁橫式幫助卡與實體戰鬥圖</b>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <a class="btn-brass" href="rulebook.html?v=4.3" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📖 線上閱讀完整規則書</a>
-            <a class="btn-brass" href="scenario_book.html?v=4.3" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📜 線上閱讀劇本書＆將領</a>
-            <a class="btn-brass" href="player_aid.html?v=4.3" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">🃏 線上檢視幫助卡＆戰鬥圖</a>
-            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=4.3" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載規則書</a>
-            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf?v=4.3" download="赤水情報戰_正式劇本書與將領圖鑑.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載劇本書</a>
-            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=4.3" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載幫助卡＆戰鬥圖</a>
+            <a class="btn-brass" href="beginner_guide.html?v=4.6" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">🎯 線上閱讀新手白箱攻略</a>
+            <a class="btn-brass" href="rulebook.html?v=4.6" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📖 線上閱讀完整規則書</a>
+            <a class="btn-brass" href="scenario_book.html?v=4.6" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📜 線上閱讀劇本書＆將領</a>
+            <a class="btn-brass" href="player_aid.html?v=4.6" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">🃏 線上檢視幫助卡＆戰鬥圖</a>
+            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%96%B0%E6%89%8B%E6%95%99%E5%AD%B8%E8%88%87%E7%99%BD%E7%AE%B1%E6%94%BB%E7%95%A5%E6%89%8B%E5%86%8A.pdf?v=4.6" download="赤水情報戰_新手教學與白箱攻略手冊.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載新手攻略</a>
+            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=4.6" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載規則書</a>
+            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf?v=4.6" download="赤水情報戰_正式劇本書與將領圖鑑.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載劇本書</a>
+            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=4.6" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載幫助卡＆戰鬥圖</a>
           </div>
         </div>
         <h3 style="color:var(--brass-bright);margin-top:0;">一、四色雙面問號上限（含真身 1 枚，異色不互通）</h3>
@@ -3256,7 +3556,22 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第二版修訂二（網頁版全面換裝「千二局白箱心智預判雙腦」・保留跳脫思維變招與即時透明白箱解說）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第二版修訂五（全新實戰功能【🎖 四代參謀團作戰室】・隨時開關、自由勾選四代參謀即時獻策與一鍵採納）</h3>
+        <ul>
+          <li><strong>隨時呼叫「🎖 四代參謀團」即時獻策</strong>：對局中點按頂欄（或手機地圖區）「🎖 參謀團」即可隨時開啟或關閉作戰室面板；涵蓋<b>主行動、奪權／爭權、空白歸隊與三區山地野戰</b>四大決策時刻，嚴格只讀您方公開盤面（零作弊、不洩敵底牌）！</li>
+          <li><strong>預設四代全勾選・共識診斷＋聚焦＋一鍵採納</strong>：預設同時聽取<b>一代直覺、二代讀心、三代陽謀與四代以真亂假</b>四位參謀的獨立意見，玩家可隨時自由勾選或取消任一位參謀；頂部即時顯示參謀團高度共識或路線激辯分歧，每張獻策卡均提供白箱主因、讀心預判、<b>📍 地圖聚焦目標格</b>與<b>▶ 一鍵直接採納執行</b>！</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第二版修訂四（全面升級「四代四千八百局白箱總參謀」・解鎖三代反反陽謀與四代「以真亂假」心理戰・十九頁手冊同步擴充）</h3>
+        <ul>
+          <li><strong>「🧠 雙腦核心」擴充至四代獨立白箱大腦自由混搭</strong>：現可為紅藍兩側獨立切換<b>【一代直覺白箱（56 維）】</b>、<b>【二代一階讀心（64 維）】</b>、<b>【三代反反陽謀（70 維二階遞迴・跨代錦標賽雙稱王）】</b>與預設<b>【四代以真亂假（76 維認知心理欺敵・零和局銳利攻防）】</b>，觀戰解說同步即時播報二階反推與「逆向空城／真假聯動／金蟬脫殼」白箱主因！</li>
+          <li><strong>《新手實戰教學與白箱攻略手冊》升級至十九頁九張全彩圖例</strong>：新增第九章與「圖例九」，完整收錄 4,800 局跨四代演化、960 局跨四代凍結總錦標賽勝率矩陣，以及人類「以真亂假」四大招實戰裁判與「以正合、以奇勝」終極口訣！</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第二版修訂三（全新編纂 17 頁《新手實戰教學與白箱心理博弈手冊》・收錄 2,400 局數據剖析、換邊讀心心理戰與 8 張全彩圖例）</h3>
+        <ul>
+          <li><strong>彙整兩千四百局白箱神經網路實戰紀錄</strong>：綜合一代直覺白箱 1,200 局與二代換邊心智預判 1,200 局（累計 93,277 次行動、4,376 場三區野戰、9,667 次偵查、641 位名將陣亡與 22,665 次即時預判檢驗），提煉出五大普世致勝金律、四大新手假聰明禁忌、65.8% 空白誘餌心理學、換邊讀心與反預判四步博弈、毛蔣雙統帥斬首護駕大翻盤、免骰連打節奏公式、山地野戰紅藍操盤法與十二關循序通關路線圖！</li>
+          <li><strong>親繪八張高解析全彩數據與實景版圖圖例</strong>：全手冊採純繁體中文護眼大字排版，同步提供響應式線上圖文版、17 頁可列印手冊與純文字存檔，並全面串接至首頁大廳、戰場頂欄與規則速查視窗！</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第二版修訂二（網頁版全面換裝「千二局白箱心智預判雙腦」・保留跳脫思維變招與即時透明白箱解說）</h3>
         <ul>
           <li><strong>全面汰換舊手寫腳本，換裝零人工偏見之白箱神經網路雙腦</strong>：紅藍雙方電腦預設直接搭載由全零白紙歷經 1,200 局實戰演化的<strong>【心智預判白箱】</strong>（64 維主戰略＋19 維奪爭權＋6 維空白歸隊＋16 維山地野戰，紅腦掛載前世藍腦經驗預判藍方、藍腦掛載前世紅腦經驗預判紅方），並保有<strong>【直覺白箱】</strong>（56 維無預判基準）供雙邊自由切換混搭！</li>
           <li><strong>三檔思維彈性，拒絕死板背譜</strong>：預設採用<strong>【靈活奇謀】</strong>風格（凍結實戰橫跨十二劇本達 50% 紅勝對 47% 藍勝、九成七自然決勝），既具備千二局老練判斷又保留適度「跳脫思維變招」，另可隨時切換「沉穩精算」或「大膽變招」。</li>
@@ -3396,10 +3711,12 @@
       return `
         <div class="hex-card" style="display:flex;flex-direction:column;gap:8px;">
           <div style="font-weight:800;font-size:14.5px;color:var(--brass-bright);">${emoji} ${title}（目前：${AI.getCoreLabel(side)}）</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <span style="font-size:12.5px;color:var(--muted);min-width:68px;">大腦核心：</span>
-            <button class="${curCore === "tom" ? "btn-brass" : "btn-outline"}" data-ai-side="${side}" data-ai-core="tom">心智預判白箱（預設・64維換邊讀心）</button>
-            <button class="${curCore === "base" ? "btn-brass" : "btn-outline"}" data-ai-side="${side}" data-ai-core="base">直覺白箱（56維無預判）</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <span style="font-size:12.5px;color:var(--muted);min-width:68px;">大腦世代：</span>
+            <button class="${curCore === "psych" ? "btn-brass" : "btn-outline"}" data-ai-side="${side}" data-ai-core="psych">四代以真亂假（預設・76維心理戰）</button>
+            <button class="${curCore === "tom2" ? "btn-brass" : "btn-outline"}" data-ai-side="${side}" data-ai-core="tom2">三代反反陽謀（70維二階稱王）</button>
+            <button class="${curCore === "tom" ? "btn-brass" : "btn-outline"}" data-ai-side="${side}" data-ai-core="tom">二代一階讀心（64維換邊讀心）</button>
+            <button class="${curCore === "base" ? "btn-brass" : "btn-outline"}" data-ai-side="${side}" data-ai-core="base">一代直覺白箱（56維無預判）</button>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <span style="font-size:12.5px;color:var(--muted);min-width:68px;">思維彈性：</span>
@@ -3408,7 +3725,7 @@
             <button class="${curStyle === "bold" ? "btn-brass" : "btn-outline"}" data-ai-side="${side}" data-ai-style="bold">大膽變招（跳脫思維）</button>
           </div>
           <div style="font-size:12px;color:var(--muted);border-top:1px solid rgba(255,255,255,0.08);padding-top:6px;">
-            <div style="margin-bottom:3px;color:var(--ink-dim);">🔍 白箱權重透視（全零白紙歷練 ${sum.gamesLearned} 局習得・${sum.dimMain} 維主戰略）：</div>
+            <div style="margin-bottom:3px;color:var(--ink-dim);">🔍 白箱權重透視（${sum.coreDesc}・歷練 ${sum.gamesLearned} 局・${sum.dimMain} 維主戰略）：</div>
             <div><b style="color:#9ee6b0;">偏好鐵律：</b>${sum.topPositive.map((it) => fmtW(it, true)).join("")}</div>
             <div style="margin-top:3px;"><b style="color:#f5a3a1;">迴避鐵律：</b>${sum.topNegative.map((it) => fmtW(it, false)).join("")}</div>
           </div>
@@ -3417,10 +3734,10 @@
     };
 
     openModal(`
-      <div class="modal-hdr"><h2>🧠 千二局白箱神經網路・雙腦心智預判核心</h2><button class="btn-outline" id="mClose">完成</button></div>
+      <div class="modal-hdr"><h2>🧠 四千八百局四代白箱神經網路・雙腦總參謀核心</h2><button class="btn-outline" id="mClose">完成</button></div>
       <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
         <p style="margin:0;color:var(--muted);line-height:1.6;">
-          紅藍雙腦皆由<strong>全零白紙起步、不設人工分數偏見</strong>，於十二場定案戰役連續自主學習 <strong>1,200 局</strong>後凍結定型，嚴格隔離敵方問號底牌（絕不偷看真假，亦不憑移動力反推）。預設保留適度隨機跳脫思維，讓每局都有鮮活變招且避免雙方同質化！
+          紅藍四代大腦皆由<strong>全零白紙起步、零人工評分偏見</strong>，歷經累計 <strong>4,800 局</strong>自主演化與 <strong>960 局跨四代錦標賽</strong>檢驗定型，全程嚴格隔離敵方問號底牌！可自由為紅藍兩側獨立混搭：<b>一代直覺</b>、<b>二代換邊讀心</b>、<b>三代二階反反陽謀（錦標賽稱王）</b>或<b>四代以真亂假心理戰（零和局銳利攻防）</b>！
         </p>
         ${renderSideBox("red", "🔴", "紅方白箱總參謀")}
         ${renderSideBox("kmt", "🔵", "藍方白箱總參謀")}
@@ -4095,6 +4412,7 @@
     renderBattleLog(st);
     renderActionDock(st);
     renderSpectatorHud(st);
+    renderAdvisorHud(st);
     renderTutorialCoach(st);
     syncBlockingModals(st);
     scheduleSolitaireAiIfNeeded(st);
@@ -4110,6 +4428,13 @@
     };
     $("btnStartTutorial").onclick = $("btnMobileTutorial").onclick = () => launchMatch(0, "solitaire_red", true);
     $("btnOpenRules").onclick = $("btnMobileRules").onclick = () => openRulesModal();
+    $("btnToggleAdvisor").onclick = $("btnMobileAdvisor").onclick = () => {
+      UI.advisorEnabled = !UI.advisorEnabled;
+      UI.advisorCollapsed = false;
+      invalidateAdvisorCache();
+      syncAdvisorToggleButtons();
+      if (ENG.state) renderAll();
+    };
     $("btnOpenAiConfig").onclick = () => openAiConfigModal();
     $("btnOpenBalanceLab").onclick = () => openBalanceLabModal();
     $("btnDebrief").onclick = () => openDebriefModal();

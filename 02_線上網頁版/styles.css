@@ -74,7 +74,7 @@ body {
 .pill-score { color: var(--ink); }
 
 .top-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
-.top-actions button { white-space: nowrap; padding: 6px 9px; font-size: 12.5px; }
+.top-actions button, .top-actions a { white-space: nowrap; padding: 6px 8px; font-size: 12.5px; border-radius: 8px; font-weight: 700; }
 button {
   font-family: var(--font-main); cursor: pointer; border-radius: 8px; font-weight: 700;
   transition: transform 0.1s ease, filter 0.15s ease, background 0.15s ease;
@@ -189,6 +189,59 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
   font-size: 14px; font-weight: 700; box-shadow: 0 8px 26px rgba(0,0,0,0.55); text-align: center;
 }
 .context-banner.err { border-color: #f06e64; background: rgba(74, 18, 15, 0.96); }
+
+/* FOUR-GENERATION WAR ROOM ADVISOR HUD */
+.advisor-hud {
+  position: absolute; left: 14px; top: 14px; z-index: 29; width: min(460px, 90%);
+  max-height: calc(100% - 110px); display: flex; flex-direction: column;
+  background: rgba(23, 18, 14, 0.96); border: 2px solid var(--brass-bright); border-radius: 13px;
+  padding: 10px 12px; box-shadow: 0 12px 34px rgba(0,0,0,0.72); font-size: 13px;
+  backdrop-filter: blur(5px);
+}
+.advisor-hud.adv-collapsed .adv-body { display: none; }
+.adv-hdr {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding-bottom: 6px; border-bottom: 1px solid rgba(217,176,102,0.3); flex-wrap: wrap;
+}
+.adv-title { font-weight: 800; color: var(--brass-bright); font-size: 14px; letter-spacing: 0.5px; }
+.adv-hdr-btns { display: flex; gap: 4px; align-items: center; }
+.adv-body { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; overflow-y: auto; padding-right: 2px; }
+.adv-checks {
+  display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+  padding: 6px 8px; background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: 8px;
+}
+.adv-chk {
+  display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+  padding: 3px 8px; border-radius: 99px; font-size: 12px; font-weight: 700;
+  background: var(--bg-card); border: 1px solid var(--border); color: var(--ink); user-select: none;
+}
+.adv-chk.checked { border-color: var(--brass-bright); background: rgba(217,176,102,0.18); color: #fff4d8; }
+.adv-chk input { margin: 0; accent-color: var(--brass-bright); cursor: pointer; }
+.adv-consensus {
+  padding: 6px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 700;
+  border: 1px solid var(--border); background: rgba(217,176,102,0.12); color: #fde6b4;
+}
+.adv-consensus.lvl-unanimous { border-color: #5bc27e; background: rgba(45,138,86,0.2); color: #b7f2c9; }
+.adv-consensus.lvl-split { border-color: #e69d45; background: rgba(182,115,28,0.22); color: #ffe0b2; }
+.adv-cards { display: flex; flex-direction: column; gap: 7px; }
+.adv-card {
+  background: #272019; border: 1.5px solid var(--border); border-left: 4px solid var(--brass);
+  border-radius: 9px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px;
+}
+.adv-card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.adv-name { font-weight: 800; font-size: 13.5px; color: var(--ink); }
+.adv-badge { font-size: 11px; padding: 1px 6px; border-radius: 5px; background: rgba(255,255,255,0.08); color: var(--muted); font-weight: 700; }
+.adv-conf { font-size: 11.5px; font-weight: 800; padding: 1px 7px; border-radius: 99px; background: rgba(217,176,102,0.2); color: var(--brass-bright); }
+.adv-choice { font-size: 12.8px; color: #fff6e5; line-height: 1.5; }
+.adv-meta { font-size: 11.8px; color: var(--muted); line-height: 1.45; }
+.adv-meta b { color: #e8cfa0; }
+.adv-pred { font-size: 11.8px; color: #9ec8f8; line-height: 1.45; }
+.adv-card-btns { display: flex; gap: 6px; margin-top: 3px; flex-wrap: wrap; }
+.adv-card-btns button { padding: 4px 10px; font-size: 12px; }
+.modal-advisor-wrap {
+  margin-top: 12px; text-align: left; border: 1.5px solid var(--brass); border-radius: 10px;
+  background: rgba(24, 19, 14, 0.88); padding: 9px 11px;
+}
 
 /* SPECTATOR HUD */
 .spectator-hud {
@@ -393,6 +446,10 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
     padding: 8px 10px; font-size: 12px;
   }
   .spectator-hud.spec-collapsed .spec-body { display: none; }
+  .advisor-hud {
+    left: 8px; top: 44px; right: 74px; width: auto; max-width: none;
+    max-height: calc(100% - 140px); padding: 8px 10px; font-size: 12px;
+  }
   .action-dock {
     display: flex; align-items: stretch; overflow-x: auto; padding: 7px 8px; gap: 6px;
     flex: 0 0 auto; z-index: 30;

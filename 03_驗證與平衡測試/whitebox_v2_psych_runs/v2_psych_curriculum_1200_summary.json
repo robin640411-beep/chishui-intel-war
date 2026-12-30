@@ -1,0 +1,5416 @@
+{
+  "generatedAt": "2026-12-30T13:14:21.143Z",
+  "edition": "v2.1_minimalist_whitebox_psych_gen4",
+  "gamesPerScenario": 100,
+  "totalGames": 1200,
+  "trainElapsedSec": 107.12,
+  "tourneyElapsedSec": 57.95,
+  "totalElapsedSec": 165.07,
+  "grandTotals": {
+    "totalGames": 1200,
+    "selfPlayGames": 720,
+    "vsGen3Games": 240,
+    "vsGen2Games": 120,
+    "vsGen1Games": 120,
+    "redWins": 616,
+    "kmtWins": 506,
+    "draws": 78,
+    "naturalEnds": 1122,
+    "capEnds": 78,
+    "sumActions": 48803,
+    "battlesTotal": 1671,
+    "reconTotal": 6000,
+    "reconHitReal": 1742,
+    "reconHitBlank": 2696,
+    "fullWipesByRed": 38,
+    "fullWipesByKmt": 503,
+    "leadersKiaTotal": 249,
+    "leadersKiaByName": {
+      "羅炳輝": 11,
+      "王家烈": 24,
+      "潘佐": 27,
+      "陳賡": 6,
+      "吳奇偉": 15,
+      "彭德懷": 30,
+      "林彪": 29,
+      "周渾元": 8,
+      "董振堂": 9,
+      "郭勛祺": 12,
+      "蔣中正": 20,
+      "毛澤東": 22,
+      "孫渡": 12,
+      "廖澤": 8,
+      "徐策": 8,
+      "何鍵": 4,
+      "上官雲相": 4
+    },
+    "maoFallen": 46,
+    "chiangFallen": 58,
+    "airbaseAssaults": 273,
+    "airbasesCaptured": 177,
+    "failedExecs": 3,
+    "endReasonCounts": {
+      "縱隊全殲": 26,
+      "指定抵達": 199,
+      "全面破霧": 177,
+      "步數截斷": 78,
+      "戰鬥積分": 216,
+      "癱瘓機場": 52,
+      "重兵集結": 339,
+      "蔣中正覆滅": 58,
+      "毛澤東覆滅": 46,
+      "雙城控制": 9
+    },
+    "psychStats": {
+      "redPredTotal": 7202,
+      "redPredTop1": 1804,
+      "redPredTop3": 4467,
+      "kmtPredTotal": 7164,
+      "kmtPredTop1": 1423,
+      "kmtPredTop3": 3467,
+      "usesByKind": {
+        "lone_real_infiltrate": {
+          "red": 199,
+          "kmt": 29
+        },
+        "reverse_feint": {
+          "red": 177,
+          "kmt": 43
+        },
+        "heavy_bait": {
+          "red": 38,
+          "kmt": 81
+        },
+        "bold_danger_zone": {
+          "red": 68,
+          "kmt": 104
+        }
+      },
+      "gamesWithPsych": {
+        "red": {
+          "games": 325,
+          "wins": 167
+        },
+        "kmt": {
+          "games": 173,
+          "wins": 83
+        }
+      },
+      "gamesWithoutPsych": {
+        "red": {
+          "games": 635,
+          "wins": 294
+        },
+        "kmt": {
+          "games": 787,
+          "wins": 303
+        }
+      }
+    }
+  },
+  "scenarioSummaries": [
+    {
+      "sc": 1,
+      "code": "烏江一",
+      "title": "孤軍唱空城：紅九軍團烏江北岸疑兵",
+      "redWins": 57,
+      "kmtWins": 41,
+      "draws": 2,
+      "capEnds": 2,
+      "sumActions": 3013,
+      "battles": 32,
+      "maoFallen": 0,
+      "chiangFallen": 0,
+      "psychUses": {
+        "red": 60,
+        "kmt": 67
+      },
+      "endReasonCounts": {
+        "縱隊全殲": 9,
+        "指定抵達": 57,
+        "全面破霧": 32,
+        "步數截斷": 2
+      }
+    },
+    {
+      "sc": 2,
+      "code": "金沙一",
+      "title": "急襲皎平渡：幹部團一夜百六十里奪船",
+      "redWins": 84,
+      "kmtWins": 12,
+      "draws": 4,
+      "capEnds": 4,
+      "sumActions": 4740,
+      "battles": 74,
+      "maoFallen": 0,
+      "chiangFallen": 0,
+      "psychUses": {
+        "red": 95,
+        "kmt": 20
+      },
+      "endReasonCounts": {
+        "指定抵達": 84,
+        "步數截斷": 4,
+        "縱隊全殲": 11,
+        "戰鬥積分": 1
+      }
+    },
+    {
+      "sc": 3,
+      "code": "赤水一",
+      "title": "川南星火：徐策游擊縱隊敵後情報戰",
+      "redWins": 5,
+      "kmtWins": 67,
+      "draws": 28,
+      "capEnds": 28,
+      "sumActions": 6386,
+      "battles": 15,
+      "maoFallen": 0,
+      "chiangFallen": 0,
+      "psychUses": {
+        "red": 13,
+        "kmt": 9
+      },
+      "endReasonCounts": {
+        "全面破霧": 70,
+        "步數截斷": 28,
+        "癱瘓機場": 2
+      }
+    },
+    {
+      "sc": 4,
+      "code": "遵義一",
+      "title": "西風烈・婁山關：黔北血戰純積分對決",
+      "redWins": 13,
+      "kmtWins": 49,
+      "draws": 38,
+      "capEnds": 38,
+      "sumActions": 9910,
+      "battles": 186,
+      "maoFallen": 0,
+      "chiangFallen": 0,
+      "psychUses": {
+        "red": 66,
+        "kmt": 39
+      },
+      "endReasonCounts": {
+        "戰鬥積分": 62,
+        "步數截斷": 38
+      }
+    },
+    {
+      "sc": 5,
+      "code": "遵義二",
+      "title": "苟壩之爭：強攻打鼓新場重兵集結戰",
+      "redWins": 22,
+      "kmtWins": 73,
+      "draws": 5,
+      "capEnds": 5,
+      "sumActions": 3392,
+      "battles": 182,
+      "maoFallen": 0,
+      "chiangFallen": 0,
+      "psychUses": {
+        "red": 18,
+        "kmt": 44
+      },
+      "endReasonCounts": {
+        "重兵集結": 89,
+        "步數截斷": 5,
+        "縱隊全殲": 6
+      }
+    },
+    {
+      "sc": 6,
+      "code": "烏江二",
+      "title": "貴陽空城保衛戰：蔣中正親臨督戰與統帥迷霧對決",
+      "redWins": 28,
+      "kmtWins": 72,
+      "draws": 0,
+      "capEnds": 0,
+      "sumActions": 4083,
+      "battles": 215,
+      "maoFallen": 11,
+      "chiangFallen": 9,
+      "psychUses": {
+        "red": 19,
+        "kmt": 43
+      },
+      "endReasonCounts": {
+        "全面破霧": 29,
+        "蔣中正覆滅": 9,
+        "戰鬥積分": 37,
+        "重兵集結": 14,
+        "毛澤東覆滅": 11
+      }
+    },
+    {
+      "sc": 7,
+      "code": "赤水二",
+      "title": "血戰青槓坡：輜重血路與扎西重兵整編",
+      "redWins": 78,
+      "kmtWins": 22,
+      "draws": 0,
+      "capEnds": 0,
+      "sumActions": 2562,
+      "battles": 110,
+      "maoFallen": 6,
+      "chiangFallen": 0,
+      "psychUses": {
+        "red": 16,
+        "kmt": 1
+      },
+      "endReasonCounts": {
+        "重兵集結": 82,
+        "戰鬥積分": 12,
+        "毛澤東覆滅": 6
+      }
+    },
+    {
+      "sc": 8,
+      "code": "金沙二",
+      "title": "烏蒙雲海：穿霧奪巧家西昌與全軍破霧貓鼠戰",
+      "redWins": 53,
+      "kmtWins": 47,
+      "draws": 0,
+      "capEnds": 0,
+      "sumActions": 2530,
+      "battles": 76,
+      "maoFallen": 0,
+      "chiangFallen": 0,
+      "psychUses": {
+        "red": 46,
+        "kmt": 5
+      },
+      "endReasonCounts": {
+        "指定抵達": 47,
+        "全面破霧": 35,
+        "戰鬥積分": 6,
+        "重兵集結": 12
+      }
+    },
+    {
+      "sc": 9,
+      "code": "赤水三",
+      "title": "飲馬長江：癱瘓瀘宜雙機場與北渡內江",
+      "redWins": 64,
+      "kmtWins": 35,
+      "draws": 1,
+      "capEnds": 1,
+      "sumActions": 4016,
+      "battles": 244,
+      "maoFallen": 7,
+      "chiangFallen": 0,
+      "psychUses": {
+        "red": 30,
+        "kmt": 2
+      },
+      "endReasonCounts": {
+        "戰鬥積分": 37,
+        "癱瘓機場": 50,
+        "重兵集結": 5,
+        "毛澤東覆滅": 7,
+        "步數截斷": 1
+      }
+    },
+    {
+      "sc": 10,
+      "code": "烏江三",
+      "title": "東出梵淨山：重兵會師湘西與湘黔鐵壁",
+      "redWins": 87,
+      "kmtWins": 13,
+      "draws": 0,
+      "capEnds": 0,
+      "sumActions": 2038,
+      "battles": 88,
+      "maoFallen": 1,
+      "chiangFallen": 0,
+      "psychUses": {
+        "red": 53,
+        "kmt": 6
+      },
+      "endReasonCounts": {
+        "重兵集結": 80,
+        "戰鬥積分": 19,
+        "毛澤東覆滅": 1
+      }
+    },
+    {
+      "sc": 11,
+      "code": "金沙三",
+      "title": "金沙合圍：蔣中正飛抵昆明與大江封鎖戰",
+      "redWins": 73,
+      "kmtWins": 27,
+      "draws": 0,
+      "capEnds": 0,
+      "sumActions": 3044,
+      "battles": 181,
+      "maoFallen": 3,
+      "chiangFallen": 17,
+      "psychUses": {
+        "red": 50,
+        "kmt": 9
+      },
+      "endReasonCounts": {
+        "指定抵達": 10,
+        "重兵集結": 57,
+        "戰鬥積分": 13,
+        "蔣中正覆滅": 17,
+        "毛澤東覆滅": 3
+      }
+    },
+    {
+      "sc": 12,
+      "code": "遵義三",
+      "title": "四省合圍：川黔滇湘全圖終極大決戰",
+      "redWins": 52,
+      "kmtWins": 48,
+      "draws": 0,
+      "capEnds": 0,
+      "sumActions": 3089,
+      "battles": 268,
+      "maoFallen": 18,
+      "chiangFallen": 32,
+      "psychUses": {
+        "red": 16,
+        "kmt": 12
+      },
+      "endReasonCounts": {
+        "雙城控制": 9,
+        "全面破霧": 11,
+        "蔣中正覆滅": 32,
+        "戰鬥積分": 29,
+        "毛澤東覆滅": 18,
+        "指定抵達": 1
+      }
+    }
+  ],
+  "tournament": [
+    {
+      "redGen": "gen1",
+      "redLabel": "一代直覺白箱",
+      "kmtGen": "gen1",
+      "kmtLabel": "一代直覺白箱",
+      "games": 60,
+      "redWins": 41,
+      "kmtWins": 19,
+      "draws": 0,
+      "maoFallen": 0,
+      "chiangFallen": 0,
+      "battles": 68,
+      "sumActions": 1553,
+      "psychUsesRed": 0,
+      "psychUsesKmt": 0,
+      "psychByKindRed": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "psychByKindKmt": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "byScenario": {
+        "1": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "2": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "3": {
+          "red": 1,
+          "kmt": 4,
+          "draw": 0
+        },
+        "4": {
+          "red": 0,
+          "kmt": 5,
+          "draw": 0
+        },
+        "5": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "6": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "7": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "8": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "9": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "10": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "11": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "12": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        }
+      },
+      "redWinPct": 68.3,
+      "kmtWinPct": 31.7,
+      "drawPct": 0,
+      "avgAct": 25.9
+    },
+    {
+      "redGen": "gen1",
+      "redLabel": "一代直覺白箱",
+      "kmtGen": "gen2",
+      "kmtLabel": "二代一階讀心",
+      "games": 60,
+      "redWins": 37,
+      "kmtWins": 23,
+      "draws": 0,
+      "maoFallen": 0,
+      "chiangFallen": 5,
+      "battles": 123,
+      "sumActions": 1486,
+      "psychUsesRed": 0,
+      "psychUsesKmt": 0,
+      "psychByKindRed": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "psychByKindKmt": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "byScenario": {
+        "1": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "2": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "3": {
+          "red": 0,
+          "kmt": 5,
+          "draw": 0
+        },
+        "4": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "5": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "6": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "7": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "8": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "9": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "10": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "11": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "12": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        }
+      },
+      "redWinPct": 61.7,
+      "kmtWinPct": 38.3,
+      "drawPct": 0,
+      "avgAct": 24.8
+    },
+    {
+      "redGen": "gen1",
+      "redLabel": "一代直覺白箱",
+      "kmtGen": "gen3",
+      "kmtLabel": "三代二階反反",
+      "games": 60,
+      "redWins": 24,
+      "kmtWins": 36,
+      "draws": 0,
+      "maoFallen": 3,
+      "chiangFallen": 2,
+      "battles": 112,
+      "sumActions": 1643,
+      "psychUsesRed": 0,
+      "psychUsesKmt": 0,
+      "psychByKindRed": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "psychByKindKmt": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "byScenario": {
+        "1": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "2": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "3": {
+          "red": 1,
+          "kmt": 4,
+          "draw": 0
+        },
+        "4": {
+          "red": 1,
+          "kmt": 4,
+          "draw": 0
+        },
+        "5": {
+          "red": 1,
+          "kmt": 4,
+          "draw": 0
+        },
+        "6": {
+          "red": 1,
+          "kmt": 4,
+          "draw": 0
+        },
+        "7": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "8": {
+          "red": 1,
+          "kmt": 4,
+          "draw": 0
+        },
+        "9": {
+          "red": 1,
+          "kmt": 4,
+          "draw": 0
+        },
+        "10": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "11": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "12": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        }
+      },
+      "redWinPct": 40,
+      "kmtWinPct": 60,
+      "drawPct": 0,
+      "avgAct": 27.4
+    },
+    {
+      "redGen": "gen1",
+      "redLabel": "一代直覺白箱",
+      "kmtGen": "gen4",
+      "kmtLabel": "四代以真亂假",
+      "games": 60,
+      "redWins": 26,
+      "kmtWins": 34,
+      "draws": 0,
+      "maoFallen": 4,
+      "chiangFallen": 3,
+      "battles": 90,
+      "sumActions": 1498,
+      "psychUsesRed": 0,
+      "psychUsesKmt": 6,
+      "psychByKindRed": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "psychByKindKmt": {
+        "lone_real_infiltrate": 2,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 4
+      },
+      "byScenario": {
+        "1": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "2": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "3": {
+          "red": 0,
+          "kmt": 5,
+          "draw": 0
+        },
+        "4": {
+          "red": 0,
+          "kmt": 5,
+          "draw": 0
+        },
+        "5": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "6": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "7": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "8": {
+          "red": 1,
+          "kmt": 4,
+          "draw": 0
+        },
+        "9": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "10": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "11": {
+          "red": 1,
+          "kmt": 4,
+          "draw": 0
+        },
+        "12": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        }
+      },
+      "redWinPct": 43.3,
+      "kmtWinPct": 56.7,
+      "drawPct": 0,
+      "avgAct": 25
+    },
+    {
+      "redGen": "gen2",
+      "redLabel": "二代一階讀心",
+      "kmtGen": "gen1",
+      "kmtLabel": "一代直覺白箱",
+      "games": 60,
+      "redWins": 37,
+      "kmtWins": 22,
+      "draws": 1,
+      "maoFallen": 1,
+      "chiangFallen": 1,
+      "battles": 51,
+      "sumActions": 1953,
+      "psychUsesRed": 0,
+      "psychUsesKmt": 0,
+      "psychByKindRed": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "psychByKindKmt": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "byScenario": {
+        "1": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "2": {
+          "red": 3,
+          "kmt": 1,
+          "draw": 1
+        },
+        "3": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "4": {
+          "red": 0,
+          "kmt": 5,
+          "draw": 0
+        },
+        "5": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "6": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "7": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "8": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "9": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "10": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "11": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "12": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        }
+      },
+      "redWinPct": 61.7,
+      "kmtWinPct": 36.7,
+      "drawPct": 1.7,
+      "avgAct": 32.5
+    },
+    {
+      "redGen": "gen2",
+      "redLabel": "二代一階讀心",
+      "kmtGen": "gen2",
+      "kmtLabel": "二代一階讀心",
+      "games": 60,
+      "redWins": 36,
+      "kmtWins": 22,
+      "draws": 2,
+      "maoFallen": 0,
+      "chiangFallen": 4,
+      "battles": 106,
+      "sumActions": 2567,
+      "psychUsesRed": 0,
+      "psychUsesKmt": 0,
+      "psychByKindRed": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "psychByKindKmt": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "byScenario": {
+        "1": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "2": {
+          "red": 0,
+          "kmt": 3,
+          "draw": 2
+        },
+        "3": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "4": {
+          "red": 0,
+          "kmt": 5,
+          "draw": 0
+        },
+        "5": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "6": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "7": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "8": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "9": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "10": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "11": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "12": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        }
+      },
+      "redWinPct": 60,
+      "kmtWinPct": 36.7,
+      "drawPct": 3.3,
+      "avgAct": 42.8
+    },
+    {
+      "redGen": "gen2",
+      "redLabel": "二代一階讀心",
+      "kmtGen": "gen3",
+      "kmtLabel": "三代二階反反",
+      "games": 60,
+      "redWins": 26,
+      "kmtWins": 32,
+      "draws": 2,
+      "maoFallen": 0,
+      "chiangFallen": 6,
+      "battles": 57,
+      "sumActions": 2007,
+      "psychUsesRed": 0,
+      "psychUsesKmt": 0,
+      "psychByKindRed": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "psychByKindKmt": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "byScenario": {
+        "1": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "2": {
+          "red": 1,
+          "kmt": 2,
+          "draw": 2
+        },
+        "3": {
+          "red": 0,
+          "kmt": 5,
+          "draw": 0
+        },
+        "4": {
+          "red": 0,
+          "kmt": 5,
+          "draw": 0
+        },
+        "5": {
+          "red": 0,
+          "kmt": 5,
+          "draw": 0
+        },
+        "6": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "7": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "8": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "9": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "10": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "11": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "12": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        }
+      },
+      "redWinPct": 43.3,
+      "kmtWinPct": 53.3,
+      "drawPct": 3.3,
+      "avgAct": 33.5
+    },
+    {
+      "redGen": "gen2",
+      "redLabel": "二代一階讀心",
+      "kmtGen": "gen4",
+      "kmtLabel": "四代以真亂假",
+      "games": 60,
+      "redWins": 27,
+      "kmtWins": 33,
+      "draws": 0,
+      "maoFallen": 2,
+      "chiangFallen": 4,
+      "battles": 93,
+      "sumActions": 1868,
+      "psychUsesRed": 0,
+      "psychUsesKmt": 7,
+      "psychByKindRed": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "psychByKindKmt": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 1,
+        "heavy_bait": 0,
+        "bold_danger_zone": 6
+      },
+      "byScenario": {
+        "1": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "2": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "3": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "4": {
+          "red": 0,
+          "kmt": 5,
+          "draw": 0
+        },
+        "5": {
+          "red": 0,
+          "kmt": 5,
+          "draw": 0
+        },
+        "6": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "7": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "8": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "9": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "10": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "11": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "12": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        }
+      },
+      "redWinPct": 45,
+      "kmtWinPct": 55,
+      "drawPct": 0,
+      "avgAct": 31.1
+    },
+    {
+      "redGen": "gen3",
+      "redLabel": "三代二階反反",
+      "kmtGen": "gen1",
+      "kmtLabel": "一代直覺白箱",
+      "games": 60,
+      "redWins": 48,
+      "kmtWins": 3,
+      "draws": 9,
+      "maoFallen": 0,
+      "chiangFallen": 0,
+      "battles": 63,
+      "sumActions": 2816,
+      "psychUsesRed": 0,
+      "psychUsesKmt": 0,
+      "psychByKindRed": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "psychByKindKmt": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "byScenario": {
+        "1": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "2": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "3": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "4": {
+          "red": 2,
+          "kmt": 0,
+          "draw": 3
+        },
+        "5": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "6": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "7": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "8": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "9": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "10": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "11": {
+          "red": 4,
+          "kmt": 0,
+          "draw": 1
+        },
+        "12": {
+          "red": 0,
+          "kmt": 0,
+          "draw": 5
+        }
+      },
+      "redWinPct": 80,
+      "kmtWinPct": 5,
+      "drawPct": 15,
+      "avgAct": 46.9
+    },
+    {
+      "redGen": "gen3",
+      "redLabel": "三代二階反反",
+      "kmtGen": "gen2",
+      "kmtLabel": "二代一階讀心",
+      "games": 60,
+      "redWins": 47,
+      "kmtWins": 7,
+      "draws": 6,
+      "maoFallen": 2,
+      "chiangFallen": 3,
+      "battles": 99,
+      "sumActions": 2330,
+      "psychUsesRed": 0,
+      "psychUsesKmt": 0,
+      "psychByKindRed": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "psychByKindKmt": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "byScenario": {
+        "1": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "2": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "3": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "4": {
+          "red": 1,
+          "kmt": 0,
+          "draw": 4
+        },
+        "5": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "6": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "7": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "8": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "9": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "10": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "11": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "12": {
+          "red": 2,
+          "kmt": 1,
+          "draw": 2
+        }
+      },
+      "redWinPct": 78.3,
+      "kmtWinPct": 11.7,
+      "drawPct": 10,
+      "avgAct": 38.8
+    },
+    {
+      "redGen": "gen3",
+      "redLabel": "三代二階反反",
+      "kmtGen": "gen3",
+      "kmtLabel": "三代二階反反",
+      "games": 60,
+      "redWins": 34,
+      "kmtWins": 18,
+      "draws": 8,
+      "maoFallen": 3,
+      "chiangFallen": 4,
+      "battles": 111,
+      "sumActions": 2945,
+      "psychUsesRed": 0,
+      "psychUsesKmt": 0,
+      "psychByKindRed": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "psychByKindKmt": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "byScenario": {
+        "1": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "2": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "3": {
+          "red": 1,
+          "kmt": 4,
+          "draw": 0
+        },
+        "4": {
+          "red": 1,
+          "kmt": 1,
+          "draw": 3
+        },
+        "5": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "6": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "7": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "8": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "9": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "10": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "11": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "12": {
+          "red": 0,
+          "kmt": 0,
+          "draw": 5
+        }
+      },
+      "redWinPct": 56.7,
+      "kmtWinPct": 30,
+      "drawPct": 13.3,
+      "avgAct": 49.1
+    },
+    {
+      "redGen": "gen3",
+      "redLabel": "三代二階反反",
+      "kmtGen": "gen4",
+      "kmtLabel": "四代以真亂假",
+      "games": 60,
+      "redWins": 40,
+      "kmtWins": 18,
+      "draws": 2,
+      "maoFallen": 1,
+      "chiangFallen": 1,
+      "battles": 137,
+      "sumActions": 2308,
+      "psychUsesRed": 0,
+      "psychUsesKmt": 5,
+      "psychByKindRed": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "psychByKindKmt": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 1,
+        "bold_danger_zone": 4
+      },
+      "byScenario": {
+        "1": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "2": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "3": {
+          "red": 1,
+          "kmt": 4,
+          "draw": 0
+        },
+        "4": {
+          "red": 2,
+          "kmt": 1,
+          "draw": 2
+        },
+        "5": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "6": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "7": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "8": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "9": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "10": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "11": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "12": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        }
+      },
+      "redWinPct": 66.7,
+      "kmtWinPct": 30,
+      "drawPct": 3.3,
+      "avgAct": 38.5
+    },
+    {
+      "redGen": "gen4",
+      "redLabel": "四代以真亂假",
+      "kmtGen": "gen1",
+      "kmtLabel": "一代直覺白箱",
+      "games": 60,
+      "redWins": 34,
+      "kmtWins": 24,
+      "draws": 2,
+      "maoFallen": 0,
+      "chiangFallen": 1,
+      "battles": 80,
+      "sumActions": 1871,
+      "psychUsesRed": 4,
+      "psychUsesKmt": 0,
+      "psychByKindRed": {
+        "lone_real_infiltrate": 1,
+        "reverse_feint": 2,
+        "heavy_bait": 0,
+        "bold_danger_zone": 1
+      },
+      "psychByKindKmt": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "byScenario": {
+        "1": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "2": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "3": {
+          "red": 0,
+          "kmt": 5,
+          "draw": 0
+        },
+        "4": {
+          "red": 1,
+          "kmt": 2,
+          "draw": 2
+        },
+        "5": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "6": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "7": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "8": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "9": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "10": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "11": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "12": {
+          "red": 1,
+          "kmt": 4,
+          "draw": 0
+        }
+      },
+      "redWinPct": 56.7,
+      "kmtWinPct": 40,
+      "drawPct": 3.3,
+      "avgAct": 31.2
+    },
+    {
+      "redGen": "gen4",
+      "redLabel": "四代以真亂假",
+      "kmtGen": "gen2",
+      "kmtLabel": "二代一階讀心",
+      "games": 60,
+      "redWins": 42,
+      "kmtWins": 18,
+      "draws": 0,
+      "maoFallen": 0,
+      "chiangFallen": 3,
+      "battles": 143,
+      "sumActions": 1638,
+      "psychUsesRed": 3,
+      "psychUsesKmt": 0,
+      "psychByKindRed": {
+        "lone_real_infiltrate": 1,
+        "reverse_feint": 2,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "psychByKindKmt": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "byScenario": {
+        "1": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "2": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "3": {
+          "red": 1,
+          "kmt": 4,
+          "draw": 0
+        },
+        "4": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "5": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "6": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "7": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "8": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "9": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "10": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        },
+        "11": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "12": {
+          "red": 5,
+          "kmt": 0,
+          "draw": 0
+        }
+      },
+      "redWinPct": 70,
+      "kmtWinPct": 30,
+      "drawPct": 0,
+      "avgAct": 27.3
+    },
+    {
+      "redGen": "gen4",
+      "redLabel": "四代以真亂假",
+      "kmtGen": "gen3",
+      "kmtLabel": "三代二階反反",
+      "games": 60,
+      "redWins": 14,
+      "kmtWins": 46,
+      "draws": 0,
+      "maoFallen": 0,
+      "chiangFallen": 2,
+      "battles": 78,
+      "sumActions": 1934,
+      "psychUsesRed": 8,
+      "psychUsesKmt": 0,
+      "psychByKindRed": {
+        "lone_real_infiltrate": 4,
+        "reverse_feint": 4,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "psychByKindKmt": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 0,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "byScenario": {
+        "1": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "2": {
+          "red": 0,
+          "kmt": 5,
+          "draw": 0
+        },
+        "3": {
+          "red": 0,
+          "kmt": 5,
+          "draw": 0
+        },
+        "4": {
+          "red": 0,
+          "kmt": 5,
+          "draw": 0
+        },
+        "5": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "6": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "7": {
+          "red": 1,
+          "kmt": 4,
+          "draw": 0
+        },
+        "8": {
+          "red": 1,
+          "kmt": 4,
+          "draw": 0
+        },
+        "9": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "10": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "11": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "12": {
+          "red": 0,
+          "kmt": 5,
+          "draw": 0
+        }
+      },
+      "redWinPct": 23.3,
+      "kmtWinPct": 76.7,
+      "drawPct": 0,
+      "avgAct": 32.2
+    },
+    {
+      "redGen": "gen4",
+      "redLabel": "四代以真亂假",
+      "kmtGen": "gen4",
+      "kmtLabel": "四代以真亂假",
+      "games": 60,
+      "redWins": 32,
+      "kmtWins": 28,
+      "draws": 0,
+      "maoFallen": 0,
+      "chiangFallen": 4,
+      "battles": 106,
+      "sumActions": 1337,
+      "psychUsesRed": 5,
+      "psychUsesKmt": 9,
+      "psychByKindRed": {
+        "lone_real_infiltrate": 2,
+        "reverse_feint": 3,
+        "heavy_bait": 0,
+        "bold_danger_zone": 0
+      },
+      "psychByKindKmt": {
+        "lone_real_infiltrate": 0,
+        "reverse_feint": 2,
+        "heavy_bait": 0,
+        "bold_danger_zone": 7
+      },
+      "byScenario": {
+        "1": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "2": {
+          "red": 1,
+          "kmt": 4,
+          "draw": 0
+        },
+        "3": {
+          "red": 0,
+          "kmt": 5,
+          "draw": 0
+        },
+        "4": {
+          "red": 2,
+          "kmt": 3,
+          "draw": 0
+        },
+        "5": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "6": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "7": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        },
+        "8": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "9": {
+          "red": 1,
+          "kmt": 4,
+          "draw": 0
+        },
+        "10": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "11": {
+          "red": 4,
+          "kmt": 1,
+          "draw": 0
+        },
+        "12": {
+          "red": 3,
+          "kmt": 2,
+          "draw": 0
+        }
+      },
+      "redWinPct": 53.3,
+      "kmtWinPct": 46.7,
+      "drawPct": 0,
+      "avgAct": 22.3
+    }
+  ],
+  "finalWhiteBox": {
+    "red": {
+      "side": "red",
+      "gamesLearned": 960,
+      "main": {
+        "headName": "red_四代心理以真亂假主戰略",
+        "updates": 957,
+        "linearTopPositive": [
+          {
+            "idx": 38,
+            "name": "交戰物理：攻防雙方木塊兵力優勢差",
+            "weight": 1.675
+          },
+          {
+            "idx": 58,
+            "name": "心智預判：預判對手下拍將衝刺劇本目標或搶攻機場（高警訊下攔阻或搶先達標）",
+            "weight": 0.9733
+          },
+          {
+            "idx": 42,
+            "name": "劇本目標直進：本動推進指定抵達縱隊、重兵集結格或直接亮牌達標",
+            "weight": 0.8167
+          },
+          {
+            "idx": 19,
+            "name": "行動：整編—合併調撥兵力",
+            "weight": 0.7435
+          },
+          {
+            "idx": 6,
+            "name": "行動：行軍—向友軍靠攏疊厚霧",
+            "weight": 0.6013
+          },
+          {
+            "idx": 3,
+            "name": "行動：行軍—朝己方劇本目標格推進",
+            "weight": 0.5593
+          },
+          {
+            "idx": 21,
+            "name": "行動：發動將領特技",
+            "weight": 0.5023
+          },
+          {
+            "idx": 26,
+            "name": "物理：行動結尾觸發雙方爭權",
+            "weight": 0.4127
+          },
+          {
+            "idx": 23,
+            "name": "物理：行動結尾保留主動權（免骰連打）",
+            "weight": 0.3907
+          },
+          {
+            "idx": 15,
+            "name": "行動：黑游擊隊伏擊",
+            "weight": 0.3191
+          },
+          {
+            "idx": 73,
+            "name": "心理欺敵：逆向空城直插危區——真身孤影大膽闖入敵機場或危區，賭對手當成佯攻空白不攔截",
+            "weight": 0.3106
+          },
+          {
+            "idx": 16,
+            "name": "行動：圍殲交戰（含機場守軍攻堅）",
+            "weight": 0.3084
+          },
+          {
+            "idx": 32,
+            "name": "防禦物理：本動可解除己方瀕臨全色清場或破霧敗北危機",
+            "weight": 0.299
+          },
+          {
+            "idx": 2,
+            "name": "行動：主動收回空白（示牌歸隊）",
+            "weight": 0.2428
+          },
+          {
+            "idx": 22,
+            "name": "行動：主動讓出主動權",
+            "weight": 0.2095
+          },
+          {
+            "idx": 20,
+            "name": "行動：整編—工程（扎西、奪船、斷橋、搶修、浮橋、碉堡、擴紅、增援、火燒輜重）",
+            "weight": 0.1996
+          },
+          {
+            "idx": 0,
+            "name": "行動：隱匿佈霧（蓋回問號補霧）",
+            "weight": 0.1473
+          },
+          {
+            "idx": 37,
+            "name": "行軍物理：落腳進入山霧掩護（正）或踏入敵機場半徑（負）",
+            "weight": 0.1333
+          },
+          {
+            "idx": 13,
+            "name": "行動：佈設偵察兵",
+            "weight": 0.1221
+          },
+          {
+            "idx": 34,
+            "name": "行軍物理：本動啟動該色問號比例（全批或拆堆）",
+            "weight": 0.0817
+          },
+          {
+            "idx": 39,
+            "name": "斬將物理：目標為敵縱隊表殘兵帶指揮將領（擊滅有機率斬將＋2分）",
+            "weight": 0.0515
+          },
+          {
+            "idx": 4,
+            "name": "行動：行軍—朝敵方劇本目標格攔截",
+            "weight": 0.0411
+          },
+          {
+            "idx": 1,
+            "name": "行動：主動翻開真身（明牌留駐）",
+            "weight": 0.0251
+          },
+          {
+            "idx": 28,
+            "name": "偵查物理：目標格敵問號稀疏度（孤影偏正、厚霧偏負）",
+            "weight": 0.0077
+          }
+        ],
+        "linearTopNegative": [
+          {
+            "idx": 17,
+            "name": "行動：亮牌宣告（抵達、集結、控城目標）",
+            "weight": -0.6228
+          },
+          {
+            "idx": 75,
+            "name": "心理反叛：節奏習慣養成後突變——前兩拍連打常規模式後，本拍突然切換以真亂假反殺",
+            "weight": -0.5566
+          },
+          {
+            "idx": 71,
+            "name": "心理欺敵：逆向聲東擊西——空白大軍走常規吸目光，反派真身直插敵認定為假餌的表面熱點",
+            "weight": -0.5562
+          },
+          {
+            "idx": 10,
+            "name": "行動：表一實兵或情報偵查",
+            "weight": -0.5503
+          },
+          {
+            "idx": 64,
+            "name": "二階反讀心：棄熱打冷——避開對手預判將封鎖之熱點，改攻次優目標或冷門機場",
+            "weight": -0.5446
+          },
+          {
+            "idx": 43,
+            "name": "機場純壓制：本動強攻或癱瘓機場守軍（守軍不計分，純癱瘓空軍或機場劇本勝）",
+            "weight": -0.5443
+          },
+          {
+            "idx": 5,
+            "name": "行動：行軍—朝敵軍逼近貼身",
+            "weight": -0.5355
+          },
+          {
+            "idx": 57,
+            "name": "心智預判：鎖定對手「最像真身」高嫌疑問號掃雷或逼近",
+            "weight": -0.5182
+          },
+          {
+            "idx": 68,
+            "name": "二階反讀心：逆算攔截破霧——鎖定二代敵腦即將發動讀心突襲或搶點之主力搶先掃雷圍殲",
+            "weight": -0.4892
+          },
+          {
+            "idx": 7,
+            "name": "行動：行軍—抽兵分頭佯動或繞翼脫離",
+            "weight": -0.4522
+          },
+          {
+            "idx": 33,
+            "name": "行軍物理：所宣告編隊之三檔移動力高低",
+            "weight": -0.4437
+          },
+          {
+            "idx": 56,
+            "name": "心智預判：本動作直接壓制或攔截對手預判最熱點格",
+            "weight": -0.3864
+          },
+          {
+            "idx": 29,
+            "name": "偵查物理：單格偵查總修正值（正規化）",
+            "weight": -0.37
+          },
+          {
+            "idx": 35,
+            "name": "行軍物理：行軍後距離目標縮短幅度",
+            "weight": -0.3347
+          },
+          {
+            "idx": 70,
+            "name": "心理欺敵：抽真留假孤影穿插——留空白疊厚扮主力，單抽真身成孤影假裝單飛空白直插目標",
+            "weight": -0.3292
+          },
+          {
+            "idx": 24,
+            "name": "物理：行動結尾直接移交主動權",
+            "weight": -0.3275
+          },
+          {
+            "idx": 63,
+            "name": "心智預判：二階誘敵——單派空白疑兵踏入對手高預判熱點釣魚",
+            "weight": -0.2876
+          },
+          {
+            "idx": 27,
+            "name": "物理：本行動須主動暴露己方真身",
+            "weight": -0.2848
+          },
+          {
+            "idx": 69,
+            "name": "二階反讀心：主動變奏破規律——近期動作與對手預期高度重疊時主動切換戰術大類",
+            "weight": -0.2636
+          },
+          {
+            "idx": 72,
+            "name": "心理欺敵：重兵孤影釣掃雷反咬——以六塊以上厚血主力單影貼敵，藉單格加三誘敵翻牌反吃",
+            "weight": -0.2385
+          },
+          {
+            "idx": 31,
+            "name": "偵查物理：若翻中敵真身將立即觸發全色清場或破霧勝利",
+            "weight": -0.205
+          },
+          {
+            "idx": 65,
+            "name": "二階反讀心：真假聯動聲東擊西——同拍真身推進並順路派異格空白赴敵預測熱點釣魚",
+            "weight": -0.1931
+          },
+          {
+            "idx": 18,
+            "name": "行動：整編—拆分輕騎（擴增問號與高速）",
+            "weight": -0.1828
+          },
+          {
+            "idx": 30,
+            "name": "偵查物理：目標敵問號已掛情報標記",
+            "weight": -0.1785
+          }
+        ],
+        "allLinear": [
+          {
+            "idx": 0,
+            "name": "行動：隱匿佈霧（蓋回問號補霧）",
+            "weight": 0.1473
+          },
+          {
+            "idx": 1,
+            "name": "行動：主動翻開真身（明牌留駐）",
+            "weight": 0.0251
+          },
+          {
+            "idx": 2,
+            "name": "行動：主動收回空白（示牌歸隊）",
+            "weight": 0.2428
+          },
+          {
+            "idx": 3,
+            "name": "行動：行軍—朝己方劇本目標格推進",
+            "weight": 0.5593
+          },
+          {
+            "idx": 4,
+            "name": "行動：行軍—朝敵方劇本目標格攔截",
+            "weight": 0.0411
+          },
+          {
+            "idx": 5,
+            "name": "行動：行軍—朝敵軍逼近貼身",
+            "weight": -0.5355
+          },
+          {
+            "idx": 6,
+            "name": "行動：行軍—向友軍靠攏疊厚霧",
+            "weight": 0.6013
+          },
+          {
+            "idx": 7,
+            "name": "行動：行軍—抽兵分頭佯動或繞翼脫離",
+            "weight": -0.4522
+          },
+          {
+            "idx": 8,
+            "name": "行動：行軍—朝國軍機場推進或回防",
+            "weight": -0.1285
+          },
+          {
+            "idx": 9,
+            "name": "行動：行軍—自由機動探索",
+            "weight": -0.0895
+          },
+          {
+            "idx": 10,
+            "name": "行動：表一實兵或情報偵查",
+            "weight": -0.5503
+          },
+          {
+            "idx": 11,
+            "name": "行動：表二空軍高空偵照",
+            "weight": 0
+          },
+          {
+            "idx": 12,
+            "name": "行動：表三游擊或保安團滲透",
+            "weight": -0.1018
+          },
+          {
+            "idx": 13,
+            "name": "行動：佈設偵察兵",
+            "weight": 0.1221
+          },
+          {
+            "idx": 14,
+            "name": "行動：空軍空襲轟炸",
+            "weight": 0
+          },
+          {
+            "idx": 15,
+            "name": "行動：黑游擊隊伏擊",
+            "weight": 0.3191
+          },
+          {
+            "idx": 16,
+            "name": "行動：圍殲交戰（含機場守軍攻堅）",
+            "weight": 0.3084
+          },
+          {
+            "idx": 17,
+            "name": "行動：亮牌宣告（抵達、集結、控城目標）",
+            "weight": -0.6228
+          },
+          {
+            "idx": 18,
+            "name": "行動：整編—拆分輕騎（擴增問號與高速）",
+            "weight": -0.1828
+          },
+          {
+            "idx": 19,
+            "name": "行動：整編—合併調撥兵力",
+            "weight": 0.7435
+          },
+          {
+            "idx": 20,
+            "name": "行動：整編—工程（扎西、奪船、斷橋、搶修、浮橋、碉堡、擴紅、增援、火燒輜重）",
+            "weight": 0.1996
+          },
+          {
+            "idx": 21,
+            "name": "行動：發動將領特技",
+            "weight": 0.5023
+          },
+          {
+            "idx": 22,
+            "name": "行動：主動讓出主動權",
+            "weight": 0.2095
+          },
+          {
+            "idx": 23,
+            "name": "物理：行動結尾保留主動權（免骰連打）",
+            "weight": 0.3907
+          },
+          {
+            "idx": 24,
+            "name": "物理：行動結尾直接移交主動權",
+            "weight": -0.3275
+          },
+          {
+            "idx": 25,
+            "name": "物理：行動結尾觸發對手奪權",
+            "weight": -0.1673
+          },
+          {
+            "idx": 26,
+            "name": "物理：行動結尾觸發雙方爭權",
+            "weight": 0.4127
+          },
+          {
+            "idx": 27,
+            "name": "物理：本行動須主動暴露己方真身",
+            "weight": -0.2848
+          },
+          {
+            "idx": 28,
+            "name": "偵查物理：目標格敵問號稀疏度（孤影偏正、厚霧偏負）",
+            "weight": 0.0077
+          },
+          {
+            "idx": 29,
+            "name": "偵查物理：單格偵查總修正值（正規化）",
+            "weight": -0.37
+          },
+          {
+            "idx": 30,
+            "name": "偵查物理：目標敵問號已掛情報標記",
+            "weight": -0.1785
+          },
+          {
+            "idx": 31,
+            "name": "偵查物理：若翻中敵真身將立即觸發全色清場或破霧勝利",
+            "weight": -0.205
+          },
+          {
+            "idx": 32,
+            "name": "防禦物理：本動可解除己方瀕臨全色清場或破霧敗北危機",
+            "weight": 0.299
+          },
+          {
+            "idx": 33,
+            "name": "行軍物理：所宣告編隊之三檔移動力高低",
+            "weight": -0.4437
+          },
+          {
+            "idx": 34,
+            "name": "行軍物理：本動啟動該色問號比例（全批或拆堆）",
+            "weight": 0.0817
+          },
+          {
+            "idx": 35,
+            "name": "行軍物理：行軍後距離目標縮短幅度",
+            "weight": -0.3347
+          },
+          {
+            "idx": 36,
+            "name": "行軍物理：純以空白疑兵單飛（正）或攜帶真身同行（負）",
+            "weight": -0.0532
+          },
+          {
+            "idx": 37,
+            "name": "行軍物理：落腳進入山霧掩護（正）或踏入敵機場半徑（負）",
+            "weight": 0.1333
+          },
+          {
+            "idx": 38,
+            "name": "交戰物理：攻防雙方木塊兵力優勢差",
+            "weight": 1.675
+          },
+          {
+            "idx": 39,
+            "name": "斬將物理：目標為敵縱隊表殘兵帶指揮將領（擊滅有機率斬將＋2分）",
+            "weight": 0.0515
+          },
+          {
+            "idx": 40,
+            "name": "統帥獵殺：本動直接圍殲、空襲或逼近敵方暴露最高統帥（毛澤東／蔣中正）",
+            "weight": -0.0378
+          },
+          {
+            "idx": 41,
+            "name": "統帥護駕：本動保護己方最高統帥（蓋霧隱蔽、脫離敵格或拉開安全距離）",
+            "weight": -0.0976
+          },
+          {
+            "idx": 42,
+            "name": "劇本目標直進：本動推進指定抵達縱隊、重兵集結格或直接亮牌達標",
+            "weight": 0.8167
+          },
+          {
+            "idx": 43,
+            "name": "機場純壓制：本動強攻或癱瘓機場守軍（守軍不計分，純癱瘓空軍或機場劇本勝）",
+            "weight": -0.5443
+          },
+          {
+            "idx": 44,
+            "name": "劇本環境：本劇本啟用戰損積分勝負條件（木塊＋1、斬將＋2）",
+            "weight": 0
+          },
+          {
+            "idx": 45,
+            "name": "劇本環境：本劇本含全面破霧勝負條件（己方需破霧正、己方防破霧負）",
+            "weight": 0
+          },
+          {
+            "idx": 46,
+            "name": "劇本環境：本劇本含指定抵達或重兵集結條件（己方進攻正、攔截防守負）",
+            "weight": 0
+          },
+          {
+            "idx": 47,
+            "name": "劇本環境：本劇本場上存在毛澤東或蔣中正最高統帥覆滅即勝條款",
+            "weight": 0
+          },
+          {
+            "idx": 48,
+            "name": "局勢：積分劇本下戰損積分進度差（非積分劇本恆為零）",
+            "weight": 0
+          },
+          {
+            "idx": 49,
+            "name": "局勢：目前主動權失敗計數",
+            "weight": 0
+          },
+          {
+            "idx": 50,
+            "name": "局勢：己方已暴露縱隊比例",
+            "weight": 0
+          },
+          {
+            "idx": 51,
+            "name": "局勢：敵方已暴露縱隊比例",
+            "weight": 0
+          },
+          {
+            "idx": 52,
+            "name": "局勢：己方本隊空白儲備待補比例",
+            "weight": 0
+          },
+          {
+            "idx": 53,
+            "name": "局勢：本局已進行動數進度",
+            "weight": 0
+          },
+          {
+            "idx": 54,
+            "name": "局勢：己方總兵力木塊佔比",
+            "weight": 0
+          },
+          {
+            "idx": 55,
+            "name": "局勢：己方最高統帥目前正處於明牌暴露危險狀態",
+            "weight": 0
+          },
+          {
+            "idx": 56,
+            "name": "心智預判：本動作直接壓制或攔截對手預判最熱點格",
+            "weight": -0.3864
+          },
+          {
+            "idx": 57,
+            "name": "心智預判：鎖定對手「最像真身」高嫌疑問號掃雷或逼近",
+            "weight": -0.5182
+          },
+          {
+            "idx": 58,
+            "name": "心智預判：預判對手下拍將衝刺劇本目標或搶攻機場（高警訊下攔阻或搶先達標）",
+            "weight": 0.9733
+          },
+          {
+            "idx": 59,
+            "name": "心智預判：預判對手下拍將圍殲、空襲或斬首統帥與名將（高殺機下護駕隱匿或避險）",
+            "weight": -0.0981
+          },
+          {
+            "idx": 60,
+            "name": "心智預判：預判對手下拍將大舉掃雷破霧（高破霧警訊下疊霧、補霧或佯動）",
+            "weight": -0.0513
+          },
+          {
+            "idx": 61,
+            "name": "心智預判：反預判繞道——刻意避開對手預判將圍剿之熱點格",
+            "weight": -0.0063
+          },
+          {
+            "idx": 62,
+            "name": "心智預判：暴露破綻預警——本動暴露真身將正中對手斬首反殺區",
+            "weight": -0.0331
+          },
+          {
+            "idx": 63,
+            "name": "心智預判：二階誘敵——單派空白疑兵踏入對手高預判熱點釣魚",
+            "weight": -0.2876
+          },
+          {
+            "idx": 64,
+            "name": "二階反讀心：棄熱打冷——避開對手預判將封鎖之熱點，改攻次優目標或冷門機場",
+            "weight": -0.5446
+          },
+          {
+            "idx": 65,
+            "name": "二階反讀心：真假聯動聲東擊西——同拍真身推進並順路派異格空白赴敵預測熱點釣魚",
+            "weight": -0.1931
+          },
+          {
+            "idx": 66,
+            "name": "二階反讀心：金蟬脫殼——將遭對手眼中所鎖定之高嫌疑己方真身格撤出或疊霧化解",
+            "weight": -0.11
+          },
+          {
+            "idx": 67,
+            "name": "二階反讀心：空城反口袋——二階算出敵將斬首或強攻我熱點時，抽離統帥或預伏重兵反咬",
+            "weight": -0.1206
+          },
+          {
+            "idx": 68,
+            "name": "二階反讀心：逆算攔截破霧——鎖定二代敵腦即將發動讀心突襲或搶點之主力搶先掃雷圍殲",
+            "weight": -0.4892
+          },
+          {
+            "idx": 69,
+            "name": "二階反讀心：主動變奏破規律——近期動作與對手預期高度重疊時主動切換戰術大類",
+            "weight": -0.2636
+          },
+          {
+            "idx": 70,
+            "name": "心理欺敵：抽真留假孤影穿插——留空白疊厚扮主力，單抽真身成孤影假裝單飛空白直插目標",
+            "weight": -0.3292
+          },
+          {
+            "idx": 71,
+            "name": "心理欺敵：逆向聲東擊西——空白大軍走常規吸目光，反派真身直插敵認定為假餌的表面熱點",
+            "weight": -0.5562
+          },
+          {
+            "idx": 72,
+            "name": "心理欺敵：重兵孤影釣掃雷反咬——以六塊以上厚血主力單影貼敵，藉單格加三誘敵翻牌反吃",
+            "weight": -0.2385
+          },
+          {
+            "idx": 73,
+            "name": "心理欺敵：逆向空城直插危區——真身孤影大膽闖入敵機場或危區，賭對手當成佯攻空白不攔截",
+            "weight": 0.3106
+          },
+          {
+            "idx": 74,
+            "name": "心理護欄：安全以真亂假條件——非毛蔣統帥且非瀕臨全色清場時執行以真亂假（防一翻即爆）",
+            "weight": -0.1189
+          },
+          {
+            "idx": 75,
+            "name": "心理反叛：節奏習慣養成後突變——前兩拍連打常規模式後，本拍突然切換以真亂假反殺",
+            "weight": -0.5566
+          }
+        ],
+        "topConceptNeurons": [
+          {
+            "id": 6,
+            "outputWeight": -0.4689,
+            "bias": 0.0515,
+            "strength": 1.133,
+            "positiveDrivers": [
+              {
+                "name": "交戰物理：攻防雙方木塊兵力優勢差",
+                "u": 1.1582
+              },
+              {
+                "name": "行動：圍殲交戰（含機場守軍攻堅）",
+                "u": 0.6406
+              },
+              {
+                "name": "行動：整編—工程（扎西、奪船、斷橋、搶修、浮橋、碉堡、擴紅、增援、火燒輜重）",
+                "u": 0.6111
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "心智預判：預判對手下拍將大舉掃雷破霧（高破霧警訊下疊霧、補霧或佯動）",
+                "u": -0.5398
+              },
+              {
+                "name": "偵查物理：單格偵查總修正值（正規化）",
+                "u": -0.4758
+              },
+              {
+                "name": "心智預判：鎖定對手「最像真身」高嫌疑問號掃雷或逼近",
+                "u": -0.4038
+              }
+            ]
+          },
+          {
+            "id": 36,
+            "outputWeight": -0.3153,
+            "bias": 0.1906,
+            "strength": 0.6826,
+            "positiveDrivers": [
+              {
+                "name": "交戰物理：攻防雙方木塊兵力優勢差",
+                "u": 0.9069
+              },
+              {
+                "name": "行動：圍殲交戰（含機場守軍攻堅）",
+                "u": 0.6607
+              },
+              {
+                "name": "劇本目標直進：本動推進指定抵達縱隊、重兵集結格或直接亮牌達標",
+                "u": 0.5121
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "物理：行動結尾保留主動權（免骰連打）",
+                "u": -0.4605
+              },
+              {
+                "name": "心智預判：鎖定對手「最像真身」高嫌疑問號掃雷或逼近",
+                "u": -0.4159
+              },
+              {
+                "name": "局勢：己方最高統帥目前正處於明牌暴露危險狀態",
+                "u": -0.3434
+              }
+            ]
+          },
+          {
+            "id": 33,
+            "outputWeight": -0.2867,
+            "bias": 0.1549,
+            "strength": 0.5971,
+            "positiveDrivers": [
+              {
+                "name": "交戰物理：攻防雙方木塊兵力優勢差",
+                "u": 0.9037
+              },
+              {
+                "name": "行動：圍殲交戰（含機場守軍攻堅）",
+                "u": 0.682
+              },
+              {
+                "name": "劇本目標直進：本動推進指定抵達縱隊、重兵集結格或直接亮牌達標",
+                "u": 0.4763
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "心智預判：鎖定對手「最像真身」高嫌疑問號掃雷或逼近",
+                "u": -0.3866
+              },
+              {
+                "name": "行動：發動將領特技",
+                "u": -0.3733
+              },
+              {
+                "name": "物理：行動結尾保留主動權（免骰連打）",
+                "u": -0.3594
+              }
+            ]
+          },
+          {
+            "id": 22,
+            "outputWeight": -0.2589,
+            "bias": 0.0884,
+            "strength": 0.5508,
+            "positiveDrivers": [
+              {
+                "name": "交戰物理：攻防雙方木塊兵力優勢差",
+                "u": 1.0175
+              },
+              {
+                "name": "行動：圍殲交戰（含機場守軍攻堅）",
+                "u": 0.7155
+              },
+              {
+                "name": "行動：整編—合併調撥兵力",
+                "u": 0.4922
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "心智預判：預判對手下拍將大舉掃雷破霧（高破霧警訊下疊霧、補霧或佯動）",
+                "u": -0.3886
+              },
+              {
+                "name": "局勢：己方最高統帥目前正處於明牌暴露危險狀態",
+                "u": -0.3797
+              },
+              {
+                "name": "偵查物理：單格偵查總修正值（正規化）",
+                "u": -0.363
+              }
+            ]
+          },
+          {
+            "id": 31,
+            "outputWeight": -0.1268,
+            "bias": 0.1656,
+            "strength": 0.2311,
+            "positiveDrivers": [
+              {
+                "name": "交戰物理：攻防雙方木塊兵力優勢差",
+                "u": 0.8263
+              },
+              {
+                "name": "行動：圍殲交戰（含機場守軍攻堅）",
+                "u": 0.4535
+              },
+              {
+                "name": "行動：整編—合併調撥兵力",
+                "u": 0.4053
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "心智預判：鎖定對手「最像真身」高嫌疑問號掃雷或逼近",
+                "u": -0.3504
+              },
+              {
+                "name": "物理：行動結尾保留主動權（免骰連打）",
+                "u": -0.3412
+              },
+              {
+                "name": "劇本環境：本劇本含指定抵達或重兵集結條件（己方進攻正、攔截防守負）",
+                "u": -0.3403
+              }
+            ]
+          },
+          {
+            "id": 35,
+            "outputWeight": -0.098,
+            "bias": -0.2318,
+            "strength": 0.1869,
+            "positiveDrivers": [
+              {
+                "name": "交戰物理：攻防雙方木塊兵力優勢差",
+                "u": 0.7362
+              },
+              {
+                "name": "劇本目標直進：本動推進指定抵達縱隊、重兵集結格或直接亮牌達標",
+                "u": 0.6501
+              },
+              {
+                "name": "心智預判：預判對手下拍將衝刺劇本目標或搶攻機場（高警訊下攔阻或搶先達標）",
+                "u": 0.4619
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "機場純壓制：本動強攻或癱瘓機場守軍（守軍不計分，純癱瘓空軍或機場劇本勝）",
+                "u": -0.3023
+              },
+              {
+                "name": "二階反讀心：棄熱打冷——避開對手預判將封鎖之熱點，改攻次優目標或冷門機場",
+                "u": -0.2745
+              },
+              {
+                "name": "行動：行軍—朝敵軍逼近貼身",
+                "u": -0.2579
+              }
+            ]
+          },
+          {
+            "id": 23,
+            "outputWeight": -0.1343,
+            "bias": 0.261,
+            "strength": 0.1734,
+            "positiveDrivers": [
+              {
+                "name": "行動：行軍—自由機動探索",
+                "u": 0.2929
+              },
+              {
+                "name": "行動：整編—合併調撥兵力",
+                "u": 0.2847
+              },
+              {
+                "name": "物理：行動結尾觸發雙方爭權",
+                "u": 0.2667
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "劇本目標直進：本動推進指定抵達縱隊、重兵集結格或直接亮牌達標",
+                "u": -0.5316
+              },
+              {
+                "name": "劇本環境：本劇本啟用戰損積分勝負條件（木塊＋1、斬將＋2）",
+                "u": -0.3041
+              },
+              {
+                "name": "心智預判：預判對手下拍將圍殲、空襲或斬首統帥與名將（高殺機下護駕隱匿或避險）",
+                "u": -0.2459
+              }
+            ]
+          },
+          {
+            "id": 11,
+            "outputWeight": 0.1093,
+            "bias": 0.3588,
+            "strength": 0.1479,
+            "positiveDrivers": [
+              {
+                "name": "劇本環境：本劇本啟用戰損積分勝負條件（木塊＋1、斬將＋2）",
+                "u": 0.468
+              },
+              {
+                "name": "局勢：己方最高統帥目前正處於明牌暴露危險狀態",
+                "u": 0.3833
+              },
+              {
+                "name": "局勢：敵方已暴露縱隊比例",
+                "u": 0.3048
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "心智預判：暴露破綻預警——本動暴露真身將正中對手斬首反殺區",
+                "u": -0.3721
+              },
+              {
+                "name": "物理：行動結尾觸發對手奪權",
+                "u": -0.3099
+              },
+              {
+                "name": "心理欺敵：抽真留假孤影穿插——留空白疊厚扮主力，單抽真身成孤影假裝單飛空白直插目標",
+                "u": -0.2873
+              }
+            ]
+          }
+        ]
+      },
+      "init": {
+        "headName": "red_四代心理以真亂假奪爭權",
+        "updates": 869,
+        "linearTopPositive": [
+          {
+            "idx": 23,
+            "name": "心理奪爭權：以真亂假直插賽點——我方孤影真身已貼近目標且敵被假霧牽制，果斷搶權絕殺",
+            "weight": 0.7839
+          },
+          {
+            "idx": 8,
+            "name": "情境交互：己方瀕臨全色清場（或破霧敗北）時奪權",
+            "weight": 0.435
+          },
+          {
+            "idx": 12,
+            "name": "情境交互：對手剛分兵暴露時耗迴避爭權",
+            "weight": 0.3663
+          },
+          {
+            "idx": 3,
+            "name": "抉擇：奪權時啟用將領特技（林彪／朱德／吳奇偉）",
+            "weight": 0.2826
+          },
+          {
+            "idx": 5,
+            "name": "情境交互：高失敗計數時發動奪權",
+            "weight": 0.2585
+          },
+          {
+            "idx": 6,
+            "name": "情境交互：敵方逼近劇本目標格或接近積分達標時奪權",
+            "weight": 0.2119
+          },
+          {
+            "idx": 16,
+            "name": "心智預判：對手下拍極可能達標或癱瘓機場（高目標威脅預判下搶權）",
+            "weight": 0.148
+          },
+          {
+            "idx": 4,
+            "name": "抉擇：爭權時不耗迴避純擲對決",
+            "weight": 0.1401
+          },
+          {
+            "idx": 11,
+            "name": "情境交互：迴避隊位於山霧（加值翻倍）時耗迴避",
+            "weight": 0.1247
+          },
+          {
+            "idx": 1,
+            "name": "抉擇：奪權放棄改領迴避標記",
+            "weight": 0.0397
+          },
+          {
+            "idx": 14,
+            "name": "情境交互：己方最高統帥（毛澤東／蔣中正）暴露遇險時奪權",
+            "weight": 0.0067
+          },
+          {
+            "idx": 2,
+            "name": "抉擇：搶權時額外消耗迴避標記加值",
+            "weight": -0.0006
+          }
+        ],
+        "linearTopNegative": [
+          {
+            "idx": 17,
+            "name": "心智預判：對手下拍極可能圍殲空襲或斬首我方將帥（高殺機預判下搶權）",
+            "weight": -0.461
+          },
+          {
+            "idx": 15,
+            "name": "情境交互：敵方最高統帥暴露可斬首時奪權",
+            "weight": -0.3945
+          },
+          {
+            "idx": 13,
+            "name": "情境交互：積分劇本領先時改領迴避求穩（落後拚搶）",
+            "weight": -0.2579
+          },
+          {
+            "idx": 19,
+            "name": "二階奪爭權：二階推演預見敵將斬首我統帥或強破空城時，緊急搶權或耗迴避反制",
+            "weight": -0.2493
+          },
+          {
+            "idx": 7,
+            "name": "情境交互：己方真身與敵同格危機時奪權",
+            "weight": -0.2299
+          },
+          {
+            "idx": 21,
+            "name": "二階奪爭權：敵方被我假熱點牽制（對我低實質威脅）時，改領迴避白賺籌碼",
+            "weight": -0.1516
+          },
+          {
+            "idx": 22,
+            "name": "心理奪爭權：釣掃雷反咬收網——敵軍剛踩進我重兵孤影陷阱翻出主力，立刻全力爭權反吃",
+            "weight": -0.1379
+          },
+          {
+            "idx": 18,
+            "name": "心智預判：預判對手下拍傾向被動迂迴（低威脅下改領迴避）",
+            "weight": -0.1215
+          },
+          {
+            "idx": 20,
+            "name": "二階奪爭權：敵方即將搶先攔截我次優熱點或發動讀心破霧時，先手搶權打亂節奏",
+            "weight": -0.1124
+          },
+          {
+            "idx": 10,
+            "name": "情境交互：手握多枚迴避時耗迴避搶權",
+            "weight": -0.0984
+          },
+          {
+            "idx": 9,
+            "name": "情境交互：敵方暴露真身（或暴露統帥）可反殺時奪權",
+            "weight": -0.0634
+          },
+          {
+            "idx": 0,
+            "name": "抉擇：奪權發動擲骰搶權",
+            "weight": -0.0397
+          }
+        ],
+        "allLinear": [
+          {
+            "idx": 0,
+            "name": "抉擇：奪權發動擲骰搶權",
+            "weight": -0.0397
+          },
+          {
+            "idx": 1,
+            "name": "抉擇：奪權放棄改領迴避標記",
+            "weight": 0.0397
+          },
+          {
+            "idx": 2,
+            "name": "抉擇：搶權時額外消耗迴避標記加值",
+            "weight": -0.0006
+          },
+          {
+            "idx": 3,
+            "name": "抉擇：奪權時啟用將領特技（林彪／朱德／吳奇偉）",
+            "weight": 0.2826
+          },
+          {
+            "idx": 4,
+            "name": "抉擇：爭權時不耗迴避純擲對決",
+            "weight": 0.1401
+          },
+          {
+            "idx": 5,
+            "name": "情境交互：高失敗計數時發動奪權",
+            "weight": 0.2585
+          },
+          {
+            "idx": 6,
+            "name": "情境交互：敵方逼近劇本目標格或接近積分達標時奪權",
+            "weight": 0.2119
+          },
+          {
+            "idx": 7,
+            "name": "情境交互：己方真身與敵同格危機時奪權",
+            "weight": -0.2299
+          },
+          {
+            "idx": 8,
+            "name": "情境交互：己方瀕臨全色清場（或破霧敗北）時奪權",
+            "weight": 0.435
+          },
+          {
+            "idx": 9,
+            "name": "情境交互：敵方暴露真身（或暴露統帥）可反殺時奪權",
+            "weight": -0.0634
+          },
+          {
+            "idx": 10,
+            "name": "情境交互：手握多枚迴避時耗迴避搶權",
+            "weight": -0.0984
+          },
+          {
+            "idx": 11,
+            "name": "情境交互：迴避隊位於山霧（加值翻倍）時耗迴避",
+            "weight": 0.1247
+          },
+          {
+            "idx": 12,
+            "name": "情境交互：對手剛分兵暴露時耗迴避爭權",
+            "weight": 0.3663
+          },
+          {
+            "idx": 13,
+            "name": "情境交互：積分劇本領先時改領迴避求穩（落後拚搶）",
+            "weight": -0.2579
+          },
+          {
+            "idx": 14,
+            "name": "情境交互：己方最高統帥（毛澤東／蔣中正）暴露遇險時奪權",
+            "weight": 0.0067
+          },
+          {
+            "idx": 15,
+            "name": "情境交互：敵方最高統帥暴露可斬首時奪權",
+            "weight": -0.3945
+          },
+          {
+            "idx": 16,
+            "name": "心智預判：對手下拍極可能達標或癱瘓機場（高目標威脅預判下搶權）",
+            "weight": 0.148
+          },
+          {
+            "idx": 17,
+            "name": "心智預判：對手下拍極可能圍殲空襲或斬首我方將帥（高殺機預判下搶權）",
+            "weight": -0.461
+          },
+          {
+            "idx": 18,
+            "name": "心智預判：預判對手下拍傾向被動迂迴（低威脅下改領迴避）",
+            "weight": -0.1215
+          },
+          {
+            "idx": 19,
+            "name": "二階奪爭權：二階推演預見敵將斬首我統帥或強破空城時，緊急搶權或耗迴避反制",
+            "weight": -0.2493
+          },
+          {
+            "idx": 20,
+            "name": "二階奪爭權：敵方即將搶先攔截我次優熱點或發動讀心破霧時，先手搶權打亂節奏",
+            "weight": -0.1124
+          },
+          {
+            "idx": 21,
+            "name": "二階奪爭權：敵方被我假熱點牽制（對我低實質威脅）時，改領迴避白賺籌碼",
+            "weight": -0.1516
+          },
+          {
+            "idx": 22,
+            "name": "心理奪爭權：釣掃雷反咬收網——敵軍剛踩進我重兵孤影陷阱翻出主力，立刻全力爭權反吃",
+            "weight": -0.1379
+          },
+          {
+            "idx": 23,
+            "name": "心理奪爭權：以真亂假直插賽點——我方孤影真身已貼近目標且敵被假霧牽制，果斷搶權絕殺",
+            "weight": 0.7839
+          }
+        ],
+        "topConceptNeurons": [
+          {
+            "id": 5,
+            "outputWeight": 0.1971,
+            "bias": -0.3435,
+            "strength": 0.1716,
+            "positiveDrivers": [
+              {
+                "name": "情境交互：己方瀕臨全色清場（或破霧敗北）時奪權",
+                "u": 0.4451
+              },
+              {
+                "name": "情境交互：高失敗計數時發動奪權",
+                "u": 0.2871
+              },
+              {
+                "name": "抉擇：奪權時啟用將領特技（林彪／朱德／吳奇偉）",
+                "u": 0.2728
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "情境交互：積分劇本領先時改領迴避求穩（落後拚搶）",
+                "u": -0.3588
+              },
+              {
+                "name": "情境交互：手握多枚迴避時耗迴避搶權",
+                "u": -0.2609
+              },
+              {
+                "name": "情境交互：敵方逼近劇本目標格或接近積分達標時奪權",
+                "u": -0.1751
+              }
+            ]
+          },
+          {
+            "id": 6,
+            "outputWeight": -0.1659,
+            "bias": -0.1899,
+            "strength": 0.1226,
+            "positiveDrivers": [
+              {
+                "name": "情境交互：己方瀕臨全色清場（或破霧敗北）時奪權",
+                "u": 0.1684
+              },
+              {
+                "name": "心智預判：預判對手下拍傾向被動迂迴（低威脅下改領迴避）",
+                "u": 0.1635
+              },
+              {
+                "name": "情境交互：己方最高統帥（毛澤東／蔣中正）暴露遇險時奪權",
+                "u": 0.1574
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "情境交互：手握多枚迴避時耗迴避搶權",
+                "u": -0.324
+              },
+              {
+                "name": "抉擇：搶權時額外消耗迴避標記加值",
+                "u": -0.2854
+              },
+              {
+                "name": "情境交互：積分劇本領先時改領迴避求穩（落後拚搶）",
+                "u": -0.2815
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "outputWeight": 0.1632,
+            "bias": 0.1577,
+            "strength": 0.1218,
+            "positiveDrivers": [
+              {
+                "name": "情境交互：己方瀕臨全色清場（或破霧敗北）時奪權",
+                "u": 0.2203
+              },
+              {
+                "name": "情境交互：己方最高統帥（毛澤東／蔣中正）暴露遇險時奪權",
+                "u": 0.1481
+              },
+              {
+                "name": "抉擇：爭權時不耗迴避純擲對決",
+                "u": 0.112
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "情境交互：積分劇本領先時改領迴避求穩（落後拚搶）",
+                "u": -0.36
+              },
+              {
+                "name": "情境交互：手握多枚迴避時耗迴避搶權",
+                "u": -0.3145
+              },
+              {
+                "name": "抉擇：搶權時額外消耗迴避標記加值",
+                "u": -0.2318
+              }
+            ]
+          },
+          {
+            "id": 14,
+            "outputWeight": 0.1602,
+            "bias": -0.1651,
+            "strength": 0.1138,
+            "positiveDrivers": [
+              {
+                "name": "情境交互：己方最高統帥（毛澤東／蔣中正）暴露遇險時奪權",
+                "u": 0.2161
+              },
+              {
+                "name": "情境交互：己方瀕臨全色清場（或破霧敗北）時奪權",
+                "u": 0.1818
+              },
+              {
+                "name": "心智預判：預判對手下拍傾向被動迂迴（低威脅下改領迴避）",
+                "u": 0.1187
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "抉擇：搶權時額外消耗迴避標記加值",
+                "u": -0.2995
+              },
+              {
+                "name": "情境交互：手握多枚迴避時耗迴避搶權",
+                "u": -0.274
+              },
+              {
+                "name": "情境交互：積分劇本領先時改領迴避求穩（落後拚搶）",
+                "u": -0.2699
+              }
+            ]
+          }
+        ]
+      },
+      "blank": {
+        "headName": "red_四代心理以真亂假空白歸隊",
+        "updates": 481,
+        "linearTopPositive": [
+          {
+            "idx": 1,
+            "name": "歸隊候選：該縱隊本隊儲備空缺比例",
+            "weight": 0.0442
+          },
+          {
+            "idx": 4,
+            "name": "歸隊候選：該縱隊屬高速輕裝（移動力五以上）",
+            "weight": 0.0379
+          },
+          {
+            "idx": 5,
+            "name": "歸隊候選：該縱隊所屬顏色正瀕臨全色清場",
+            "weight": 0
+          },
+          {
+            "idx": 2,
+            "name": "歸隊候選：該縱隊距離最近敵方單位貼近度",
+            "weight": -0.0597
+          },
+          {
+            "idx": 3,
+            "name": "歸隊候選：該縱隊兵力木塊規模",
+            "weight": -0.1331
+          },
+          {
+            "idx": 0,
+            "name": "歸隊候選：該縱隊目前正處於明牌暴露狀態",
+            "weight": -0.3097
+          }
+        ],
+        "linearTopNegative": [
+          {
+            "idx": 0,
+            "name": "歸隊候選：該縱隊目前正處於明牌暴露狀態",
+            "weight": -0.3097
+          },
+          {
+            "idx": 3,
+            "name": "歸隊候選：該縱隊兵力木塊規模",
+            "weight": -0.1331
+          },
+          {
+            "idx": 2,
+            "name": "歸隊候選：該縱隊距離最近敵方單位貼近度",
+            "weight": -0.0597
+          },
+          {
+            "idx": 5,
+            "name": "歸隊候選：該縱隊所屬顏色正瀕臨全色清場",
+            "weight": 0
+          },
+          {
+            "idx": 4,
+            "name": "歸隊候選：該縱隊屬高速輕裝（移動力五以上）",
+            "weight": 0.0379
+          },
+          {
+            "idx": 1,
+            "name": "歸隊候選：該縱隊本隊儲備空缺比例",
+            "weight": 0.0442
+          }
+        ],
+        "allLinear": [
+          {
+            "idx": 0,
+            "name": "歸隊候選：該縱隊目前正處於明牌暴露狀態",
+            "weight": -0.3097
+          },
+          {
+            "idx": 1,
+            "name": "歸隊候選：該縱隊本隊儲備空缺比例",
+            "weight": 0.0442
+          },
+          {
+            "idx": 2,
+            "name": "歸隊候選：該縱隊距離最近敵方單位貼近度",
+            "weight": -0.0597
+          },
+          {
+            "idx": 3,
+            "name": "歸隊候選：該縱隊兵力木塊規模",
+            "weight": -0.1331
+          },
+          {
+            "idx": 4,
+            "name": "歸隊候選：該縱隊屬高速輕裝（移動力五以上）",
+            "weight": 0.0379
+          },
+          {
+            "idx": 5,
+            "name": "歸隊候選：該縱隊所屬顏色正瀕臨全色清場",
+            "weight": 0
+          }
+        ],
+        "topConceptNeurons": [
+          {
+            "id": 3,
+            "outputWeight": -0.1747,
+            "bias": -0.07,
+            "strength": 0.0593,
+            "positiveDrivers": [
+              {
+                "name": "歸隊候選：該縱隊本隊儲備空缺比例",
+                "u": 0.0772
+              },
+              {
+                "name": "歸隊候選：該縱隊屬高速輕裝（移動力五以上）",
+                "u": 0.0189
+              },
+              {
+                "name": "歸隊候選：該縱隊距離最近敵方單位貼近度",
+                "u": -0.045
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "歸隊候選：該縱隊目前正處於明牌暴露狀態",
+                "u": -0.3065
+              },
+              {
+                "name": "歸隊候選：該縱隊所屬顏色正瀕臨全色清場",
+                "u": -0.0918
+              },
+              {
+                "name": "歸隊候選：該縱隊兵力木塊規模",
+                "u": -0.0675
+              }
+            ]
+          },
+          {
+            "id": 5,
+            "outputWeight": -0.1587,
+            "bias": -0.0512,
+            "strength": 0.052,
+            "positiveDrivers": [
+              {
+                "name": "歸隊候選：該縱隊本隊儲備空缺比例",
+                "u": 0.0963
+              },
+              {
+                "name": "歸隊候選：該縱隊屬高速輕裝（移動力五以上）",
+                "u": 0.0046
+              },
+              {
+                "name": "歸隊候選：該縱隊距離最近敵方單位貼近度",
+                "u": -0.0365
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "歸隊候選：該縱隊目前正處於明牌暴露狀態",
+                "u": -0.2925
+              },
+              {
+                "name": "歸隊候選：該縱隊所屬顏色正瀕臨全色清場",
+                "u": -0.0907
+              },
+              {
+                "name": "歸隊候選：該縱隊兵力木塊規模",
+                "u": -0.0539
+              }
+            ]
+          }
+        ]
+      },
+      "battle": {
+        "headName": "red_四代心理以真亂假山地野戰",
+        "updates": 456,
+        "linearTopPositive": [
+          {
+            "idx": 13,
+            "name": "野戰交互：兵力劣勢時開啟山地掩護減傷",
+            "weight": 0.5674
+          },
+          {
+            "idx": 11,
+            "name": "野戰交互：紅正規軍壓入近／貼近區（發揮穿插）",
+            "weight": 0.34
+          },
+          {
+            "idx": 4,
+            "name": "野戰抉擇：機動原地開啟山地掩護",
+            "weight": 0.2556
+          },
+          {
+            "idx": 2,
+            "name": "野戰抉擇：機動向敵前進壓近一區",
+            "weight": 0.21
+          },
+          {
+            "idx": 14,
+            "name": "野戰交互：兵力劣勢時嘗試脫離戰場",
+            "weight": 0.1287
+          },
+          {
+            "idx": 6,
+            "name": "野戰抉擇：脫離階段不撤退繼續交戰",
+            "weight": 0.1085
+          },
+          {
+            "idx": 15,
+            "name": "野戰交互：背負致命重創罰值時改耗迴避脫離",
+            "weight": 0.0981
+          },
+          {
+            "idx": 8,
+            "name": "野戰抉擇：脫離階段消耗迴避直接撤離",
+            "weight": 0.0711
+          },
+          {
+            "idx": 9,
+            "name": "野戰交互：兵力佔優時前進壓近（或劣勢時後撤）",
+            "weight": 0.0492
+          },
+          {
+            "idx": 1,
+            "name": "野戰抉擇：一般射擊不發動穿插",
+            "weight": 0.0049
+          }
+        ],
+        "linearTopNegative": [
+          {
+            "idx": 3,
+            "name": "野戰抉擇：機動原地穩守不變區",
+            "weight": -0.2281
+          },
+          {
+            "idx": 7,
+            "name": "野戰抉擇：脫離階段擲骰嘗試全員脫離",
+            "weight": -0.1589
+          },
+          {
+            "idx": 12,
+            "name": "野戰交互：黑游擊隊遇強敵嘗試脫離保命",
+            "weight": -0.1071
+          },
+          {
+            "idx": 5,
+            "name": "野戰抉擇：機動向後撤退拉遠一區",
+            "weight": -0.0805
+          },
+          {
+            "idx": 0,
+            "name": "野戰抉擇：開火同時發動紅軍近戰穿插手榴彈",
+            "weight": -0.0049
+          },
+          {
+            "idx": 10,
+            "name": "野戰交互：藍中央軍向遠區拉開（發揮遠距＋1）",
+            "weight": 0
+          },
+          {
+            "idx": 1,
+            "name": "野戰抉擇：一般射擊不發動穿插",
+            "weight": 0.0049
+          },
+          {
+            "idx": 9,
+            "name": "野戰交互：兵力佔優時前進壓近（或劣勢時後撤）",
+            "weight": 0.0492
+          },
+          {
+            "idx": 8,
+            "name": "野戰抉擇：脫離階段消耗迴避直接撤離",
+            "weight": 0.0711
+          },
+          {
+            "idx": 15,
+            "name": "野戰交互：背負致命重創罰值時改耗迴避脫離",
+            "weight": 0.0981
+          }
+        ],
+        "allLinear": [
+          {
+            "idx": 0,
+            "name": "野戰抉擇：開火同時發動紅軍近戰穿插手榴彈",
+            "weight": -0.0049
+          },
+          {
+            "idx": 1,
+            "name": "野戰抉擇：一般射擊不發動穿插",
+            "weight": 0.0049
+          },
+          {
+            "idx": 2,
+            "name": "野戰抉擇：機動向敵前進壓近一區",
+            "weight": 0.21
+          },
+          {
+            "idx": 3,
+            "name": "野戰抉擇：機動原地穩守不變區",
+            "weight": -0.2281
+          },
+          {
+            "idx": 4,
+            "name": "野戰抉擇：機動原地開啟山地掩護",
+            "weight": 0.2556
+          },
+          {
+            "idx": 5,
+            "name": "野戰抉擇：機動向後撤退拉遠一區",
+            "weight": -0.0805
+          },
+          {
+            "idx": 6,
+            "name": "野戰抉擇：脫離階段不撤退繼續交戰",
+            "weight": 0.1085
+          },
+          {
+            "idx": 7,
+            "name": "野戰抉擇：脫離階段擲骰嘗試全員脫離",
+            "weight": -0.1589
+          },
+          {
+            "idx": 8,
+            "name": "野戰抉擇：脫離階段消耗迴避直接撤離",
+            "weight": 0.0711
+          },
+          {
+            "idx": 9,
+            "name": "野戰交互：兵力佔優時前進壓近（或劣勢時後撤）",
+            "weight": 0.0492
+          },
+          {
+            "idx": 10,
+            "name": "野戰交互：藍中央軍向遠區拉開（發揮遠距＋1）",
+            "weight": 0
+          },
+          {
+            "idx": 11,
+            "name": "野戰交互：紅正規軍壓入近／貼近區（發揮穿插）",
+            "weight": 0.34
+          },
+          {
+            "idx": 12,
+            "name": "野戰交互：黑游擊隊遇強敵嘗試脫離保命",
+            "weight": -0.1071
+          },
+          {
+            "idx": 13,
+            "name": "野戰交互：兵力劣勢時開啟山地掩護減傷",
+            "weight": 0.5674
+          },
+          {
+            "idx": 14,
+            "name": "野戰交互：兵力劣勢時嘗試脫離戰場",
+            "weight": 0.1287
+          },
+          {
+            "idx": 15,
+            "name": "野戰交互：背負致命重創罰值時改耗迴避脫離",
+            "weight": 0.0981
+          }
+        ],
+        "topConceptNeurons": [
+          {
+            "id": 6,
+            "outputWeight": -0.0566,
+            "bias": 0.2203,
+            "strength": 0.0242,
+            "positiveDrivers": [
+              {
+                "name": "野戰交互：紅正規軍壓入近／貼近區（發揮穿插）",
+                "u": 0.2242
+              },
+              {
+                "name": "野戰交互：兵力劣勢時開啟山地掩護減傷",
+                "u": 0.2075
+              },
+              {
+                "name": "野戰抉擇：脫離階段消耗迴避直接撤離",
+                "u": 0.143
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "野戰抉擇：機動原地穩守不變區",
+                "u": -0.1731
+              },
+              {
+                "name": "野戰抉擇：脫離階段擲骰嘗試全員脫離",
+                "u": -0.0693
+              },
+              {
+                "name": "野戰交互：黑游擊隊遇強敵嘗試脫離保命",
+                "u": -0.0574
+              }
+            ]
+          },
+          {
+            "id": 8,
+            "outputWeight": -0.0404,
+            "bias": 0.1505,
+            "strength": 0.0159,
+            "positiveDrivers": [
+              {
+                "name": "野戰交互：兵力劣勢時開啟山地掩護減傷",
+                "u": 0.2367
+              },
+              {
+                "name": "野戰抉擇：脫離階段消耗迴避直接撤離",
+                "u": 0.1685
+              },
+              {
+                "name": "野戰交互：紅正規軍壓入近／貼近區（發揮穿插）",
+                "u": 0.1402
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "野戰抉擇：機動原地穩守不變區",
+                "u": -0.1028
+              },
+              {
+                "name": "野戰交互：黑游擊隊遇強敵嘗試脫離保命",
+                "u": -0.1008
+              },
+              {
+                "name": "野戰抉擇：脫離階段擲骰嘗試全員脫離",
+                "u": -0.086
+              }
+            ]
+          },
+          {
+            "id": 4,
+            "outputWeight": -0.0329,
+            "bias": 0.0388,
+            "strength": 0.0118,
+            "positiveDrivers": [
+              {
+                "name": "野戰交互：兵力劣勢時開啟山地掩護減傷",
+                "u": 0.1963
+              },
+              {
+                "name": "野戰抉擇：脫離階段消耗迴避直接撤離",
+                "u": 0.16
+              },
+              {
+                "name": "野戰交互：紅正規軍壓入近／貼近區（發揮穿插）",
+                "u": 0.1468
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "野戰抉擇：機動原地穩守不變區",
+                "u": -0.1088
+              },
+              {
+                "name": "野戰交互：黑游擊隊遇強敵嘗試脫離保命",
+                "u": -0.0859
+              },
+              {
+                "name": "野戰抉擇：脫離階段擲骰嘗試全員脫離",
+                "u": -0.0593
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "kmt": {
+      "side": "kmt",
+      "gamesLearned": 960,
+      "main": {
+        "headName": "kmt_四代心理以真亂假主戰略",
+        "updates": 960,
+        "linearTopPositive": [
+          {
+            "idx": 38,
+            "name": "交戰物理：攻防雙方木塊兵力優勢差",
+            "weight": 0.9866
+          },
+          {
+            "idx": 42,
+            "name": "劇本目標直進：本動推進指定抵達縱隊、重兵集結格或直接亮牌達標",
+            "weight": 0.9104
+          },
+          {
+            "idx": 39,
+            "name": "斬將物理：目標為敵縱隊表殘兵帶指揮將領（擊滅有機率斬將＋2分）",
+            "weight": 0.7662
+          },
+          {
+            "idx": 58,
+            "name": "心智預判：預判對手下拍將衝刺劇本目標或搶攻機場（高警訊下攔阻或搶先達標）",
+            "weight": 0.7624
+          },
+          {
+            "idx": 6,
+            "name": "行動：行軍—向友軍靠攏疊厚霧",
+            "weight": 0.7472
+          },
+          {
+            "idx": 1,
+            "name": "行動：主動翻開真身（明牌留駐）",
+            "weight": 0.7441
+          },
+          {
+            "idx": 19,
+            "name": "行動：整編—合併調撥兵力",
+            "weight": 0.7351
+          },
+          {
+            "idx": 10,
+            "name": "行動：表一實兵或情報偵查",
+            "weight": 0.7203
+          },
+          {
+            "idx": 66,
+            "name": "二階反讀心：金蟬脫殼——將遭對手眼中所鎖定之高嫌疑己方真身格撤出或疊霧化解",
+            "weight": 0.6098
+          },
+          {
+            "idx": 28,
+            "name": "偵查物理：目標格敵問號稀疏度（孤影偏正、厚霧偏負）",
+            "weight": 0.6036
+          },
+          {
+            "idx": 26,
+            "name": "物理：行動結尾觸發雙方爭權",
+            "weight": 0.5609
+          },
+          {
+            "idx": 17,
+            "name": "行動：亮牌宣告（抵達、集結、控城目標）",
+            "weight": 0.5214
+          },
+          {
+            "idx": 68,
+            "name": "二階反讀心：逆算攔截破霧——鎖定二代敵腦即將發動讀心突襲或搶點之主力搶先掃雷圍殲",
+            "weight": 0.5031
+          },
+          {
+            "idx": 40,
+            "name": "統帥獵殺：本動直接圍殲、空襲或逼近敵方暴露最高統帥（毛澤東／蔣中正）",
+            "weight": 0.4453
+          },
+          {
+            "idx": 56,
+            "name": "心智預判：本動作直接壓制或攔截對手預判最熱點格",
+            "weight": 0.3444
+          },
+          {
+            "idx": 62,
+            "name": "心智預判：暴露破綻預警——本動暴露真身將正中對手斬首反殺區",
+            "weight": 0.3368
+          },
+          {
+            "idx": 14,
+            "name": "行動：空軍空襲轟炸",
+            "weight": 0.2333
+          },
+          {
+            "idx": 29,
+            "name": "偵查物理：單格偵查總修正值（正規化）",
+            "weight": 0.2291
+          },
+          {
+            "idx": 27,
+            "name": "物理：本行動須主動暴露己方真身",
+            "weight": 0.2179
+          },
+          {
+            "idx": 65,
+            "name": "二階反讀心：真假聯動聲東擊西——同拍真身推進並順路派異格空白赴敵預測熱點釣魚",
+            "weight": 0.2141
+          },
+          {
+            "idx": 20,
+            "name": "行動：整編—工程（扎西、奪船、斷橋、搶修、浮橋、碉堡、擴紅、增援、火燒輜重）",
+            "weight": 0.2075
+          },
+          {
+            "idx": 4,
+            "name": "行動：行軍—朝敵方劇本目標格攔截",
+            "weight": 0.1792
+          },
+          {
+            "idx": 23,
+            "name": "物理：行動結尾保留主動權（免骰連打）",
+            "weight": 0.1728
+          },
+          {
+            "idx": 13,
+            "name": "行動：佈設偵察兵",
+            "weight": 0.095
+          }
+        ],
+        "linearTopNegative": [
+          {
+            "idx": 32,
+            "name": "防禦物理：本動可解除己方瀕臨全色清場或破霧敗北危機",
+            "weight": -0.6888
+          },
+          {
+            "idx": 33,
+            "name": "行軍物理：所宣告編隊之三檔移動力高低",
+            "weight": -0.6423
+          },
+          {
+            "idx": 22,
+            "name": "行動：主動讓出主動權",
+            "weight": -0.6283
+          },
+          {
+            "idx": 61,
+            "name": "心智預判：反預判繞道——刻意避開對手預判將圍剿之熱點格",
+            "weight": -0.6204
+          },
+          {
+            "idx": 2,
+            "name": "行動：主動收回空白（示牌歸隊）",
+            "weight": -0.567
+          },
+          {
+            "idx": 9,
+            "name": "行動：行軍—自由機動探索",
+            "weight": -0.4971
+          },
+          {
+            "idx": 24,
+            "name": "物理：行動結尾直接移交主動權",
+            "weight": -0.4634
+          },
+          {
+            "idx": 59,
+            "name": "心智預判：預判對手下拍將圍殲、空襲或斬首統帥與名將（高殺機下護駕隱匿或避險）",
+            "weight": -0.4436
+          },
+          {
+            "idx": 7,
+            "name": "行動：行軍—抽兵分頭佯動或繞翼脫離",
+            "weight": -0.4367
+          },
+          {
+            "idx": 11,
+            "name": "行動：表二空軍高空偵照",
+            "weight": -0.4014
+          },
+          {
+            "idx": 75,
+            "name": "心理反叛：節奏習慣養成後突變——前兩拍連打常規模式後，本拍突然切換以真亂假反殺",
+            "weight": -0.3902
+          },
+          {
+            "idx": 64,
+            "name": "二階反讀心：棄熱打冷——避開對手預判將封鎖之熱點，改攻次優目標或冷門機場",
+            "weight": -0.3633
+          },
+          {
+            "idx": 74,
+            "name": "心理護欄：安全以真亂假條件——非毛蔣統帥且非瀕臨全色清場時執行以真亂假（防一翻即爆）",
+            "weight": -0.3194
+          },
+          {
+            "idx": 34,
+            "name": "行軍物理：本動啟動該色問號比例（全批或拆堆）",
+            "weight": -0.2648
+          },
+          {
+            "idx": 8,
+            "name": "行動：行軍—朝國軍機場推進或回防",
+            "weight": -0.2602
+          },
+          {
+            "idx": 0,
+            "name": "行動：隱匿佈霧（蓋回問號補霧）",
+            "weight": -0.2446
+          },
+          {
+            "idx": 69,
+            "name": "二階反讀心：主動變奏破規律——近期動作與對手預期高度重疊時主動切換戰術大類",
+            "weight": -0.2399
+          },
+          {
+            "idx": 18,
+            "name": "行動：整編—拆分輕騎（擴增問號與高速）",
+            "weight": -0.2333
+          },
+          {
+            "idx": 37,
+            "name": "行軍物理：落腳進入山霧掩護（正）或踏入敵機場半徑（負）",
+            "weight": -0.1937
+          },
+          {
+            "idx": 71,
+            "name": "心理欺敵：逆向聲東擊西——空白大軍走常規吸目光，反派真身直插敵認定為假餌的表面熱點",
+            "weight": -0.1625
+          },
+          {
+            "idx": 67,
+            "name": "二階反讀心：空城反口袋——二階算出敵將斬首或強攻我熱點時，抽離統帥或預伏重兵反咬",
+            "weight": -0.1538
+          },
+          {
+            "idx": 12,
+            "name": "行動：表三游擊或保安團滲透",
+            "weight": -0.1512
+          },
+          {
+            "idx": 63,
+            "name": "心智預判：二階誘敵——單派空白疑兵踏入對手高預判熱點釣魚",
+            "weight": -0.1379
+          },
+          {
+            "idx": 21,
+            "name": "行動：發動將領特技",
+            "weight": -0.1178
+          }
+        ],
+        "allLinear": [
+          {
+            "idx": 0,
+            "name": "行動：隱匿佈霧（蓋回問號補霧）",
+            "weight": -0.2446
+          },
+          {
+            "idx": 1,
+            "name": "行動：主動翻開真身（明牌留駐）",
+            "weight": 0.7441
+          },
+          {
+            "idx": 2,
+            "name": "行動：主動收回空白（示牌歸隊）",
+            "weight": -0.567
+          },
+          {
+            "idx": 3,
+            "name": "行動：行軍—朝己方劇本目標格推進",
+            "weight": 0.0948
+          },
+          {
+            "idx": 4,
+            "name": "行動：行軍—朝敵方劇本目標格攔截",
+            "weight": 0.1792
+          },
+          {
+            "idx": 5,
+            "name": "行動：行軍—朝敵軍逼近貼身",
+            "weight": -0.0855
+          },
+          {
+            "idx": 6,
+            "name": "行動：行軍—向友軍靠攏疊厚霧",
+            "weight": 0.7472
+          },
+          {
+            "idx": 7,
+            "name": "行動：行軍—抽兵分頭佯動或繞翼脫離",
+            "weight": -0.4367
+          },
+          {
+            "idx": 8,
+            "name": "行動：行軍—朝國軍機場推進或回防",
+            "weight": -0.2602
+          },
+          {
+            "idx": 9,
+            "name": "行動：行軍—自由機動探索",
+            "weight": -0.4971
+          },
+          {
+            "idx": 10,
+            "name": "行動：表一實兵或情報偵查",
+            "weight": 0.7203
+          },
+          {
+            "idx": 11,
+            "name": "行動：表二空軍高空偵照",
+            "weight": -0.4014
+          },
+          {
+            "idx": 12,
+            "name": "行動：表三游擊或保安團滲透",
+            "weight": -0.1512
+          },
+          {
+            "idx": 13,
+            "name": "行動：佈設偵察兵",
+            "weight": 0.095
+          },
+          {
+            "idx": 14,
+            "name": "行動：空軍空襲轟炸",
+            "weight": 0.2333
+          },
+          {
+            "idx": 15,
+            "name": "行動：黑游擊隊伏擊",
+            "weight": 0
+          },
+          {
+            "idx": 16,
+            "name": "行動：圍殲交戰（含機場守軍攻堅）",
+            "weight": 0.0345
+          },
+          {
+            "idx": 17,
+            "name": "行動：亮牌宣告（抵達、集結、控城目標）",
+            "weight": 0.5214
+          },
+          {
+            "idx": 18,
+            "name": "行動：整編—拆分輕騎（擴增問號與高速）",
+            "weight": -0.2333
+          },
+          {
+            "idx": 19,
+            "name": "行動：整編—合併調撥兵力",
+            "weight": 0.7351
+          },
+          {
+            "idx": 20,
+            "name": "行動：整編—工程（扎西、奪船、斷橋、搶修、浮橋、碉堡、擴紅、增援、火燒輜重）",
+            "weight": 0.2075
+          },
+          {
+            "idx": 21,
+            "name": "行動：發動將領特技",
+            "weight": -0.1178
+          },
+          {
+            "idx": 22,
+            "name": "行動：主動讓出主動權",
+            "weight": -0.6283
+          },
+          {
+            "idx": 23,
+            "name": "物理：行動結尾保留主動權（免骰連打）",
+            "weight": 0.1728
+          },
+          {
+            "idx": 24,
+            "name": "物理：行動結尾直接移交主動權",
+            "weight": -0.4634
+          },
+          {
+            "idx": 25,
+            "name": "物理：行動結尾觸發對手奪權",
+            "weight": 0.0624
+          },
+          {
+            "idx": 26,
+            "name": "物理：行動結尾觸發雙方爭權",
+            "weight": 0.5609
+          },
+          {
+            "idx": 27,
+            "name": "物理：本行動須主動暴露己方真身",
+            "weight": 0.2179
+          },
+          {
+            "idx": 28,
+            "name": "偵查物理：目標格敵問號稀疏度（孤影偏正、厚霧偏負）",
+            "weight": 0.6036
+          },
+          {
+            "idx": 29,
+            "name": "偵查物理：單格偵查總修正值（正規化）",
+            "weight": 0.2291
+          },
+          {
+            "idx": 30,
+            "name": "偵查物理：目標敵問號已掛情報標記",
+            "weight": 0.0915
+          },
+          {
+            "idx": 31,
+            "name": "偵查物理：若翻中敵真身將立即觸發全色清場或破霧勝利",
+            "weight": 0.083
+          },
+          {
+            "idx": 32,
+            "name": "防禦物理：本動可解除己方瀕臨全色清場或破霧敗北危機",
+            "weight": -0.6888
+          },
+          {
+            "idx": 33,
+            "name": "行軍物理：所宣告編隊之三檔移動力高低",
+            "weight": -0.6423
+          },
+          {
+            "idx": 34,
+            "name": "行軍物理：本動啟動該色問號比例（全批或拆堆）",
+            "weight": -0.2648
+          },
+          {
+            "idx": 35,
+            "name": "行軍物理：行軍後距離目標縮短幅度",
+            "weight": -0.0176
+          },
+          {
+            "idx": 36,
+            "name": "行軍物理：純以空白疑兵單飛（正）或攜帶真身同行（負）",
+            "weight": -0.0084
+          },
+          {
+            "idx": 37,
+            "name": "行軍物理：落腳進入山霧掩護（正）或踏入敵機場半徑（負）",
+            "weight": -0.1937
+          },
+          {
+            "idx": 38,
+            "name": "交戰物理：攻防雙方木塊兵力優勢差",
+            "weight": 0.9866
+          },
+          {
+            "idx": 39,
+            "name": "斬將物理：目標為敵縱隊表殘兵帶指揮將領（擊滅有機率斬將＋2分）",
+            "weight": 0.7662
+          },
+          {
+            "idx": 40,
+            "name": "統帥獵殺：本動直接圍殲、空襲或逼近敵方暴露最高統帥（毛澤東／蔣中正）",
+            "weight": 0.4453
+          },
+          {
+            "idx": 41,
+            "name": "統帥護駕：本動保護己方最高統帥（蓋霧隱蔽、脫離敵格或拉開安全距離）",
+            "weight": -0.0581
+          },
+          {
+            "idx": 42,
+            "name": "劇本目標直進：本動推進指定抵達縱隊、重兵集結格或直接亮牌達標",
+            "weight": 0.9104
+          },
+          {
+            "idx": 43,
+            "name": "機場純壓制：本動強攻或癱瘓機場守軍（守軍不計分，純癱瘓空軍或機場劇本勝）",
+            "weight": 0
+          },
+          {
+            "idx": 44,
+            "name": "劇本環境：本劇本啟用戰損積分勝負條件（木塊＋1、斬將＋2）",
+            "weight": 0
+          },
+          {
+            "idx": 45,
+            "name": "劇本環境：本劇本含全面破霧勝負條件（己方需破霧正、己方防破霧負）",
+            "weight": 0
+          },
+          {
+            "idx": 46,
+            "name": "劇本環境：本劇本含指定抵達或重兵集結條件（己方進攻正、攔截防守負）",
+            "weight": 0
+          },
+          {
+            "idx": 47,
+            "name": "劇本環境：本劇本場上存在毛澤東或蔣中正最高統帥覆滅即勝條款",
+            "weight": 0
+          },
+          {
+            "idx": 48,
+            "name": "局勢：積分劇本下戰損積分進度差（非積分劇本恆為零）",
+            "weight": 0
+          },
+          {
+            "idx": 49,
+            "name": "局勢：目前主動權失敗計數",
+            "weight": 0
+          },
+          {
+            "idx": 50,
+            "name": "局勢：己方已暴露縱隊比例",
+            "weight": 0
+          },
+          {
+            "idx": 51,
+            "name": "局勢：敵方已暴露縱隊比例",
+            "weight": 0
+          },
+          {
+            "idx": 52,
+            "name": "局勢：己方本隊空白儲備待補比例",
+            "weight": 0
+          },
+          {
+            "idx": 53,
+            "name": "局勢：本局已進行動數進度",
+            "weight": 0
+          },
+          {
+            "idx": 54,
+            "name": "局勢：己方總兵力木塊佔比",
+            "weight": 0
+          },
+          {
+            "idx": 55,
+            "name": "局勢：己方最高統帥目前正處於明牌暴露危險狀態",
+            "weight": 0
+          },
+          {
+            "idx": 56,
+            "name": "心智預判：本動作直接壓制或攔截對手預判最熱點格",
+            "weight": 0.3444
+          },
+          {
+            "idx": 57,
+            "name": "心智預判：鎖定對手「最像真身」高嫌疑問號掃雷或逼近",
+            "weight": -0.0569
+          },
+          {
+            "idx": 58,
+            "name": "心智預判：預判對手下拍將衝刺劇本目標或搶攻機場（高警訊下攔阻或搶先達標）",
+            "weight": 0.7624
+          },
+          {
+            "idx": 59,
+            "name": "心智預判：預判對手下拍將圍殲、空襲或斬首統帥與名將（高殺機下護駕隱匿或避險）",
+            "weight": -0.4436
+          },
+          {
+            "idx": 60,
+            "name": "心智預判：預判對手下拍將大舉掃雷破霧（高破霧警訊下疊霧、補霧或佯動）",
+            "weight": 0
+          },
+          {
+            "idx": 61,
+            "name": "心智預判：反預判繞道——刻意避開對手預判將圍剿之熱點格",
+            "weight": -0.6204
+          },
+          {
+            "idx": 62,
+            "name": "心智預判：暴露破綻預警——本動暴露真身將正中對手斬首反殺區",
+            "weight": 0.3368
+          },
+          {
+            "idx": 63,
+            "name": "心智預判：二階誘敵——單派空白疑兵踏入對手高預判熱點釣魚",
+            "weight": -0.1379
+          },
+          {
+            "idx": 64,
+            "name": "二階反讀心：棄熱打冷——避開對手預判將封鎖之熱點，改攻次優目標或冷門機場",
+            "weight": -0.3633
+          },
+          {
+            "idx": 65,
+            "name": "二階反讀心：真假聯動聲東擊西——同拍真身推進並順路派異格空白赴敵預測熱點釣魚",
+            "weight": 0.2141
+          },
+          {
+            "idx": 66,
+            "name": "二階反讀心：金蟬脫殼——將遭對手眼中所鎖定之高嫌疑己方真身格撤出或疊霧化解",
+            "weight": 0.6098
+          },
+          {
+            "idx": 67,
+            "name": "二階反讀心：空城反口袋——二階算出敵將斬首或強攻我熱點時，抽離統帥或預伏重兵反咬",
+            "weight": -0.1538
+          },
+          {
+            "idx": 68,
+            "name": "二階反讀心：逆算攔截破霧——鎖定二代敵腦即將發動讀心突襲或搶點之主力搶先掃雷圍殲",
+            "weight": 0.5031
+          },
+          {
+            "idx": 69,
+            "name": "二階反讀心：主動變奏破規律——近期動作與對手預期高度重疊時主動切換戰術大類",
+            "weight": -0.2399
+          },
+          {
+            "idx": 70,
+            "name": "心理欺敵：抽真留假孤影穿插——留空白疊厚扮主力，單抽真身成孤影假裝單飛空白直插目標",
+            "weight": -0.0927
+          },
+          {
+            "idx": 71,
+            "name": "心理欺敵：逆向聲東擊西——空白大軍走常規吸目光，反派真身直插敵認定為假餌的表面熱點",
+            "weight": -0.1625
+          },
+          {
+            "idx": 72,
+            "name": "心理欺敵：重兵孤影釣掃雷反咬——以六塊以上厚血主力單影貼敵，藉單格加三誘敵翻牌反吃",
+            "weight": 0.0187
+          },
+          {
+            "idx": 73,
+            "name": "心理欺敵：逆向空城直插危區——真身孤影大膽闖入敵機場或危區，賭對手當成佯攻空白不攔截",
+            "weight": 0.0696
+          },
+          {
+            "idx": 74,
+            "name": "心理護欄：安全以真亂假條件——非毛蔣統帥且非瀕臨全色清場時執行以真亂假（防一翻即爆）",
+            "weight": -0.3194
+          },
+          {
+            "idx": 75,
+            "name": "心理反叛：節奏習慣養成後突變——前兩拍連打常規模式後，本拍突然切換以真亂假反殺",
+            "weight": -0.3902
+          }
+        ],
+        "topConceptNeurons": [
+          {
+            "id": 1,
+            "outputWeight": 0.3694,
+            "bias": 0.0976,
+            "strength": 0.5869,
+            "positiveDrivers": [
+              {
+                "name": "交戰物理：攻防雙方木塊兵力優勢差",
+                "u": 0.3564
+              },
+              {
+                "name": "二階反讀心：逆算攔截破霧——鎖定二代敵腦即將發動讀心突襲或搶點之主力搶先掃雷圍殲",
+                "u": 0.2636
+              },
+              {
+                "name": "行動：表一實兵或情報偵查",
+                "u": 0.2585
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "心智預判：本動作直接壓制或攔截對手預判最熱點格",
+                "u": -0.5501
+              },
+              {
+                "name": "行動：表二空軍高空偵照",
+                "u": -0.4783
+              },
+              {
+                "name": "心理護欄：安全以真亂假條件——非毛蔣統帥且非瀕臨全色清場時執行以真亂假（防一翻即爆）",
+                "u": -0.4254
+              }
+            ]
+          },
+          {
+            "id": 29,
+            "outputWeight": 0.2941,
+            "bias": 0.1445,
+            "strength": 0.4929,
+            "positiveDrivers": [
+              {
+                "name": "行動：整編—合併調撥兵力",
+                "u": 0.5703
+              },
+              {
+                "name": "行動：表一實兵或情報偵查",
+                "u": 0.4339
+              },
+              {
+                "name": "行動：主動翻開真身（明牌留駐）",
+                "u": 0.3871
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "行動：表二空軍高空偵照",
+                "u": -0.6009
+              },
+              {
+                "name": "行動：行軍—朝敵軍逼近貼身",
+                "u": -0.3804
+              },
+              {
+                "name": "行軍物理：純以空白疑兵單飛（正）或攜帶真身同行（負）",
+                "u": -0.345
+              }
+            ]
+          },
+          {
+            "id": 24,
+            "outputWeight": 0.3019,
+            "bias": 0.0978,
+            "strength": 0.4708,
+            "positiveDrivers": [
+              {
+                "name": "行動：整編—合併調撥兵力",
+                "u": 0.4204
+              },
+              {
+                "name": "行動：表一實兵或情報偵查",
+                "u": 0.3859
+              },
+              {
+                "name": "斬將物理：目標為敵縱隊表殘兵帶指揮將領（擊滅有機率斬將＋2分）",
+                "u": 0.3328
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "行動：表二空軍高空偵照",
+                "u": -0.5654
+              },
+              {
+                "name": "行軍物理：行軍後距離目標縮短幅度",
+                "u": -0.3737
+              },
+              {
+                "name": "物理：行動結尾直接移交主動權",
+                "u": -0.358
+              }
+            ]
+          },
+          {
+            "id": 39,
+            "outputWeight": -0.2299,
+            "bias": -0.203,
+            "strength": 0.3543,
+            "positiveDrivers": [
+              {
+                "name": "行動：整編—合併調撥兵力",
+                "u": 0.4772
+              },
+              {
+                "name": "行動：表一實兵或情報偵查",
+                "u": 0.38
+              },
+              {
+                "name": "行動：主動翻開真身（明牌留駐）",
+                "u": 0.3662
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "行動：表二空軍高空偵照",
+                "u": -0.5572
+              },
+              {
+                "name": "行動：行軍—朝敵軍逼近貼身",
+                "u": -0.3332
+              },
+              {
+                "name": "行軍物理：純以空白疑兵單飛（正）或攜帶真身同行（負）",
+                "u": -0.3287
+              }
+            ]
+          },
+          {
+            "id": 13,
+            "outputWeight": 0.2162,
+            "bias": 0.1887,
+            "strength": 0.3269,
+            "positiveDrivers": [
+              {
+                "name": "行動：整編—合併調撥兵力",
+                "u": 0.4459
+              },
+              {
+                "name": "行動：表一實兵或情報偵查",
+                "u": 0.3941
+              },
+              {
+                "name": "行動：主動翻開真身（明牌留駐）",
+                "u": 0.339
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "行動：表二空軍高空偵照",
+                "u": -0.5672
+              },
+              {
+                "name": "行動：行軍—朝敵軍逼近貼身",
+                "u": -0.3316
+              },
+              {
+                "name": "局勢：積分劇本下戰損積分進度差（非積分劇本恆為零）",
+                "u": -0.3302
+              }
+            ]
+          },
+          {
+            "id": 4,
+            "outputWeight": -0.223,
+            "bias": -0.1106,
+            "strength": 0.315,
+            "positiveDrivers": [
+              {
+                "name": "行動：表一實兵或情報偵查",
+                "u": 0.3898
+              },
+              {
+                "name": "交戰物理：攻防雙方木塊兵力優勢差",
+                "u": 0.3596
+              },
+              {
+                "name": "行動：主動翻開真身（明牌留駐）",
+                "u": 0.3316
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "行動：表二空軍高空偵照",
+                "u": -0.454
+              },
+              {
+                "name": "行軍物理：純以空白疑兵單飛（正）或攜帶真身同行（負）",
+                "u": -0.2846
+              },
+              {
+                "name": "心理護欄：安全以真亂假條件——非毛蔣統帥且非瀕臨全色清場時執行以真亂假（防一翻即爆）",
+                "u": -0.2837
+              }
+            ]
+          },
+          {
+            "id": 33,
+            "outputWeight": -0.1628,
+            "bias": 0.1766,
+            "strength": 0.2897,
+            "positiveDrivers": [
+              {
+                "name": "行動：整編—合併調撥兵力",
+                "u": 0.7547
+              },
+              {
+                "name": "行動：亮牌宣告（抵達、集結、控城目標）",
+                "u": 0.3798
+              },
+              {
+                "name": "行動：行軍—朝己方劇本目標格推進",
+                "u": 0.365
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "心智預判：鎖定對手「最像真身」高嫌疑問號掃雷或逼近",
+                "u": -0.531
+              },
+              {
+                "name": "局勢：目前主動權失敗計數",
+                "u": -0.4532
+              },
+              {
+                "name": "二階反讀心：逆算攔截破霧——鎖定二代敵腦即將發動讀心突襲或搶點之主力搶先掃雷圍殲",
+                "u": -0.3478
+              }
+            ]
+          },
+          {
+            "id": 28,
+            "outputWeight": 0.1625,
+            "bias": -0.2649,
+            "strength": 0.2789,
+            "positiveDrivers": [
+              {
+                "name": "行動：整編—合併調撥兵力",
+                "u": 0.6689
+              },
+              {
+                "name": "行動：亮牌宣告（抵達、集結、控城目標）",
+                "u": 0.4173
+              },
+              {
+                "name": "行動：行軍—朝己方劇本目標格推進",
+                "u": 0.3474
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "心智預判：鎖定對手「最像真身」高嫌疑問號掃雷或逼近",
+                "u": -0.4777
+              },
+              {
+                "name": "二階反讀心：逆算攔截破霧——鎖定二代敵腦即將發動讀心突襲或搶點之主力搶先掃雷圍殲",
+                "u": -0.3612
+              },
+              {
+                "name": "二階反讀心：主動變奏破規律——近期動作與對手預期高度重疊時主動切換戰術大類",
+                "u": -0.3055
+              }
+            ]
+          }
+        ]
+      },
+      "init": {
+        "headName": "kmt_四代心理以真亂假奪爭權",
+        "updates": 685,
+        "linearTopPositive": [
+          {
+            "idx": 0,
+            "name": "抉擇：奪權發動擲骰搶權",
+            "weight": 0.4474
+          },
+          {
+            "idx": 20,
+            "name": "二階奪爭權：敵方即將搶先攔截我次優熱點或發動讀心破霧時，先手搶權打亂節奏",
+            "weight": 0.3288
+          },
+          {
+            "idx": 8,
+            "name": "情境交互：己方瀕臨全色清場（或破霧敗北）時奪權",
+            "weight": 0.3268
+          },
+          {
+            "idx": 9,
+            "name": "情境交互：敵方暴露真身（或暴露統帥）可反殺時奪權",
+            "weight": 0.3058
+          },
+          {
+            "idx": 4,
+            "name": "抉擇：爭權時不耗迴避純擲對決",
+            "weight": 0.2931
+          },
+          {
+            "idx": 16,
+            "name": "心智預判：對手下拍極可能達標或癱瘓機場（高目標威脅預判下搶權）",
+            "weight": 0.2878
+          },
+          {
+            "idx": 23,
+            "name": "心理奪爭權：以真亂假直插賽點——我方孤影真身已貼近目標且敵被假霧牽制，果斷搶權絕殺",
+            "weight": 0.2107
+          },
+          {
+            "idx": 7,
+            "name": "情境交互：己方真身與敵同格危機時奪權",
+            "weight": 0.1259
+          },
+          {
+            "idx": 3,
+            "name": "抉擇：奪權時啟用將領特技（林彪／朱德／吳奇偉）",
+            "weight": 0.1031
+          },
+          {
+            "idx": 6,
+            "name": "情境交互：敵方逼近劇本目標格或接近積分達標時奪權",
+            "weight": 0.0722
+          },
+          {
+            "idx": 11,
+            "name": "情境交互：迴避隊位於山霧（加值翻倍）時耗迴避",
+            "weight": 0.0134
+          },
+          {
+            "idx": 21,
+            "name": "二階奪爭權：敵方被我假熱點牽制（對我低實質威脅）時，改領迴避白賺籌碼",
+            "weight": -0.0211
+          }
+        ],
+        "linearTopNegative": [
+          {
+            "idx": 13,
+            "name": "情境交互：積分劇本領先時改領迴避求穩（落後拚搶）",
+            "weight": -0.4527
+          },
+          {
+            "idx": 1,
+            "name": "抉擇：奪權放棄改領迴避標記",
+            "weight": -0.4474
+          },
+          {
+            "idx": 18,
+            "name": "心智預判：預判對手下拍傾向被動迂迴（低威脅下改領迴避）",
+            "weight": -0.3748
+          },
+          {
+            "idx": 17,
+            "name": "心智預判：對手下拍極可能圍殲空襲或斬首我方將帥（高殺機預判下搶權）",
+            "weight": -0.2987
+          },
+          {
+            "idx": 19,
+            "name": "二階奪爭權：二階推演預見敵將斬首我統帥或強破空城時，緊急搶權或耗迴避反制",
+            "weight": -0.2361
+          },
+          {
+            "idx": 12,
+            "name": "情境交互：對手剛分兵暴露時耗迴避爭權",
+            "weight": -0.2069
+          },
+          {
+            "idx": 14,
+            "name": "情境交互：己方最高統帥（毛澤東／蔣中正）暴露遇險時奪權",
+            "weight": -0.1621
+          },
+          {
+            "idx": 22,
+            "name": "心理奪爭權：釣掃雷反咬收網——敵軍剛踩進我重兵孤影陷阱翻出主力，立刻全力爭權反吃",
+            "weight": -0.1516
+          },
+          {
+            "idx": 10,
+            "name": "情境交互：手握多枚迴避時耗迴避搶權",
+            "weight": -0.1173
+          },
+          {
+            "idx": 2,
+            "name": "抉擇：搶權時額外消耗迴避標記加值",
+            "weight": -0.1152
+          },
+          {
+            "idx": 5,
+            "name": "情境交互：高失敗計數時發動奪權",
+            "weight": -0.1142
+          },
+          {
+            "idx": 15,
+            "name": "情境交互：敵方最高統帥暴露可斬首時奪權",
+            "weight": -0.0903
+          }
+        ],
+        "allLinear": [
+          {
+            "idx": 0,
+            "name": "抉擇：奪權發動擲骰搶權",
+            "weight": 0.4474
+          },
+          {
+            "idx": 1,
+            "name": "抉擇：奪權放棄改領迴避標記",
+            "weight": -0.4474
+          },
+          {
+            "idx": 2,
+            "name": "抉擇：搶權時額外消耗迴避標記加值",
+            "weight": -0.1152
+          },
+          {
+            "idx": 3,
+            "name": "抉擇：奪權時啟用將領特技（林彪／朱德／吳奇偉）",
+            "weight": 0.1031
+          },
+          {
+            "idx": 4,
+            "name": "抉擇：爭權時不耗迴避純擲對決",
+            "weight": 0.2931
+          },
+          {
+            "idx": 5,
+            "name": "情境交互：高失敗計數時發動奪權",
+            "weight": -0.1142
+          },
+          {
+            "idx": 6,
+            "name": "情境交互：敵方逼近劇本目標格或接近積分達標時奪權",
+            "weight": 0.0722
+          },
+          {
+            "idx": 7,
+            "name": "情境交互：己方真身與敵同格危機時奪權",
+            "weight": 0.1259
+          },
+          {
+            "idx": 8,
+            "name": "情境交互：己方瀕臨全色清場（或破霧敗北）時奪權",
+            "weight": 0.3268
+          },
+          {
+            "idx": 9,
+            "name": "情境交互：敵方暴露真身（或暴露統帥）可反殺時奪權",
+            "weight": 0.3058
+          },
+          {
+            "idx": 10,
+            "name": "情境交互：手握多枚迴避時耗迴避搶權",
+            "weight": -0.1173
+          },
+          {
+            "idx": 11,
+            "name": "情境交互：迴避隊位於山霧（加值翻倍）時耗迴避",
+            "weight": 0.0134
+          },
+          {
+            "idx": 12,
+            "name": "情境交互：對手剛分兵暴露時耗迴避爭權",
+            "weight": -0.2069
+          },
+          {
+            "idx": 13,
+            "name": "情境交互：積分劇本領先時改領迴避求穩（落後拚搶）",
+            "weight": -0.4527
+          },
+          {
+            "idx": 14,
+            "name": "情境交互：己方最高統帥（毛澤東／蔣中正）暴露遇險時奪權",
+            "weight": -0.1621
+          },
+          {
+            "idx": 15,
+            "name": "情境交互：敵方最高統帥暴露可斬首時奪權",
+            "weight": -0.0903
+          },
+          {
+            "idx": 16,
+            "name": "心智預判：對手下拍極可能達標或癱瘓機場（高目標威脅預判下搶權）",
+            "weight": 0.2878
+          },
+          {
+            "idx": 17,
+            "name": "心智預判：對手下拍極可能圍殲空襲或斬首我方將帥（高殺機預判下搶權）",
+            "weight": -0.2987
+          },
+          {
+            "idx": 18,
+            "name": "心智預判：預判對手下拍傾向被動迂迴（低威脅下改領迴避）",
+            "weight": -0.3748
+          },
+          {
+            "idx": 19,
+            "name": "二階奪爭權：二階推演預見敵將斬首我統帥或強破空城時，緊急搶權或耗迴避反制",
+            "weight": -0.2361
+          },
+          {
+            "idx": 20,
+            "name": "二階奪爭權：敵方即將搶先攔截我次優熱點或發動讀心破霧時，先手搶權打亂節奏",
+            "weight": 0.3288
+          },
+          {
+            "idx": 21,
+            "name": "二階奪爭權：敵方被我假熱點牽制（對我低實質威脅）時，改領迴避白賺籌碼",
+            "weight": -0.0211
+          },
+          {
+            "idx": 22,
+            "name": "心理奪爭權：釣掃雷反咬收網——敵軍剛踩進我重兵孤影陷阱翻出主力，立刻全力爭權反吃",
+            "weight": -0.1516
+          },
+          {
+            "idx": 23,
+            "name": "心理奪爭權：以真亂假直插賽點——我方孤影真身已貼近目標且敵被假霧牽制，果斷搶權絕殺",
+            "weight": 0.2107
+          }
+        ],
+        "topConceptNeurons": [
+          {
+            "id": 13,
+            "outputWeight": -0.2443,
+            "bias": 0.0185,
+            "strength": 0.2453,
+            "positiveDrivers": [
+              {
+                "name": "抉擇：奪權發動擲骰搶權",
+                "u": 0.4161
+              },
+              {
+                "name": "情境交互：己方瀕臨全色清場（或破霧敗北）時奪權",
+                "u": 0.341
+              },
+              {
+                "name": "情境交互：敵方暴露真身（或暴露統帥）可反殺時奪權",
+                "u": 0.3361
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "情境交互：積分劇本領先時改領迴避求穩（落後拚搶）",
+                "u": -0.3065
+              },
+              {
+                "name": "抉擇：奪權放棄改領迴避標記",
+                "u": -0.274
+              },
+              {
+                "name": "情境交互：己方最高統帥（毛澤東／蔣中正）暴露遇險時奪權",
+                "u": -0.1837
+              }
+            ]
+          },
+          {
+            "id": 8,
+            "outputWeight": 0.2359,
+            "bias": -0.0091,
+            "strength": 0.2335,
+            "positiveDrivers": [
+              {
+                "name": "抉擇：奪權發動擲骰搶權",
+                "u": 0.399
+              },
+              {
+                "name": "情境交互：己方瀕臨全色清場（或破霧敗北）時奪權",
+                "u": 0.33
+              },
+              {
+                "name": "情境交互：敵方暴露真身（或暴露統帥）可反殺時奪權",
+                "u": 0.3249
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "情境交互：積分劇本領先時改領迴避求穩（落後拚搶）",
+                "u": -0.3097
+              },
+              {
+                "name": "抉擇：奪權放棄改領迴避標記",
+                "u": -0.2672
+              },
+              {
+                "name": "情境交互：己方最高統帥（毛澤東／蔣中正）暴露遇險時奪權",
+                "u": -0.1774
+              }
+            ]
+          },
+          {
+            "id": 12,
+            "outputWeight": 0.2347,
+            "bias": 0.0145,
+            "strength": 0.2284,
+            "positiveDrivers": [
+              {
+                "name": "抉擇：奪權發動擲骰搶權",
+                "u": 0.3825
+              },
+              {
+                "name": "情境交互：己方瀕臨全色清場（或破霧敗北）時奪權",
+                "u": 0.3364
+              },
+              {
+                "name": "情境交互：敵方暴露真身（或暴露統帥）可反殺時奪權",
+                "u": 0.3088
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "情境交互：積分劇本領先時改領迴避求穩（落後拚搶）",
+                "u": -0.3138
+              },
+              {
+                "name": "抉擇：奪權放棄改領迴避標記",
+                "u": -0.2637
+              },
+              {
+                "name": "情境交互：己方最高統帥（毛澤東／蔣中正）暴露遇險時奪權",
+                "u": -0.1748
+              }
+            ]
+          },
+          {
+            "id": 6,
+            "outputWeight": -0.2207,
+            "bias": 0.019,
+            "strength": 0.2175,
+            "positiveDrivers": [
+              {
+                "name": "抉擇：奪權發動擲骰搶權",
+                "u": 0.3989
+              },
+              {
+                "name": "情境交互：敵方暴露真身（或暴露統帥）可反殺時奪權",
+                "u": 0.3442
+              },
+              {
+                "name": "情境交互：己方瀕臨全色清場（或破霧敗北）時奪權",
+                "u": 0.3282
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "情境交互：積分劇本領先時改領迴避求穩（落後拚搶）",
+                "u": -0.3152
+              },
+              {
+                "name": "抉擇：奪權放棄改領迴避標記",
+                "u": -0.2382
+              },
+              {
+                "name": "情境交互：己方最高統帥（毛澤東／蔣中正）暴露遇險時奪權",
+                "u": -0.1747
+              }
+            ]
+          }
+        ]
+      },
+      "blank": {
+        "headName": "kmt_四代心理以真亂假空白歸隊",
+        "updates": 106,
+        "linearTopPositive": [
+          {
+            "idx": 1,
+            "name": "歸隊候選：該縱隊本隊儲備空缺比例",
+            "weight": 0.1318
+          },
+          {
+            "idx": 5,
+            "name": "歸隊候選：該縱隊所屬顏色正瀕臨全色清場",
+            "weight": 0
+          },
+          {
+            "idx": 3,
+            "name": "歸隊候選：該縱隊兵力木塊規模",
+            "weight": -0.0383
+          },
+          {
+            "idx": 2,
+            "name": "歸隊候選：該縱隊距離最近敵方單位貼近度",
+            "weight": -0.0499
+          },
+          {
+            "idx": 4,
+            "name": "歸隊候選：該縱隊屬高速輕裝（移動力五以上）",
+            "weight": -0.2027
+          },
+          {
+            "idx": 0,
+            "name": "歸隊候選：該縱隊目前正處於明牌暴露狀態",
+            "weight": -0.207
+          }
+        ],
+        "linearTopNegative": [
+          {
+            "idx": 0,
+            "name": "歸隊候選：該縱隊目前正處於明牌暴露狀態",
+            "weight": -0.207
+          },
+          {
+            "idx": 4,
+            "name": "歸隊候選：該縱隊屬高速輕裝（移動力五以上）",
+            "weight": -0.2027
+          },
+          {
+            "idx": 2,
+            "name": "歸隊候選：該縱隊距離最近敵方單位貼近度",
+            "weight": -0.0499
+          },
+          {
+            "idx": 3,
+            "name": "歸隊候選：該縱隊兵力木塊規模",
+            "weight": -0.0383
+          },
+          {
+            "idx": 5,
+            "name": "歸隊候選：該縱隊所屬顏色正瀕臨全色清場",
+            "weight": 0
+          },
+          {
+            "idx": 1,
+            "name": "歸隊候選：該縱隊本隊儲備空缺比例",
+            "weight": 0.1318
+          }
+        ],
+        "allLinear": [
+          {
+            "idx": 0,
+            "name": "歸隊候選：該縱隊目前正處於明牌暴露狀態",
+            "weight": -0.207
+          },
+          {
+            "idx": 1,
+            "name": "歸隊候選：該縱隊本隊儲備空缺比例",
+            "weight": 0.1318
+          },
+          {
+            "idx": 2,
+            "name": "歸隊候選：該縱隊距離最近敵方單位貼近度",
+            "weight": -0.0499
+          },
+          {
+            "idx": 3,
+            "name": "歸隊候選：該縱隊兵力木塊規模",
+            "weight": -0.0383
+          },
+          {
+            "idx": 4,
+            "name": "歸隊候選：該縱隊屬高速輕裝（移動力五以上）",
+            "weight": -0.2027
+          },
+          {
+            "idx": 5,
+            "name": "歸隊候選：該縱隊所屬顏色正瀕臨全色清場",
+            "weight": 0
+          }
+        ],
+        "topConceptNeurons": [
+          {
+            "id": 2,
+            "outputWeight": 0.2348,
+            "bias": 0.0175,
+            "strength": 0.0624,
+            "positiveDrivers": [
+              {
+                "name": "歸隊候選：該縱隊本隊儲備空缺比例",
+                "u": 0.0978
+              },
+              {
+                "name": "歸隊候選：該縱隊所屬顏色正瀕臨全色清場",
+                "u": 0.0301
+              },
+              {
+                "name": "歸隊候選：該縱隊兵力木塊規模",
+                "u": 0.0112
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "歸隊候選：該縱隊目前正處於明牌暴露狀態",
+                "u": -0.1787
+              },
+              {
+                "name": "歸隊候選：該縱隊屬高速輕裝（移動力五以上）",
+                "u": -0.1512
+              },
+              {
+                "name": "歸隊候選：該縱隊距離最近敵方單位貼近度",
+                "u": -0.0725
+              }
+            ]
+          },
+          {
+            "id": 6,
+            "outputWeight": 0.2022,
+            "bias": 0.0507,
+            "strength": 0.0524,
+            "positiveDrivers": [
+              {
+                "name": "歸隊候選：該縱隊本隊儲備空缺比例",
+                "u": 0.0802
+              },
+              {
+                "name": "歸隊候選：該縱隊所屬顏色正瀕臨全色清場",
+                "u": 0.0427
+              },
+              {
+                "name": "歸隊候選：該縱隊兵力木塊規模",
+                "u": 0.0005
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "歸隊候選：該縱隊目前正處於明牌暴露狀態",
+                "u": -0.1696
+              },
+              {
+                "name": "歸隊候選：該縱隊屬高速輕裝（移動力五以上）",
+                "u": -0.1563
+              },
+              {
+                "name": "歸隊候選：該縱隊距離最近敵方單位貼近度",
+                "u": -0.0764
+              }
+            ]
+          }
+        ]
+      },
+      "battle": {
+        "headName": "kmt_四代心理以真亂假山地野戰",
+        "updates": 433,
+        "linearTopPositive": [
+          {
+            "idx": 9,
+            "name": "野戰交互：兵力佔優時前進壓近（或劣勢時後撤）",
+            "weight": 0.3345
+          },
+          {
+            "idx": 8,
+            "name": "野戰抉擇：脫離階段消耗迴避直接撤離",
+            "weight": 0.3309
+          },
+          {
+            "idx": 10,
+            "name": "野戰交互：藍中央軍向遠區拉開（發揮遠距＋1）",
+            "weight": 0.0773
+          },
+          {
+            "idx": 3,
+            "name": "野戰抉擇：機動原地穩守不變區",
+            "weight": 0.032
+          },
+          {
+            "idx": 0,
+            "name": "野戰抉擇：開火同時發動紅軍近戰穿插手榴彈",
+            "weight": 0
+          },
+          {
+            "idx": 1,
+            "name": "野戰抉擇：一般射擊不發動穿插",
+            "weight": 0
+          },
+          {
+            "idx": 11,
+            "name": "野戰交互：紅正規軍壓入近／貼近區（發揮穿插）",
+            "weight": 0
+          },
+          {
+            "idx": 12,
+            "name": "野戰交互：黑游擊隊遇強敵嘗試脫離保命",
+            "weight": 0
+          },
+          {
+            "idx": 6,
+            "name": "野戰抉擇：脫離階段不撤退繼續交戰",
+            "weight": -0.0044
+          },
+          {
+            "idx": 2,
+            "name": "野戰抉擇：機動向敵前進壓近一區",
+            "weight": -0.0062
+          }
+        ],
+        "linearTopNegative": [
+          {
+            "idx": 14,
+            "name": "野戰交互：兵力劣勢時嘗試脫離戰場",
+            "weight": -0.1861
+          },
+          {
+            "idx": 4,
+            "name": "野戰抉擇：機動原地開啟山地掩護",
+            "weight": -0.0926
+          },
+          {
+            "idx": 13,
+            "name": "野戰交互：兵力劣勢時開啟山地掩護減傷",
+            "weight": -0.0768
+          },
+          {
+            "idx": 5,
+            "name": "野戰抉擇：機動向後撤退拉遠一區",
+            "weight": -0.037
+          },
+          {
+            "idx": 7,
+            "name": "野戰抉擇：脫離階段擲骰嘗試全員脫離",
+            "weight": -0.0201
+          },
+          {
+            "idx": 15,
+            "name": "野戰交互：背負致命重創罰值時改耗迴避脫離",
+            "weight": -0.0075
+          },
+          {
+            "idx": 2,
+            "name": "野戰抉擇：機動向敵前進壓近一區",
+            "weight": -0.0062
+          },
+          {
+            "idx": 6,
+            "name": "野戰抉擇：脫離階段不撤退繼續交戰",
+            "weight": -0.0044
+          },
+          {
+            "idx": 0,
+            "name": "野戰抉擇：開火同時發動紅軍近戰穿插手榴彈",
+            "weight": 0
+          },
+          {
+            "idx": 1,
+            "name": "野戰抉擇：一般射擊不發動穿插",
+            "weight": 0
+          }
+        ],
+        "allLinear": [
+          {
+            "idx": 0,
+            "name": "野戰抉擇：開火同時發動紅軍近戰穿插手榴彈",
+            "weight": 0
+          },
+          {
+            "idx": 1,
+            "name": "野戰抉擇：一般射擊不發動穿插",
+            "weight": 0
+          },
+          {
+            "idx": 2,
+            "name": "野戰抉擇：機動向敵前進壓近一區",
+            "weight": -0.0062
+          },
+          {
+            "idx": 3,
+            "name": "野戰抉擇：機動原地穩守不變區",
+            "weight": 0.032
+          },
+          {
+            "idx": 4,
+            "name": "野戰抉擇：機動原地開啟山地掩護",
+            "weight": -0.0926
+          },
+          {
+            "idx": 5,
+            "name": "野戰抉擇：機動向後撤退拉遠一區",
+            "weight": -0.037
+          },
+          {
+            "idx": 6,
+            "name": "野戰抉擇：脫離階段不撤退繼續交戰",
+            "weight": -0.0044
+          },
+          {
+            "idx": 7,
+            "name": "野戰抉擇：脫離階段擲骰嘗試全員脫離",
+            "weight": -0.0201
+          },
+          {
+            "idx": 8,
+            "name": "野戰抉擇：脫離階段消耗迴避直接撤離",
+            "weight": 0.3309
+          },
+          {
+            "idx": 9,
+            "name": "野戰交互：兵力佔優時前進壓近（或劣勢時後撤）",
+            "weight": 0.3345
+          },
+          {
+            "idx": 10,
+            "name": "野戰交互：藍中央軍向遠區拉開（發揮遠距＋1）",
+            "weight": 0.0773
+          },
+          {
+            "idx": 11,
+            "name": "野戰交互：紅正規軍壓入近／貼近區（發揮穿插）",
+            "weight": 0
+          },
+          {
+            "idx": 12,
+            "name": "野戰交互：黑游擊隊遇強敵嘗試脫離保命",
+            "weight": 0
+          },
+          {
+            "idx": 13,
+            "name": "野戰交互：兵力劣勢時開啟山地掩護減傷",
+            "weight": -0.0768
+          },
+          {
+            "idx": 14,
+            "name": "野戰交互：兵力劣勢時嘗試脫離戰場",
+            "weight": -0.1861
+          },
+          {
+            "idx": 15,
+            "name": "野戰交互：背負致命重創罰值時改耗迴避脫離",
+            "weight": -0.0075
+          }
+        ],
+        "topConceptNeurons": [
+          {
+            "id": 1,
+            "outputWeight": -0.0601,
+            "bias": 0.1552,
+            "strength": 0.0226,
+            "positiveDrivers": [
+              {
+                "name": "野戰抉擇：脫離階段擲骰嘗試全員脫離",
+                "u": 0.1947
+              },
+              {
+                "name": "野戰交互：兵力劣勢時嘗試脫離戰場",
+                "u": 0.09
+              },
+              {
+                "name": "野戰抉擇：機動向敵前進壓近一區",
+                "u": 0.0469
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "野戰抉擇：脫離階段消耗迴避直接撤離",
+                "u": -0.1883
+              },
+              {
+                "name": "野戰抉擇：脫離階段不撤退繼續交戰",
+                "u": -0.1498
+              },
+              {
+                "name": "野戰交互：兵力佔優時前進壓近（或劣勢時後撤）",
+                "u": -0.1395
+              }
+            ]
+          },
+          {
+            "id": 8,
+            "outputWeight": -0.0396,
+            "bias": -0.2093,
+            "strength": 0.0157,
+            "positiveDrivers": [
+              {
+                "name": "野戰抉擇：脫離階段消耗迴避直接撤離",
+                "u": 0.17
+              },
+              {
+                "name": "野戰抉擇：機動原地穩守不變區",
+                "u": 0.1374
+              },
+              {
+                "name": "野戰抉擇：脫離階段不撤退繼續交戰",
+                "u": 0.1168
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "野戰交互：兵力劣勢時嘗試脫離戰場",
+                "u": -0.1808
+              },
+              {
+                "name": "野戰交互：兵力劣勢時開啟山地掩護減傷",
+                "u": -0.1367
+              },
+              {
+                "name": "野戰抉擇：脫離階段擲骰嘗試全員脫離",
+                "u": -0.1298
+              }
+            ]
+          },
+          {
+            "id": 6,
+            "outputWeight": -0.033,
+            "bias": 0.2114,
+            "strength": 0.0115,
+            "positiveDrivers": [
+              {
+                "name": "野戰抉擇：脫離階段擲骰嘗試全員脫離",
+                "u": 0.139
+              },
+              {
+                "name": "野戰交互：兵力劣勢時開啟山地掩護減傷",
+                "u": 0.1114
+              },
+              {
+                "name": "野戰交互：兵力劣勢時嘗試脫離戰場",
+                "u": 0.1111
+              }
+            ],
+            "negativeDrivers": [
+              {
+                "name": "野戰抉擇：脫離階段消耗迴避直接撤離",
+                "u": -0.1902
+              },
+              {
+                "name": "野戰交互：兵力佔優時前進壓近（或劣勢時後撤）",
+                "u": -0.1507
+              },
+              {
+                "name": "野戰抉擇：脫離階段不撤退繼續交戰",
+                "u": -0.1129
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
