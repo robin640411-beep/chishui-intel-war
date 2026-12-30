@@ -28,7 +28,7 @@ HTML_OUT = os.path.join(WEB, "scenario_book.html")
 PDF_ARCHIVE = os.path.join(RULE_DIR, "赤水情報戰_正式劇本書與將領圖鑑.pdf")
 PDF_WEB = os.path.join(DOCS_DIR, "赤水情報戰_正式劇本書與將領圖鑑.pdf")
 
-VER = "4.2"
+VER = "4.7"
 PDF_DL_HREF = (
     "docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf"
     f"?v={VER}"

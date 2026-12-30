@@ -27,7 +27,7 @@ PDF_ARCHIVE = os.path.join(RULE_DIR, "赤水情報戰_玩家幫助卡與戰鬥�
 PDF_WEB = os.path.join(DOCS_DIR, "赤水情報戰_玩家幫助卡與戰鬥圖.pdf")
 BG_TEX_OUT = os.path.join(RB_ASSETS, "battle_board_terrain.png")
 
-PDF_DL_HREF = "docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=3.0"
+PDF_DL_HREF = "docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=4.7"
 
 
 def build_terrain_backdrop():
@@ -52,7 +52,7 @@ def die(val, color="red", dropped=False):
 
 
 def mk(fname, alt=""):
-    return f'<img class="ico-sm" src="assets/markers/{fname}?v=3.0" alt="{alt}" />'
+    return f'<img class="ico-sm" src="assets/markers/{fname}?v=4.7" alt="{alt}" />'
 
 
 build_terrain_backdrop()
@@ -726,8 +726,8 @@ HTML_CONTENT = f"""<!doctype html>
     </div>
     <div class="web-actions">
       <a class="nav-btn primary" href="{PDF_DL_HREF}" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf">⬇ 下載玩家幫助卡與戰鬥圖（橫式可列印）</a>
-      <a class="nav-btn" href="rulebook.html?v=3.1">📚 完整正式規則書</a>
-      <a class="nav-btn" href="scenario_book.html?v=3.1">📜 劇本書＆將領圖鑑</a>
+      <a class="nav-btn" href="rulebook.html?v=4.7">📚 完整正式規則書</a>
+      <a class="nav-btn" href="scenario_book.html?v=4.7">📜 劇本書＆將領圖鑑</a>
       <a class="nav-btn brass" href="index.html">⚔ 返回線上戰場遊玩</a>
     </div>
   </header>
@@ -826,7 +826,7 @@ HTML_CONTENT = f"""<!doctype html>
               <tbody>
                 <tr><td><b>同高程平地（0～3 級非山峰）</b></td><td style="text-align:center;"><b>1 點</b></td><td style="text-align:center;"><b>0.5 點</b></td><td>無路 1 ／ 沿路 <b>0.5 點</b></td></tr>
                 <tr><td><b>高度變化（不分上下山）或山峰（4～7 級）</b></td><td style="text-align:center;"><b>2 點</b></td><td style="text-align:center;"><b>1 點</b></td><td><b>無路或沿路一律 1 點！</b></td></tr>
-                <tr><td><b>完好橋樑 ／ 普通渡口 ／ 臨時浮橋</b></td><td colspan="3">固定耗 <b>1 點</b>（直接覆蓋地形高程消耗）</td></tr>
+                <tr><td><b>完好橋樑 ／ 普通渡口 ／ {mk('pontoon.png')} 臨時浮橋</b></td><td colspan="3">固定耗 <b>1 點</b>（直接覆蓋地形高程消耗）</td></tr>
                 <tr><td><b>★ 封江渡口</b>（長江／金沙江等大江）</td><td colspan="3">藍軍自由 1 點；紅軍須先奪船放上 {mk('boats.png')} <b>已奪渡船</b>始可 1 點通過</td></tr>
                 <tr><td><b>{mk('broken_bridge.png')} 斷橋斷渡標記</b>（上限 4 處）</td><td colspan="3"><b>紅藍雙方全面禁行且禁奪船！</b>須先【工兵搶修斷橋／復渡】通車</td></tr>
                 <tr><td><b>六大江無橋河段</b>（長/金沙/烏/岷/沱/嘉陵江）</td><td colspan="3"><b>雙方嚴禁無橋跨越！</b></td></tr>
@@ -921,7 +921,7 @@ HTML_CONTENT = f"""<!doctype html>
         <!-- 右欄：整編 10 項＆亮牌宣告門檻 ＋ 五大機場、動態天象、完整計分總表 -->
         <div class="col-stack">
           <div class="card green-top">
-            <div class="card-title"><span>表七｜【3. 整編／會合】全 10 項與【8. 亮牌宣告】門檻速查</span><span class="ct-tag">{mk('boats.png')} {mk('broken_bridge.png')} {mk('fort.png')} {mk('zhaxi.png')}</span></div>
+            <div class="card-title"><span>表七｜【3. 整編／會合】全 10 項與【8. 亮牌宣告】門檻速查</span><span class="ct-tag">{mk('boats.png')} {mk('broken_bridge.png')} {mk('pontoon.png')} {mk('fort.png')} {mk('recruited_town.png')} {mk('zhaxi.png')}</span></div>
             <table class="ptbl">
               <thead>
                 <tr><th style="width:24%;">項目（除增援皆亮牌）</th><th style="width:52%;">條件、擲骰修正與效果</th><th style="width:24%;">結尾</th></tr>
@@ -942,7 +942,7 @@ HTML_CONTENT = f"""<!doctype html>
           </div>
 
           <div class="card brass-top">
-            <div class="card-title"><span>表八｜五大機場守軍、動態天象、極簡戰損計分與統帥斬首</span><span class="ct-tag">極簡唯一計分 · 依劇本定勝負</span></div>
+            <div class="card-title"><span>表八｜五大機場守軍、動態天象、極簡戰損計分與統帥斬首</span><span class="ct-tag">{mk('garrison.png')} {mk('airbase_paralyzed.png')} {mk('weather_fog.png')} {mk('weather_flood.png')}</span></div>
             <div class="note-strip" style="margin-top:0;margin-bottom:5px;">
               <b>五大機場守軍</b>：重慶／貴陽／昆明 <b>3 塊藍</b>、瀘州／宜賓 <b>2 塊藍</b>（明牌不動、首輪城防 −1、<b>不計入戰損分數</b>）。紅明牌打光守軍並<b>留駐該城</b>始癱瘓機場停飛，離城或蓋牌即復飛！<br/>
               <b>動態天象（凡戰略雙骰自然開出）</b>：{die(1,'red')}{die(1,'blue')} <b>黔北濃霧停飛</b>（至下次易手放晴）；{die(6,'red')}{die(6,'blue')} <b>赤水山洪</b>（下次涉水 −1 並沖毀 1 座浮橋）。
@@ -973,7 +973,7 @@ HTML_CONTENT = f"""<!doctype html>
         <!-- 頂部三軌：輪次軌・單輪流程・致命重創脫離罰值軌 -->
         <div class="bb-top-tracks">
           <div class="bb-track-box">
-            <div class="bb-track-lbl"><span>交戰輪次軌（放標記追蹤）</span><span>山霧格第 2 輪止！</span></div>
+            <div class="bb-track-lbl"><span>{mk('battle_round.png')} 交戰輪次軌（放標記追蹤）</span><span>山霧格第 2 輪止！</span></div>
             <div class="round-pills">
               <div class="r-pill"><b>第 1 輪</b><span>奇襲先攻／首輪掩護</span></div>
               <div class="r-pill r2"><b>第 2 輪 ★</b><span>暴露友軍投入遠區</span></div>
@@ -995,7 +995,7 @@ HTML_CONTENT = f"""<!doctype html>
           </div>
 
           <div class="bb-track-box">
-            <div class="bb-track-lbl"><span>💥 致命重創累計脫離罰值軌</span><span>每中 1 次 −2</span></div>
+            <div class="bb-track-lbl"><span>{mk('crit_damage.png')} 致命重創累計脫離罰值軌</span><span>每中 1 次 −2</span></div>
             <div class="crit-tracks">
               <div class="crit-row"><span class="crit-lbl red">🔴 紅軍受創</span><div class="crit-cell">0</div><div class="crit-cell">−2</div><div class="crit-cell">−4</div><div class="crit-cell">−6</div></div>
               <div class="crit-row"><span class="crit-lbl blue">🔵 藍軍受創</span><div class="crit-cell">0</div><div class="crit-cell">−2</div><div class="crit-cell">−4</div><div class="crit-cell">−6</div></div>

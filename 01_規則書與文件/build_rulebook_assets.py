@@ -916,52 +916,64 @@ def make_fig07():
     print("Saved:", out)
 
 # ==============================================================================
-# 圖例八：全套實體戰場標記圖鑑、五大機場守軍與斷橋搶修示範
+# 圖例八：全套 28 款實體戰場與野戰標記圖鑑、五大機場守軍與斷橋搶修示範
 # ==============================================================================
 def make_fig08():
-    W, H = 1800, 1140
+    W, H = 1800, 1480
     img = Image.new("RGBA", (W, H), BG)
     draw = draw_header(
         img,
-        "圖例三｜全套實體戰場標記圖鑑、五大機場警備守軍與斷橋搶修機制",
-        "所有版圖與輔助標記均採高辨識專屬插畫呈現，一圖查清全部戰場功能"
+        "圖例三｜全套 28 款實體戰場與野戰標記圖鑑、五大機場警備守軍與斷橋搶修機制",
+        "所有版圖、工程、天象、野戰與將領標記均採高辨識統一插畫呈現，一圖查清全部戰場功能"
     )
 
     markers_spec = [
-        ("initiative.png",    "主動權",       "標示目前連續行動方"),
-        ("tally.png",         "失敗計數",     "奪權／爭權加值累計"),
-        ("evasive.png",       "迴避機動",     "搶權加值或野戰脫離"),
-        ("intel.png",         "情報標記",     "偵查＋2且可遠距掃雷"),
-        ("vp_1.png",          "勝利分",       "戰略要點與殲敵計分"),
-        ("scout_red.png",     "紅方偵察兵",   "同格掛情報 · 偵查＋1"),
-        ("scout_kmt.png",     "藍方偵察兵",   "同格掛情報 · 偵查＋1"),
-        ("rv.png",            "會合點",       "紅真身亮牌啟用得分"),
-        ("militia.png",       "民團封鎖",     "紅過境掛情報奪船－1"),
-        ("fort.png",          "永久碉堡群",   "上限6處 · 守軍掩護－1"),
-        ("zhaxi.png",         "扎西整編",     "1206卸輜重 · ＋2分"),
-        ("boats.png",         "已奪渡船",     "打通封江渡口供跨江"),
-        ("broken_bridge.png", "斷橋斷渡",     "上限4處 · 禁止通行"),
-        ("baggage.png",       "大搬家輜重",   "紅軍移動力暫限2點"),
-        ("cover.png",         "山地掩護",     "野戰防禦敵命中－1"),
-        ("air_recon.png",     "空軍偵照",     "五機場3格遠距掃雷"),
+        ("initiative.png",        "主動權",       "標示目前連續行動方"),
+        ("tally.png",             "失敗計數",     "奪權／爭權加值累計"),
+        ("evasive.png",           "迴避機動",     "搶權加值或野戰脫離"),
+        ("intel.png",             "情報標記",     "偵查＋2且可遠距掃雷"),
+        ("vp_1.png",              "勝利分",       "戰損積分與斬首計分"),
+        ("scout_red.png",         "紅方偵察兵",   "同格掛情報 · 偵查＋1"),
+        ("scout_kmt.png",         "藍方偵察兵",   "同格掛情報 · 偵查＋1"),
+        ("rv.png",                "會合點",       "紅真身亮牌啟動要點"),
+        ("militia.png",           "民團封鎖",     "紅過境掛情報奪船−1"),
+        ("fort.png",              "永久碉堡群",   "上限6處 · 守軍掩護−1"),
+        ("zhaxi.png",             "扎西整編",     "1206永久卸除輜重"),
+        ("boats.png",             "已奪渡船",     "打通封江渡口供跨江"),
+        ("broken_bridge.png",     "斷橋斷渡",     "上限4處 · 禁止通行"),
+        ("pontoon.png",           "工兵浮橋",     "上限3座 · 赤水固定1點"),
+        ("garrison.png",          "機場守軍",     "大城3小城2 · 城防−1"),
+        ("airbase_paralyzed.png", "紅控停飛",     "紅真身留駐癱瘓機場"),
+        ("recruited_town.png",    "城鎮已補",     "擴紅／整補每局限1次"),
+        ("baggage.png",           "大搬家輜重",   "紅軍移動力暫鎖2點"),
+        ("air_recon.png",         "空軍偵照",     "五機場3格遠距掃雷"),
+        ("weather_fog.png",       "黔北濃霧",     "自然雙1 · 空軍暫停飛"),
+        ("weather_flood.png",     "赤水山洪",     "自然雙6 · 涉水−1沖橋"),
+        ("cover.png",             "山地掩護",     "野戰防禦敵命中−1"),
+        ("battle_round.png",      "交戰輪次",     "野戰板1至3輪軌追蹤"),
+        ("crit_damage.png",       "致命重創",     "野戰脫離累計罰值−2"),
+        ("target_lock.png",       "標定射界",     "第2輪起連射同目標＋1"),
+        ("grenade_used.png",      "穿插已用",     "紅正規手榴彈每戰1次"),
+        ("leader_kia.png",        "將領陣亡",     "一骰兩用戰死加2分"),
+        ("skill_used.png",        "特技已用",     "記錄將領主動特技次數"),
     ]
-    mw = 204
-    mh = 188
+    mw = 236
+    mh = 168
     mgap = 12
-    mx0 = 42
+    mx0 = 38
     for idx, (fname, mtitle, mdesc) in enumerate(markers_spec):
-        row = idx // 8
-        col = idx % 8
+        row = idx // 7
+        col = idx % 7
         x0 = mx0 + col * (mw + mgap)
-        y0 = 132 + row * (mh + 14)
+        y0 = 130 + row * (mh + 12)
         rounded_rect(draw, [x0, y0, x0 + mw, y0 + mh], 12, fill=CARD, outline=BORDER, width=2)
-        im_m = load_marker(fname, 88)
-        img.paste(im_m, (x0 + (mw - 88) // 2, y0 + 12), im_m)
-        text_center(draw, x0 + mw // 2, y0 + 124, mtitle, F(20, True), INK)
-        text_center(draw, x0 + mw // 2, y0 + 158, mdesc, F(15, False), MUTED)
+        im_m = load_marker(fname, 80)
+        img.paste(im_m, (x0 + (mw - 80) // 2, y0 + 10), im_m)
+        text_center(draw, x0 + mw // 2, y0 + 112, mtitle, F(19, True), INK)
+        text_center(draw, x0 + mw // 2, y0 + 144, mdesc, F(14, False), MUTED)
 
     # Left Panel: Five Historical Airbases & Blue Garrison Cubes
-    lx0, ly0, lx1, ly1 = 42, 548, 884, 1108
+    lx0, ly0, lx1, ly1 = 42, 864, 884, 1440
     rounded_rect(draw, [lx0, ly0, lx1, ly1], 14, fill=CARD, outline=BLUE, width=3)
     rounded_rect(draw, [lx0 + 12, ly0 + 12, lx1 - 12, ly0 + 62], 10, fill=BLUE)
     text_center(draw, (lx0 + lx1) // 2, ly0 + 37, "★ 五大史實機場預設藍軍守軍與留駐癱瘓流程", F(22, True), (255, 252, 245))
@@ -1003,7 +1015,7 @@ def make_fig08():
         ab_x += 152
 
     # Right Panel: Historical Broken Bridge & Engineer Repair
-    rx0, ry0, rx1, ry1 = 916, 548, W - 42, 1108
+    rx0, ry0, rx1, ry1 = 916, 864, W - 42, 1440
     rounded_rect(draw, [rx0, ry0, rx1, ry1], 14, fill=CARD, outline=RED, width=3)
     rounded_rect(draw, [rx0 + 12, ry0 + 12, rx1 - 12, ry0 + 62], 10, fill=RED)
     text_center(draw, (rx0 + rx1) // 2, ry0 + 37, "★ 史實「斷橋斷渡」（上限 4 處）與工兵搶修機制", F(22, True), (255, 252, 245))
@@ -1442,8 +1454,8 @@ def make_fig12():
     text_center(draw, (x0 + x1) // 2, y0 + 34, "三、【3-7. 臨時浮橋（限 3）】＆【3-8. 永久碉堡（限 6）】", F(20, True), (255, 252, 245))
     rounded_rect(draw, [x0 + 20, y0 + 76, x0 + 416, y1 - 18], 12, fill=RED_BG, outline=RED, width=2)
     text_center(draw, x0 + 218, y0 + 102, "紅軍工兵臨時浮橋（上限 3 座）", F(19, True), RED)
-    rounded_rect(draw, [x0 + 128, y0 + 128, x0 + 308, y0 + 184], 10, fill=(214, 174, 112), outline=(124, 78, 24), width=3)
-    text_center(draw, x0 + 218, y0 + 156, "工兵浮橋（固定 1 點）", F(17, True), (58, 32, 8))
+    im_pont = load_marker("pontoon.png", 66)
+    img.paste(im_pont, (x0 + 185, y0 + 122), im_pont)
     p_l = ["● 紅軍亮牌架於無橋赤水河段（奪權）", "● 跨此處免擲單骰，固定耗 1 點！", "● 拆除保權；藍真身獨駐自動焚毀；", "  擲出自然雙 6 山洪自動沖毀 1 座！"]
     py_t = y0 + 204
     for ln in p_l:
@@ -1779,9 +1791,8 @@ def make_fig15():
     img.paste(gc1, (x0 + 20, y0 + 70))
     rounded_rect(draw, [x0 + 20, y0 + 70, x0 + sw - 20, y0 + 268], 8, fill=None, outline=RED, width=3)
     draw_revealed_counter(img, x0 + 166, y0 + 168, 86, "red", "彭德懷.webp", "紅軍佔領", "明牌留駐")
-    img.paste(im_vp, (x0 + 286, y0 + 136), im_vp)
-    rounded_rect(draw, [x0 + 356, y0 + 144, x0 + sw - 34, y0 + 194], 8, fill=RED)
-    text_center(draw, x0 + 428, y0 + 169, "停飛 ＋3分", F(20, True), (255, 250, 240))
+    im_para = load_marker("airbase_paralyzed.png", 86)
+    img.paste(im_para, (x0 + 318, y0 + 124), im_para)
     text_center(draw, x0 + sw // 2, y0 + 298, "● 圍殲全滅藍守軍（且無國軍真身）首佔 ＋3 分！", F(17, True), RED)
     text_center(draw, x0 + sw // 2, y0 + 334, "● 紅明牌真身留駐城內期間，該機場持續癱瘓停飛！", F(17, False), INK)
     draw_arrow(draw, x0 + sw + 6, (y0 + y1) // 2, x0 + sw + sgap - 6, (y0 + y1) // 2, fill=BRASS, width=8, head=18)
@@ -1808,9 +1819,11 @@ def make_fig15():
     rounded_rect(draw, [x0, by0, x0 + bw2, by1], 14, fill=CARD, outline=BLUE, width=3)
     rounded_rect(draw, [x0 + 10, by0 + 10, x0 + bw2 - 10, by0 + 58], 8, fill=BLUE)
     text_center(draw, x0 + bw2 // 2, by0 + 34, "動態天象甲｜戰略雙骰開出自然雙 1 → 【黔北濃霧停飛】", F(21, True), (255, 252, 245))
-    draw_die(draw, x0 + 92, by0 + 148, 72, 1, "red")
-    draw_die(draw, x0 + 180, by0 + 148, 72, 1, "blue")
-    text_center(draw, x0 + 136, by0 + 212, "自然紅 1 ＋ 藍 1", F(18, True), BLUE)
+    draw_die(draw, x0 + 96, by0 + 112, 54, 1, "red")
+    draw_die(draw, x0 + 164, by0 + 112, 54, 1, "blue")
+    text_center(draw, x0 + 130, by0 + 158, "自然紅 1 ＋ 藍 1", F(17, True), BLUE)
+    im_fog = load_marker("weather_fog.png", 104)
+    img.paste(im_fog, (x0 + 78, by0 + 186), im_fog)
     w1 = [
         "● 觸發時機：偵查、空襲、伏擊、奪船、搶修、增援或奪權雙骰。",
         "● 立即效果：國軍五大機場全線停飛！",
@@ -1827,9 +1840,11 @@ def make_fig15():
     rounded_rect(draw, [x0, by0, x0 + bw2, by1], 14, fill=CARD, outline=RED, width=3)
     rounded_rect(draw, [x0 + 10, by0 + 10, x0 + bw2 - 10, by0 + 58], 8, fill=RED)
     text_center(draw, x0 + bw2 // 2, by0 + 34, "動態天象乙｜戰略雙骰開出自然雙 6 → 【赤水山洪暴漲】", F(21, True), (255, 252, 245))
-    draw_die(draw, x0 + 92, by0 + 148, 72, 6, "red")
-    draw_die(draw, x0 + 180, by0 + 148, 72, 6, "blue")
-    text_center(draw, x0 + 136, by0 + 212, "自然紅 6 ＋ 藍 6", F(18, True), RED)
+    draw_die(draw, x0 + 96, by0 + 112, 54, 6, "red")
+    draw_die(draw, x0 + 164, by0 + 112, 54, 6, "blue")
+    text_center(draw, x0 + 130, by0 + 158, "自然紅 6 ＋ 藍 6", F(17, True), RED)
+    im_flood = load_marker("weather_flood.png", 104)
+    img.paste(im_flood, (x0 + 78, by0 + 186), im_flood)
     w2 = [
         "● 觸發時機：同左（若係偵查雙 6 仍照常觸發天然雙六必中！）。",
         "● 立即效果①：下一次無橋涉渡赤水河之單骰強制 －1（最低 1）！",
