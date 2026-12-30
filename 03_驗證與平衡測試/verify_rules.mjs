@@ -159,7 +159,7 @@ check("4. 【2. 行軍移動】宣告未暴露同色編隊統一賦予全部問�
   const bdFast = ENG.beginMoveDraft("red", fast1Id);
   assert.strictEqual(bdFast.ok, true, "Once 1-block fast detachment is hidden under ?, ALL red ? can declare it!");
   const r1HidAfter = ENG.getRealCounterForUnit("TF-R1");
-  assert.strictEqual(bdFast.draft.tokens[r1HidAfter.id].trueMP, 7, "Heavy 7-block R1 ? inherits full 7 MP from hidden 1-block detachment!");
+  assert.strictEqual(bdFast.draft.tokens[r1HidAfter.id].trueMP, 6, "Heavy 7-block R1 ? inherits full 6 MP (1~5 blocks tier) from hidden 1-block detachment!");
   ENG.cancelMoveDraft();
   // Now enemy detects and reveals the 1-block detachment -> plan fails, remaining ? CANNOT declare fast1Id!
   ENG.revealRealUnit(fast1Id);
@@ -296,7 +296,8 @@ check("10. 二十二位將領頭像、總部督戰與主動／被動特技（二
     assert.ok(ld.skillName && ld.desc && !/軌跡|航跡|木條|時間推移/.test(ld.desc), `將領 ${k} 特技說明殘留木條術語：${ld.desc}`);
   }
   ENG.loadScenario(12, { mode: "solitaire", seed: 1010 });
-  assert.ok(ENG.state.hqLeaders.red.includes("曾希聖") && ENG.state.hqLeaders.kmt.includes("蔣介石"), "劇本 #12 應具雙方總部將領");
+  assert.ok(ENG.state.hqLeaders.red.includes("曾希聖") && ENG.state.hqLeaders.kmt.includes("薛岳"), "劇本 #12 應具雙方總部將領");
+  assert.ok(ENG.state.units.some((u) => u.leaders.includes("蔣中正")), "劇本 #12 蔣中正應親自坐鎮地圖行營縱隊");
   const rZeng = ENG.actionUseLeaderSkill("曾希聖");
   assert.strictEqual(rZeng.ok, true, "曾希聖【二局破密】應成功發動");
   assert.strictEqual(ENG.state.initiative, "red", "曾希聖發動後應保留主動權");
@@ -401,13 +402,13 @@ check("12. 五大機場預設藍軍守軍（大城3塊／小城2塊）、圍殲�
   assert.strictEqual(r1.revealed, true, "強攻機場警備團須依戰鬥鐵律自動翻開紅軍真身！");
   assert.strictEqual(ENG.state.battle.kmtId, "GARR:1104");
 
-  // Defeat the 2 garrison blocks directly & finish battle -> Red controls 1104, +3 VP, airbase disabled!
+  // Defeat the 2 garrison blocks directly & finish battle -> Red controls 1104, airbase disabled, ZERO VP for city garrison!
   ENG.applyUnitDamage(ENG.getAirbaseGarrison("1104"), 2, "測試擊潰機場警備團");
   ENG.finishBattle("測試攻克機場");
   assert.strictEqual(ENG.getAirbaseGarrison("1104").cubes, 0);
   assert.strictEqual(ENG.isAirbaseControlledByRed("1104"), true, "擊潰守軍且紅軍真身留駐應正式控制機場！");
   assert.strictEqual(ENG.isAirbaseActive("1104"), false, "紅軍控制機場期間該機場必須停飛！");
-  assert.strictEqual(ENG.state.vp.red, vpBefore + 3, "首次攻克機場應獲 ＋3 勝利分（不重複計守軍滅隊分）");
+  assert.strictEqual(ENG.state.vp.red, vpBefore, "移除國軍城市機場守軍絕不加分（分數僅取自對方縱隊表！）");
 
   // Requirement #3 (甲：須留駐控制): When Red hides back under `?` or leaves 1104 -> airbase MUST resume!
   ENG.state.pendingInitiative = null;
@@ -485,6 +486,7 @@ check("14. 專屬「斷橋斷渡」標記資源存在、破壞橋渡（上限 4 
 
   // Scenario #01 starts with 3 broken Wujiang bridges -> room for 1 more before hitting 4-marker cap!
   ENG.loadScenario(1, { mode: "hotseat", seed: 1414 });
+  ENG.state.initiative = "red";
   assert.strictEqual(ENG.state.markers.burnedFerries.size, 3, "劇本 1 開局應有 3 處烏江斷橋");
   const r4 = ENG.getUnit("TF-R4");
   // Put R4 on 1506 (太平渡, adjacent to intact 1406-1506 太平渡) to test Chishui destruction + repair cleanly
@@ -674,6 +676,103 @@ check("16. 線上圖文規則書、16 張全彩實戰圖例、可下載手冊、
   assert.ok(uiJs.includes("scenario_book.html") && uiJs.includes("download=\"赤水情報戰_正式劇本書與將領圖鑑.pdf\""), "ui.js 必須包含劇本書閱讀與下載連結");
   assert.ok(rbHtml.includes("scenario_book.html"), "rulebook.html 導覽列必須串接劇本書連結");
   assert.ok(aidHtml.includes("scenario_book.html"), "player_aid.html 導覽列必須串接劇本書連結");
+});
+
+check("17. 極簡新規總檢核：三檔移動力組乙、唯一木塊與斬將計分、一骰兩用將領戰死、毛蔣全滅即敗與十二劇本專屬勝利條件", () => {
+  // (A) Three-tier movement points (Group B: Red/Black 6/4/3, White 5/3/2, Blue 4/3/2)
+  ENG.loadScenario(4, { seed: 1701 });
+  const rUnit = ENG.state.units.find((u) => u.color === "red");
+  const wUnit = ENG.state.units.find((u) => u.color === "white");
+  const bUnit = ENG.state.units.find((u) => u.color === "blue");
+  for (const [u, exp] of [
+    [rUnit, [6, 4, 3]],
+    [wUnit, [5, 3, 2]],
+    [bUnit, [4, 3, 2]],
+  ]) {
+    u.cubes = 1; assert.strictEqual(ENG.getUnitMP(u), exp[0]);
+    u.cubes = 5; assert.strictEqual(ENG.getUnitMP(u), exp[0]);
+    u.cubes = 6; assert.strictEqual(ENG.getUnitMP(u), exp[1]);
+    u.cubes = 10; assert.strictEqual(ENG.getUnitMP(u), exp[1]);
+    u.cubes = 11; assert.strictEqual(ENG.getUnitMP(u), exp[2]);
+  }
+
+  // (B) Only removing enemy corps-sheet cubes (+1 each) and leader KIA (+2 on attacker die > defender die) score!
+  ENG.loadScenario(4, { seed: 1702 });
+  const kW = ENG.getUnit("TF-W3"); // 王家烈 5 blocks
+  assert.strictEqual(ENG.state.vp.red, 0);
+  ENG.applyUnitDamage(kW, 2, "測試扣2塊", { red: 6, blue: 1 });
+  assert.strictEqual(ENG.state.vp.red, 2, "移除 2 塊敵縱隊木塊應精準 ＋2 分（未全殲不判將領）");
+  assert.strictEqual(ENG.state.deadLeaders.has("王家烈"), false);
+
+  // Last 3 blocks removed with RED die <= BLUE die -> leader escapes (NO +2 bonus!)
+  ENG.applyUnitDamage(kW, 3, "測試全殲但紅骰未贏", { red: 3, blue: 3 });
+  assert.strictEqual(kW.eliminated, true);
+  assert.strictEqual(ENG.state.vp.red, 5, "將領平手逃走，總分應僅為 5 塊＝5 分，不加斬將 2 分！");
+  assert.strictEqual(ENG.state.deadLeaders.has("王家烈"), false);
+
+  // Multi-leader corps killed with attacker die > defender die -> ONLY the single active command leader dies (+2 once), others escape!
+  const kB = ENG.getUnit("TF-B2"); // 吳奇偉(tac 2)
+  kB.leaders = ["吳奇偉", "上官雲相"]; // 吳奇偉 tac 2 > 上官雲相 tac 1 -> 吳奇偉 is active command leader!
+  kB.cubes = 1;
+  const vpPreKill = ENG.state.vp.red;
+  ENG.applyUnitDamage(kB, 1, "測試複數將領只判指揮將", { red: 5, blue: 2 });
+  assert.strictEqual(ENG.state.vp.red, vpPreKill + 3, "最後 1 塊 (+1) ＋ 單一指揮將戰死 (+2) ＝ +3 分");
+  assert.strictEqual(ENG.state.deadLeaders.has("吳奇偉"), true, "使用擲骰修正之吳奇偉應戰死");
+  assert.strictEqual(ENG.state.deadLeaders.has("上官雲相"), false, "同隊其餘將領上官雲相應逃走");
+
+  // (C) Supreme commander (毛澤東 / 蔣中正) eliminated -> enemy wins IMMEDIATELY whether KIA OR ESCAPED!
+  ENG.loadScenario(6, { seed: 1703 });
+  const chiangU = ENG.getUnit("TF-BHQ");
+  assert.ok(chiangU && chiangU.leaders.includes("蔣中正"));
+  chiangU.cubes = 1;
+  ENG.applyUnitDamage(chiangU, 1, "測試蔣中正逃走亦算紅勝", { red: 1, blue: 6 }); // Red die loses -> escaped!
+  ENG.checkEndConditions();
+  assert.strictEqual(ENG.state.ended, true, "蔣中正縱隊全滅即使逃走亦應立即終局！");
+  assert.strictEqual(ENG.state.winner, "red", "蔣中正逃走亦算紅方直接獲勝！");
+
+  ENG.loadScenario(6, { seed: 1704 });
+  const maoU = ENG.getUnit("TF-R3");
+  assert.ok(maoU && maoU.leaders.includes("毛澤東"));
+  maoU.cubes = 1;
+  ENG.applyUnitDamage(maoU, 1, "測試毛澤東逃走亦算藍勝", { red: 6, blue: 1 }); // Blue die loses -> escaped!
+  ENG.checkEndConditions();
+  assert.strictEqual(ENG.state.ended, true, "毛澤東縱隊全滅即使逃走亦應立即終局！");
+  assert.strictEqual(ENG.state.winner, "kmt", "毛澤東逃走亦算藍方直接獲勝！");
+
+  // (D) Scenario #01 fullReveal (掌握全軍行蹤) & unitReach (#01 抵達)
+  ENG.loadScenario(1, { seed: 1705 });
+  const r9 = ENG.getUnit("TF-R4");
+  const g2 = ENG.getUnit("TF-G2");
+  assert.strictEqual(g2.leaders.length, 0, "劇本 #01 黔北游擊隊應支援無將領配置");
+  ENG.revealRealUnit(r9.id, "", true);
+  assert.strictEqual(ENG.state.ended, false, "僅翻開 1 支紅隊不應立即結束");
+  ENG.revealRealUnit(g2.id, "", true);
+  ENG.checkEndConditions();
+  assert.strictEqual(ENG.state.ended, true, "敵方同時揭破紅方全部 2 支真身（掌握全軍行蹤）應立即藍勝！");
+  assert.strictEqual(ENG.state.winner, "kmt");
+
+  // (E) Scenario #05 hexCubes (重兵集結 1508 打鼓新場 ≥ 10 塊：單支 8 塊不應秒勝，兩支協同 ≥ 10 塊即勝！)
+  ENG.loadScenario(5, { seed: 1706 });
+  ENG.state.initiative = "red";
+  // Clear enemy units from 1508 to test pure staging threshold
+  for (const e of ENG.state.units.filter((u) => u.side === "kmt" && u.hex === "1508")) e.hex = "1408";
+  const r1s5 = ENG.getUnit("TF-R1"); // 8 blocks
+  const r2s5 = ENG.getUnit("TF-R2"); // 6 blocks
+  r1s5.hex = "1508";
+  const r1c5 = ENG.getRealCounterForUnit("TF-R1");
+  if (r1c5) r1c5.hex = "1508";
+  const objs5 = ENG.getLegalObjectiveActions("red");
+  assert.ok(objs5.some((o) => o.unitId === "TF-R1" && o.hex === "1508"), "1508 應出現亮牌集結宣告");
+  ENG.actionDeclareObjective("TF-R1", "stage");
+  assert.strictEqual(ENG.state.ended, false, "單支紅一 8 塊尚未達 10 塊門檻，不應單隊秒勝！");
+  ENG.state.pendingInitiative = null;
+  ENG.state.initiative = "red";
+  r2s5.hex = "1508";
+  const r2c5 = ENG.getRealCounterForUnit("TF-R2");
+  if (r2c5) r2c5.hex = "1508";
+  ENG.actionDeclareObjective("TF-R2", "stage");
+  assert.strictEqual(ENG.state.ended, true, "紅一＋紅三合計 14 塊（≥ 10 塊）於無敵 1508 亮牌集結應立即紅勝！");
+  assert.strictEqual(ENG.state.winner, "red");
 });
 
 console.log(`\n✅ 全部 ${passed} 項核心規則與語文紅線驗證全數通過！`);

@@ -131,12 +131,11 @@
       const sameHexStack = pub.enemyCountersPublic.filter((x) => x.hex === c.hex && x.color === c.color).length;
       if (sameHexStack >= 3) prob = Math.min(0.94, prob * 1.18);
 
-      // Clue 4: Proximity to strategic objectives
-      const scSt = eng.state.scenario.structured;
-      const keyHexes =
-        c.side === "red"
-          ? [...(scSt.breakoutHexes || []), ...(scSt.rvHexes || []), ...(scSt.goalCities || [])]
-          : [...(scSt.goalCities || []), ...(scSt.breakoutHexes || [])];
+      // Clue 4: Proximity to scenario victory target hexes
+      const keyHexes = [
+        ...eng.getScenarioTargetHexes(c.side),
+        ...eng.getScenarioTargetHexes(c.side === "red" ? "kmt" : "red"),
+      ];
       if (keyHexes.length > 0) {
         let minD = 99;
         for (const kh of keyHexes) {
@@ -538,11 +537,8 @@
       if (!path || path.length === 0) return null;
 
       const dest = path[path.length - 1];
-      const scSt = eng.state.scenario.structured;
       const keyObjSet = new Set([
-        ...(scSt.breakoutHexes || []),
-        ...(scSt.rvHexes || []).filter((h) => !pub.markers.rvClaimed.has(h)),
-        ...(scSt.goalCities || []).filter((h) => !pub.markers.cityClaimed[side].has(h)),
+        ...eng.getScenarioTargetHexes(side),
         ...(!pub.zhaxiDone && side === "red" ? ["1206"] : []),
       ]);
       const reachedObjective = keyObjSet.has(dest);
@@ -602,11 +598,8 @@
       const goalHexes = this.getStrategicGoalsForSide(pub, eng, side);
       const decoyHexes = this.getDecoyTargetsForSide(pub, eng, side);
       const colName = root.INTEL_HELPERS.COLOR_META[col].name;
-      const scSt = eng.state.scenario.structured;
       const keyObjSet = new Set([
-        ...(scSt.breakoutHexes || []),
-        ...(scSt.rvHexes || []).filter((h) => !pub.markers.rvClaimed.has(h)),
-        ...(scSt.goalCities || []).filter((h) => !pub.markers.cityClaimed[side].has(h)),
+        ...eng.getScenarioTargetHexes(side),
         ...(!pub.zhaxiDone && side === "red" ? ["1206"] : []),
       ]);
       const postHideEscape = justHidColor === col;
@@ -1482,11 +1475,9 @@
           });
         } else if (!justEmptyScouted && scoutRem > 0 && pub.enemyCountersPublic.length > 0) {
           // When no enemy `?` is inside 2-hex range yet, drop a FREE Initiative-keeping tripwire scout on an adjacent choke point!
-          const scSt = eng.state.scenario.structured;
           const keySet = new Set([
-            ...(scSt.breakoutHexes || []),
-            ...(scSt.rvHexes || []),
-            ...(scSt.goalCities || []),
+            ...eng.getScenarioTargetHexes("red"),
+            ...eng.getScenarioTargetHexes("kmt"),
           ]);
           let bestH = null;
           let bestS = -1e9;
@@ -1585,12 +1576,7 @@
         }
         // 6A-1b. 史實破壞橋樑／焚毀渡口（上限 4 處）＆ 工兵搶修斷橋／復渡（嚴格零作弊）
         if (pub.scenarioNum !== 0) {
-          const scStBr = eng.state.scenario.structured;
-          const redObjHexes = [
-            ...(scStBr.breakoutHexes || []),
-            ...(scStBr.rvHexes || []).filter((h) => !pub.markers.rvClaimed.has(h)),
-            ...(scStBr.goalCities || []),
-          ];
+          const redObjHexes = eng.getScenarioTargetHexes("red");
           const enemyPubHexes = [
             ...pub.enemyCountersPublic.map((c) => c.hex),
             ...pub.enemyUnitsPublic.filter((e) => e.revealed && !e.eliminated && !e.completed && e.hex).map((e) => e.hex),
@@ -1719,13 +1705,11 @@
         ...pub.enemyCountersPublic.map((c) => c.hex),
         ...pub.enemyUnitsPublic.filter((e) => e.revealed && !e.eliminated && !e.completed && e.hex).map((e) => e.hex),
       ];
-      const scStSplit = eng.state.scenario.structured;
+      const redTargets = eng.getScenarioTargetHexes("red");
       const redThreateningWin =
         side === "kmt" &&
         enemyAllHexes.some((eh) =>
-          [...(scStSplit.breakoutHexes || []), ...(scStSplit.rvHexes || []).filter((h) => !pub.markers.rvClaimed.has(h))].some(
-            (oh) => root.INTEL_HELPERS.hexDistance(eh, oh) <= 1
-          )
+          redTargets.some((oh) => root.INTEL_HELPERS.hexDistance(eh, oh) <= 1)
         );
       const maxSplitStep = side === "red" ? 26 : 18;
 
@@ -1876,62 +1860,67 @@
     }
 
     getStrategicGoalsForSide(pub, eng, side) {
-      const scSt = eng.state.scenario.structured;
+      const oppSide = side === "red" ? "kmt" : "red";
       const goals = [];
-      if (side === "red") {
-        for (const h of scSt.breakoutHexes || []) goals.push({ hex: h, w: 12 });
-        for (const h of scSt.rvHexes || []) if (!pub.markers.rvClaimed.has(h)) goals.push({ hex: h, w: 10 });
-        for (const h of scSt.goalCities || []) if (!pub.markers.cityClaimed.red.has(h)) goals.push({ hex: h, w: 9 });
-        if (pub.directives.red && !pub.directives.red.done && pub.directives.red.hexes) {
-          for (const h of pub.directives.red.hexes) goals.push({ hex: h, w: 11 });
+      const myTargets = eng.getScenarioTargetHexes(side);
+      const oppTargets = eng.getScenarioTargetHexes(oppSide);
+      const v = pub.victory || (eng.state.scenario.structured && eng.state.scenario.structured.victory) || null;
+
+      // 1. 本劇本己方核心目標格（抵達、重兵集結、多城控制、目標機場）
+      for (const h of myTargets) goals.push({ hex: h, w: 22 });
+      // 2. 攔截對手核心目標格
+      for (const h of oppTargets) goals.push({ hex: h, w: 18 });
+
+      // 3. 獵殺暴露敵方真身（尤其毛澤東／蔣中正統帥縱隊優先度拉滿！）
+      for (const u of pub.enemyUnitsPublic) {
+        if (!u.eliminated && !u.completed && u.revealed && u.hex) {
+          const isSup = u.leaders && (u.leaders.includes("毛澤東") || u.leaders.includes("蔣中正") || u.leaders.includes("蔣介石"));
+          goals.push({ hex: u.hex, w: isSup ? 28 : 20 });
         }
-        if (!pub.zhaxiDone) goals.push({ hex: "1206", w: 10 });
-        // 紅軍評估攻克並癱瘓五大國軍機場的戰略收益（依周邊受空偵威脅程度、是否首次＋3分、以及守軍 2 塊小城 vs 3 塊大城難度精算！）
+      }
+
+      if (side === "red") {
+        if (!pub.zhaxiDone) goals.push({ hex: "1206", w: 16 });
+        // 戰術性壓制鄰近運作中機場（無額外勝利分，僅為癱瘓空軍或達成機場劇本勝利！）
+        const needAirbases = new Set();
+        for (const r of (v && v.red) || []) {
+          if (r.type === "paralyzeAirbases" && Array.isArray(r.hexes)) r.hexes.forEach((h) => needAirbases.add(h));
+        }
         for (const abHex of DATA.meta.airbases || []) {
           if (!eng.isAirbaseActive(abHex)) continue;
           const g = pub.airbaseGarrisons && pub.airbaseGarrisons[abHex];
           const gCubes = g && !g.eliminated ? g.cubes : 0;
-          const kmtHeavyOnAb = pub.enemyUnitsPublic.some((e) => e.revealed && !e.eliminated && e.hex === abHex && e.cubes >= 4);
-          if (kmtHeavyOnAb) continue;
+          const kmtHeavyOnAb = pub.enemyUnitsPublic.some((e) => e.revealed && !e.eliminated && e.hex === abHex && e.cubes >= 5);
+          if (kmtHeavyOnAb && !needAirbases.has(abHex)) continue;
           const redUnderThisAir =
             pub.friendlyCounters.filter((c) => root.INTEL_HELPERS.hexDistance(c.hex, abHex) <= 3).length +
             pub.friendlyUnits.filter((u) => !u.eliminated && !u.completed && root.INTEL_HELPERS.hexDistance(u.hex, abHex) <= 3).length;
-          const uncaptured = !(pub.markers.airbaseCaptured && pub.markers.airbaseCaptured.has(abHex));
-          if (redUnderThisAir >= 1 || uncaptured) {
-            const w = (uncaptured ? 8 : 5) + Math.min(3, redUnderThisAir) - (gCubes >= 3 ? 2 : 0);
+          if (needAirbases.has(abHex) || redUnderThisAir >= 2) {
+            const w = (needAirbases.has(abHex) ? 24 : 6) + Math.min(3, redUnderThisAir) - (gCubes >= 3 ? 2 : 0);
             goals.push({ hex: abHex, w, isAirbase: true, garrisonCubes: gCubes });
           }
         }
       } else {
         for (const abHex of DATA.meta.airbases || []) {
           if (eng.isAirbaseControlledByRed(abHex)) {
-            goals.push({ hex: abHex, w: 22 }); // 紅軍奪走機場停飛！國軍優先反撲收復機場！
+            goals.push({ hex: abHex, w: 22 });
           }
         }
-        for (const u of pub.enemyUnitsPublic) {
-          if (!u.eliminated && !u.completed && u.revealed && u.hex) {
-            goals.push({ hex: u.hex, w: 20 });
-          }
-        }
-        for (const h of scSt.breakoutHexes || []) goals.push({ hex: h, w: 17 });
-        for (const h of scSt.goalCities || []) if (!pub.markers.cityClaimed.kmt.has(h)) goals.push({ hex: h, w: 16 });
-        if (pub.directives.kmt && !pub.directives.kmt.done && pub.directives.kmt.hexes) {
-          for (const h of pub.directives.kmt.hexes) goals.push({ hex: h, w: 15 });
-        }
-        for (const c of pub.enemyCountersPublic) {
-          const p = this.estimateEnemyCounterRealProb(pub, c, eng);
-          goals.push({ hex: c.hex, w: 8 + p * 12 + (c.intel ? 5 : 0) });
-        }
+      }
+
+      // 4. 針對敵方高嫌疑問號推進掃雷（尤其在全面破霧或純戰鬥劇本！）
+      const hasFullRevealGoal = ((v && v[side]) || []).some((r) => r.type === "fullReveal" || (r.type === "allOf" && (r.clauses || []).some((c) => c.type === "fullReveal")));
+      for (const c of pub.enemyCountersPublic) {
+        const p = this.estimateEnemyCounterRealProb(pub, c, eng);
+        goals.push({ hex: c.hex, w: (hasFullRevealGoal ? 13 : 8) + p * 12 + (c.intel ? 5 : 0) });
       }
       return goals;
     }
 
     getDecoyTargetsForSide(pub, eng, side) {
-      const scSt = eng.state.scenario.structured;
       const pool = [
-        ...(scSt.breakoutHexes || []),
-        ...(scSt.goalCities || []),
-        ...(scSt.rvHexes || []),
+        ...eng.getScenarioTargetHexes("red"),
+        ...eng.getScenarioTargetHexes("kmt"),
         "1708",
         "1707",
         "1507",

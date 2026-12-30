@@ -765,7 +765,7 @@ HTML_CONTENT = f"""<!doctype html>
                 <tr><td><b>5. 圍殲交戰</b></td><td style="text-align:center;"><b>是</b></td><td>限雙方皆為已暴露真身同格（紅強攻機場守軍自動亮牌），上<b>三區山地戰鬥圖</b>激戰最多 3 輪（山霧 2 輪）</td><td><span class="badge b-vfori">雙方爭權</span></td></tr>
                 <tr><td><b>6. 空偵／空襲</b></td><td style="text-align:center;">否</td><td>國軍專屬・運作中五機場 3 格非山霧格：<b>6-1《表二》高空偵照</b> 或 <b>6-2 空襲轟炸暴露紅軍</b></td><td>空偵同上<br/>空襲 <span class="badge b-si">紅方奪權</span></td></tr>
                 <tr><td><b>7. 斥候／滲透／伏擊</b></td><td style="text-align:center;">否</td><td><b>7-1</b> 2 格內佈哨移防（上限 4）；<b>表三</b>黑游擊／白保安同格滲透（無視山霧＋1）；<b>7-2</b> 黑游擊暗中伏擊</td><td><span class="badge b-keep">空地佈哨保權</span> <span class="badge b-si">踩敵奪權</span><br/><span class="badge b-vfori">伏擊爭權</span></td></tr>
-                <tr><td><b>8. 亮牌宣告</b></td><td style="text-align:center;"><b>是</b></td><td>宣告啟動會合點（+2）、佔領重鎮（+2）、動態任務（+3）或戰略突圍（藍先奪權阻截＋2；否則退場＋3/4）</td><td><span class="badge b-si">對手奪權</span></td></tr>
+                <tr><td><b>8. 亮牌宣告</b></td><td style="text-align:center;"><b>是</b></td><td>於劇本目標格主動亮出真身，達成指定抵達、重兵集結或控制要點勝利條件（主動亮牌不贈敵破霧勝利）</td><td><span class="badge b-si">對手奪權</span></td></tr>
                 <tr><td><b>9. 主動翻牌</b></td><td style="text-align:center;">掀 1 枚</td><td>公開翻開地圖任 1 枚己方問號：<b>真身</b>明牌留格；<b>空白</b>示牌驗明撤離並自由歸入任一支未滿額同色存活隊儲備</td><td><span class="badge b-keep">保留主動權（免檢定）</span></td></tr>
               </tbody>
             </table>
@@ -780,7 +780,7 @@ HTML_CONTENT = f"""<!doctype html>
               <tbody>
                 <tr><td><span class="badge b-keep">保留主動權</span><br/>（保權 100%）</td><td>免擲骰，原主動方直接繼續執行下一個行動。</td><td>皆無變動。</td></tr>
                 <tr><td><span class="badge b-hand">移交主動權</span><br/>（交權 0%）</td><td>免擲骰，無條件立即換對手接管主動權！</td><td><b>失敗計數歸零</b>，不領迴避。<i>（易手即令黔北濃霧放晴，累計每滿 3 輪重整 1 次二局破密！）</i></td></tr>
-                <tr><td><span class="badge b-si">奪取主動權</span><br/>（奪權・敵二選一）</td><td><b>甲、放棄奪權</b>：不骰，選 1 支存活己隊實領 <b>＋1 迴避</b>，原方保權。<br/><b>乙、發動奪權</b>：{die(5,'red')}{die(4,'blue')} 兩骰（檢定天象）＋ 失敗計數 ＋ 可耗 1 迴避（普通 <b>＋1</b>／山霧 <b>＋2</b>）<b>≥ 9</b> 搶權（阻截突圍再 <b>＋2 分</b>）！</td><td>成功：<b>計數歸零</b>（易手效應）；<br/>失敗（≤8）：原方保權、<b>計數 ＋1</b>；<br/>放棄：計數不變，實領 ＋1 迴避。</td></tr>
+                <tr><td><span class="badge b-si">奪取主動權</span><br/>（奪權・敵二選一）</td><td><b>甲、放棄奪權</b>：不骰，選 1 支存活己隊實領 <b>＋1 迴避</b>，原方保權。<br/><b>乙、發動奪權</b>：{die(5,'red')}{die(4,'blue')} 兩骰（檢定天象）＋ 失敗計數 ＋ 可耗 1 迴避（普通 <b>＋1</b>／山霧 <b>＋2</b>）<b>≥ 9</b> 搶權！</td><td>成功：<b>計數歸零</b>（易手效應）；<br/>失敗（≤8）：原方保權、<b>計數 ＋1</b>；<br/>放棄：計數不變，實領 ＋1 迴避。</td></tr>
                 <tr><td><span class="badge b-vfori">爭奪主動權</span><br/>（爭權・禁棄權）</td><td>強制對拚！紅擲 {die(5,'red')} 對 藍擲 {die(4,'blue')}，非主動方加失敗計數 ＋ 可耗 1 迴避（＋1／山霧＋2）。須<b>嚴格大於</b>主動方始搶權；<b>平手原方保權！</b></td><td>易主：<b>計數歸零</b>（易手效應）；<br/>原方保權：<b>計數 ＋1</b>；<br/><b>不可改領迴避！</b></td></tr>
               </tbody>
             </table>
@@ -808,15 +808,15 @@ HTML_CONTENT = f"""<!doctype html>
           </div>
 
           <div class="card green-top">
-            <div class="card-title"><span>表四｜基礎移動力對照表 ＋ 地形、公路與江河渡口耗費表</span><span class="ct-tag">依所宣告編隊之真實塊數</span></div>
+            <div class="card-title"><span>表四｜三檔位基礎移動力（對齊問號檔位）＋ 地形與江河耗費表</span><span class="ct-tag">依所宣告編隊之真實塊數</span></div>
             <table class="ptbl" style="margin-bottom:6px;">
               <thead>
-                <tr><th>部隊色系</th><th style="text-align:center;">1～2 塊</th><th style="text-align:center;">3～4 塊</th><th style="text-align:center;">5～6 塊</th><th style="text-align:center;">7～9 塊</th><th style="text-align:center;">10 塊以上</th><th>特殊修正</th></tr>
+                <tr><th>部隊色系</th><th style="text-align:center;">1～5 塊</th><th style="text-align:center;">6～10 塊</th><th style="text-align:center;">11 塊以上</th><th>特殊修正</th></tr>
               </thead>
               <tbody>
-                <tr><td><b>🔴 紅 ／ ⚫ 黑</b></td><td style="text-align:center;"><b>7</b></td><td style="text-align:center;"><b>6</b></td><td style="text-align:center;"><b>5</b></td><td style="text-align:center;"><b>4</b></td><td style="text-align:center;"><b>3</b></td><td>未整編輜重鎖 <b>2</b></td></tr>
-                <tr><td><b>⚪ 白軍閥／保安</b></td><td style="text-align:center;"><b>5</b></td><td style="text-align:center;"><b>4</b></td><td style="text-align:center;"><b>3</b></td><td style="text-align:center;"><b>3</b></td><td style="text-align:center;"><b>2</b></td><td>保安山地 <b>1 點</b></td></tr>
-                <tr><td><b>🔵 藍中央軍</b></td><td style="text-align:center;"><b>4</b></td><td style="text-align:center;"><b>4</b></td><td style="text-align:center;"><b>3</b></td><td style="text-align:center;"><b>2</b></td><td style="text-align:center;"><b>2</b></td><td>重裝備機動緩慢</td></tr>
+                <tr><td><b>🔴 紅 ／ ⚫ 黑</b></td><td style="text-align:center;"><b>6</b></td><td style="text-align:center;"><b>4</b></td><td style="text-align:center;"><b>3</b></td><td>未整編輜重鎖 <b>2</b></td></tr>
+                <tr><td><b>⚪ 白軍閥／保安</b></td><td style="text-align:center;"><b>5</b></td><td style="text-align:center;"><b>3</b></td><td style="text-align:center;"><b>2</b></td><td>保安山地 <b>1 點</b></td></tr>
+                <tr><td><b>🔵 藍中央軍</b></td><td style="text-align:center;"><b>4</b></td><td style="text-align:center;"><b>3</b></td><td style="text-align:center;"><b>2</b></td><td>重裝備機動緩慢</td></tr>
               </tbody>
             </table>
             <table class="ptbl">
@@ -839,8 +839,8 @@ HTML_CONTENT = f"""<!doctype html>
             <div class="card-title"><span>迷霧鐵律與真身單獨進駐自動效應速查</span><span class="ct-tag">不翻牌 · 全揭清場 · 清除效應</span></div>
             <div style="font-size:7.6pt;line-height:1.28;">
               • <b>主動暴露唯三時機</b>：① 滿足勝利條件、② 戰鬥、③ 整編工程（行軍進敵格<b>絕不自動翻牌</b>；路過敵偵察兵或民團格自動掛 {mk('intel.png')} 情報）。<br/>
-              • <b>同色全揭清場</b>：單隊暴露絕不收空白；唯該色<b>全部存活真身同時暴露</b>才清光該色空白填回各隊儲備（<b>異色絕不受波及</b>；己方亮牌不贈敵清場分）。<br/>
-              • <b>真身單獨進駐（格內無敵明牌真身）</b>：① 驅逐敵偵察兵回預備區；② 藍真身焚毀相鄰紅浮橋；③ 紅真身平毀碉堡、肅清民團，守軍清空時接管機場（首佔 <b>＋3 分</b>）。
+              • <b>同色全揭清場</b>：單隊暴露絕不收空白；唯該色<b>全部存活真身同時暴露</b>才清光該色空白填回各隊儲備（<b>異色絕不受波及</b>；破霧劇本由敵促成全揭即勝！）。<br/>
+              • <b>真身單獨進駐（格內無敵明牌真身）</b>：① 驅逐敵偵察兵回預備區；② 藍真身焚毀相鄰紅浮橋；③ 紅真身平毀碉堡、肅清民團，守軍清空時接管並癱瘓機場停飛（不額外計分）。
             </div>
           </div>
         </div>
@@ -883,8 +883,8 @@ HTML_CONTENT = f"""<!doctype html>
                 <tr><th style="width:16%;">修正總和</th><th style="width:17%;">結果等級</th><th style="width:43%;">盤面結算（自然 {die(6,'red')}{die(6,'blue')} 保底 11 必中；省外軍閥 {die(1,'red')}{die(1,'blue')} 視同 2 撲空！）</th><th style="width:24%;">主動權結尾</th></tr>
               </thead>
               <tbody>
-                <tr><td><b>11 以上</b></td><td><b>精準識破</b></td><td>翻開：<b>真身</b>暴露（首破 ＋1 分並查全揭清場）；<b>空白</b>撤除由持有方自由歸隊儲備</td><td>真身 <span class="badge b-keep">保權</span><br/>空白 <span class="badge b-vfori">改爭權！</span></td></tr>
-                <tr><td><b>9～10</b></td><td><b>查明虛實</b></td><td>翻開查驗（真身首破 ＋1 分查清場；空白撤除由持有方自由歸隊儲備）</td><td><span class="badge b-vfori">雙方爭權</span></td></tr>
+                <tr><td><b>11 以上</b></td><td><b>精準識破</b></td><td>翻開：<b>真身</b>暴露並查全揭清場；<b>空白</b>撤除由持有方自由歸隊儲備</td><td>真身 <span class="badge b-keep">保權</span><br/>空白 <span class="badge b-vfori">改爭權！</span></td></tr>
+                <tr><td><b>9～10</b></td><td><b>查明虛實</b></td><td>翻開查驗（真身暴露並查全揭清場；空白撤除由持有方自由歸隊儲備）</td><td><span class="badge b-vfori">雙方爭權</span></td></tr>
                 <tr><td><b>7～8</b></td><td><b>截獲線索</b></td><td>不翻牌；於目標問號掛上 {mk('intel.png')} <b>情報標記</b>（偵查 ＋2 且可遠距掃雷）</td><td><span class="badge b-si">對手奪權</span></td></tr>
                 <tr><td><b>6 以下</b></td><td><b>撲空失利</b></td><td>不翻牌；<b>失敗計數立即 ＋1</b>（先加計數再讓對手決定奪權！）</td><td><span class="badge b-si">對手奪權</span></td></tr>
               </tbody>
@@ -929,33 +929,32 @@ HTML_CONTENT = f"""<!doctype html>
               <tbody>
                 <tr><td><b>3-1 拆分 ／ 3-2 合併</b></td><td><b>拆</b>：≥2 塊、總隊＜8、該色未滿編、非保安團；自由拆 1~（塊−1），新隊滿額儲備。<b>合</b>：同格同色皆亮牌自由撥塊，歸零撤編移將領。</td><td><span class="badge b-vfori">雙方爭權</span></td></tr>
                 <tr><td><b>3-3 奇襲奪船</b>（紅）</td><td>相鄰完好未奪★封江渡口：兩骰（天象）＋ 先鋒(林/羅/陳)<b>＋1</b> − 民團<b>1</b> − 江防(潘/廖)<b>2</b> <b>≥ 6</b> 放【已奪渡船】！</td><td>成 <span class="badge b-si">奪權</span><br/>敗 <span class="badge b-hand">交權</span></td></tr>
-                <tr><td><b>3-4 扎西整編</b>（紅）</td><td>紅軍於 1206 扎西亮牌：永久卸除全軍【大搬家輜重】並立即 <b>＋2 分</b>！</td><td><span class="badge b-si">藍奪權</span></td></tr>
+                <tr><td><b>3-4 扎西整編</b>（紅）</td><td>紅軍於 1206 扎西亮牌：永久卸除全軍【大搬家輜重】恢復輕裝三檔移動力！（火燒輜重則全紅暴露換輕裝，免扣分）</td><td><span class="badge b-si">藍奪權</span></td></tr>
                 <tr><td><b>3-5 破壞橋渡</b>（上限 4）</td><td>相鄰完好橋渡、無敵真身、全圖斷橋＜4：同步焚渡船放【斷橋斷渡】全面禁行！</td><td><span class="badge b-si">對手奪權</span></td></tr>
                 <tr><td><b>3-6 工兵搶修斷橋</b></td><td>相鄰斷橋、無敵真身：兩骰（天象・適用改 6）<b>赤水河或陳賡 ≥ 6</b>／<b>六大江 ≥ 8</b> 撤除斷橋！</td><td>成 <span class="badge b-si">奪權</span><br/>敗 <span class="badge b-hand">交權</span></td></tr>
                 <tr><td><b>3-7 臨時浮橋</b>（上限 3）</td><td><b>架設</b>（紅相鄰無橋赤水河，跨改 1 點免單骰）；<b>拆除</b>（雙方相鄰浮橋）。</td><td>架 <span class="badge b-si">奪權</span> 拆 <span class="badge b-keep">保權</span></td></tr>
-                <tr><td><b>3-8 永久碉堡</b>（藍限 6）</td><td>無紅軍之城鎮／關隘築碉（野戰首輪守軍掩護 −1）；達第 2／4／6 處各 <b>＋1 分</b>！</td><td><span class="badge b-si">紅奪權</span></td></tr>
+                <tr><td><b>3-8 永久碉堡</b>（藍限 6）</td><td>無紅軍之城鎮／關隘築碉（野戰首輪守軍掩護 −1，純戰術防禦不額外計分）！</td><td><span class="badge b-si">紅奪權</span></td></tr>
                 <tr><td><b>3-9 城鎮擴紅／整補</b></td><td>本局未整補且無敵軍之具名城鎮，未滿編時 <b>＋1 塊</b>（每城每局限 1 次）。</td><td><span class="badge b-si">對手奪權</span></td></tr>
-                <tr><td><b>3-10 調用劇本增援</b></td><td>部隊增援擲兩骰（天象・適用改 6）：<b>≥ 7</b> 隱蔽滿額進場扣表列分；≤6 不扣分可重試。指揮部事件免骰。</td><td>成 <span class="badge b-keep">保權</span><br/>敗 <span class="badge b-hand">交權</span></td></tr>
-                <tr><td><b>8. 亮牌宣告（要點／突圍）</b></td><td>會合點 <b>+2</b>、重鎮 <b>+2</b>、動態任務 <b>+3</b>；<b>戰略突圍</b>（達會合數且格內全無藍算子與真身）由藍先【奪權】：藍成阻截 <b>＋2 分</b>，否則紅突圍退場 <b>＋3／＋4 分</b>！</td><td><span class="badge b-si">對手奪權</span></td></tr>
+                <tr><td><b>3-10 調用劇本增援</b></td><td>部隊增援擲兩骰（天象・適用改 6）：<b>≥ 7</b> 隱蔽滿額進場（免扣分）；≤6 交權可重試。指揮部事件免骰給奪權。</td><td>成 <span class="badge b-si">奪權</span><br/>敗 <span class="badge b-hand">交權</span></td></tr>
+                <tr><td><b>8. 亮牌宣告（劇本目標）</b></td><td>為滿足劇本專屬地圖勝利條件（指定縱隊抵達、重兵集結木塊數、控制目標要點）於目標格主動暴露真身並檢核終局！</td><td><span class="badge b-si">對手奪權</span></td></tr>
               </tbody>
             </table>
           </div>
 
           <div class="card brass-top">
-            <div class="card-title"><span>表八｜五大機場守軍、動態天象與勝利分總表</span><span class="ct-tag">{mk('vp_1.png')} 領先 8 分（大局 10 分）完勝</span></div>
+            <div class="card-title"><span>表八｜五大機場守軍、動態天象、極簡戰損計分與統帥斬首</span><span class="ct-tag">極簡唯一計分 · 依劇本定勝負</span></div>
             <div class="note-strip" style="margin-top:0;margin-bottom:5px;">
-              <b>五大機場守軍</b>：重慶／貴陽／昆明 <b>3 塊藍</b>、瀘州／宜賓 <b>2 塊藍</b>（明牌不動、死守不退、首輪城防 −1、不佔編制）。紅問號進格不翻牌；打贏全部守軍且<b>紅明牌真身留駐</b>始停飛（首佔 <b>＋3 分</b>），離城或蓋牌即復飛！<br/>
-              <b>動態天象（凡戰略雙骰自然開出）</b>：{die(1,'red')}{die(1,'blue')} <b>黔北濃霧停飛</b>（至下次主動權易手放晴）；{die(6,'red')}{die(6,'blue')} <b>赤水山洪</b>（下次無橋涉渡 −1 並沖毀 1 座臨時浮橋）。
+              <b>五大機場守軍</b>：重慶／貴陽／昆明 <b>3 塊藍</b>、瀘州／宜賓 <b>2 塊藍</b>（明牌不動、首輪城防 −1、<b>不計入戰損分數</b>）。紅明牌打光守軍並<b>留駐該城</b>始癱瘓機場停飛，離城或蓋牌即復飛！<br/>
+              <b>動態天象（凡戰略雙骰自然開出）</b>：{die(1,'red')}{die(1,'blue')} <b>黔北濃霧停飛</b>（至下次易手放晴）；{die(6,'red')}{die(6,'blue')} <b>赤水山洪</b>（下次涉水 −1 並沖毀 1 座浮橋）。
             </div>
             <table class="ptbl">
               <thead>
-                <tr><th>計分項目</th><th style="text-align:center;width:15%;">分數</th><th>計分項目</th><th style="text-align:center;width:15%;">分數</th></tr>
+                <tr><th style="width:32%;">極簡計分與統帥斬首鐵律</th><th style="width:16%;text-align:center;">分值／結果</th><th style="width:52%;">精確判定規則（一骰兩用免多擲骰！）</th></tr>
               </thead>
               <tbody>
-                <tr><td>首次偵破某支敵真身</td><td style="text-align:center;"><b>＋1</b></td><td>首次佔領五大國軍機場（紅）</td><td style="text-align:center;"><b>＋3</b></td></tr>
-                <tr><td>敵促成全色清場（首回／續回）</td><td style="text-align:center;"><b>＋2 / ＋1</b></td><td>扎西整編（紅）／每 2 碉堡（藍）</td><td style="text-align:center;"><b>＋2 / ＋1</b></td></tr>
-                <tr><td>單次重創敵隊（≥ 2 塊）</td><td style="text-align:center;"><b>＋1</b></td><td>會合點 ／ 戰略重鎮 ／ 動態任務</td><td style="text-align:center;"><b>＋2/+2/+3</b></td></tr>
-                <tr><td>全殲敵方真實縱隊（非守軍）</td><td style="text-align:center;"><b>＋3</b></td><td>紅突圍成功 ／ 藍奪權阻截突圍</td><td style="text-align:center;"><b>+3~4 / +2</b></td></tr>
+                <tr><td><b>移除對方縱隊表木塊</b></td><td style="text-align:center;"><b>＋1 分／塊</b></td><td>僅計算自<b>敵方縱隊表</b>移除之木塊（機場城市守軍不計分；非積分型劇本依劇本專屬條件決勝）。</td></tr>
+                <tr><td><b>一骰兩用將領戰死</b></td><td style="text-align:center;"><b>＋2 分</b></td><td>最後 1 塊移除時比對當次紅藍原骰：<b>攻方顏色骰 ＞ 守方顏色骰</b> ➔ 實際提供修正的 <b>1 位指揮將領戰死</b>；平手或守方骰大則逃走不加分（同隊餘將一律逃走）。</td></tr>
+                <tr><td><b>👑 毛澤東／蔣中正覆滅</b></td><td style="text-align:center;"><b>直接獲勝！</b></td><td>凡<b>毛澤東</b>或<b>蔣中正</b>所在縱隊最後 1 塊被移除，<b>無論判定戰死或逃走，敵方當場直接獲勝！</b></td></tr>
               </tbody>
             </table>
           </div>
@@ -1203,7 +1202,7 @@ HTML_CONTENT = f"""<!doctype html>
               </tbody>
             </table>
             <div class="note-strip red">
-              <b>戰損計分</b>：單次對敵縱隊造成 ≥2 塊實損 <b>＋1 分</b>；全殲敵縱隊 <b>＋3 分</b>（機場守軍覆滅不頒此分，轉於首佔機場頒 ＋3 分）。董振堂【殿後鐵盾】自動擋下最多 2 塊紅軍戰損！
+              <b>極簡戰損與將領戰死</b>：每移除敵縱隊表 1 塊木塊 <b>＋1 分</b>（機場守軍不計分）；移除最後 1 塊時比對原紅藍骰，攻方骰大則指揮將領戰死 <b>＋2 分</b>（毛澤東／蔣中正全滅不論死逃皆敵直接獲勝）！董振堂自動擋 2 塊紅損。
             </div>
           </div>
 
@@ -1276,7 +1275,7 @@ HTML_CONTENT = f"""<!doctype html>
             </table>
             <div class="note-strip green">
               <b>★ 第 2 輪友軍馳援</b>：進入第 2 輪開火前，雙方同格最多 <b>1 支</b>其他已暴露存活友軍自動編梯隊投入遠區參戰！<br/>
-              <b>🏁 野戰結束結算</b>：離開戰鬥圖 ➔ 檢查同色全揭清場、五大機場控制得分與終局條件 ➔ 未終局一律進入 <b>【爭奪主動權（爭權）】</b>！
+              <b>🏁 野戰結束結算</b>：離開戰鬥圖 ➔ 檢查同色全揭清場、機場癱瘓與劇本終局條件 ➔ 未終局一律進入 <b>【爭奪主動權（爭權）】</b>！
             </div>
           </div>
         </div>

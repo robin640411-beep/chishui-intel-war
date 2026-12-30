@@ -345,12 +345,12 @@
         </div>
         <div class="lobby-hdr-tools">
           <button class="btn-tutorial" id="lobbyTutorialBtn">🎓 十步新手教學</button>
-          <a class="btn-brass" href="rulebook.html?v=3.1" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📖 線上閱讀完整規則書</a>
-          <a class="btn-brass" href="scenario_book.html?v=3.1" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📜 劇本書與將領圖鑑</a>
-          <a class="btn-brass" href="player_aid.html?v=3.1" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">🃏 玩家幫助卡與戰鬥圖</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=3.1" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載規則書</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf?v=3.1" download="赤水情報戰_正式劇本書與將領圖鑑.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載劇本書</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=3.1" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載幫助卡＆戰鬥圖</a>
+          <a class="btn-brass" href="rulebook.html?v=4.2" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📖 線上閱讀完整規則書</a>
+          <a class="btn-brass" href="scenario_book.html?v=4.2" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📜 劇本書與將領圖鑑</a>
+          <a class="btn-brass" href="player_aid.html?v=4.2" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">🃏 玩家幫助卡與戰鬥圖</a>
+          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=4.2" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載規則書</a>
+          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf?v=4.2" download="赤水情報戰_正式劇本書與將領圖鑑.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載劇本書</a>
+          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=4.2" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載幫助卡＆戰鬥圖</a>
           <button class="btn-outline" id="lobbyRulesBtn">🔎 規則速查表</button>
           <button class="btn-outline" id="lobbyChangelogBtn">📋 版本更新說明</button>
           ${ENG.state ? `<button class="btn-brass" id="lobbyResumeBtn">↩ 回到目前戰局</button>` : ""}
@@ -487,9 +487,20 @@
       }
     };
 
-    for (const h of scSt.breakoutHexes || []) markHex(h, "#c43026", "突圍點", "18 10");
-    for (const h of scSt.rvHexes || []) if (!st.markers.rvClaimed.has(h)) markHex(h, "#2d8a56", "會合點", "12 8");
-    for (const h of scSt.goalCities || []) markHex(h, "#d9a038", "戰略重鎮");
+    const vRules = scSt.victory || null;
+    if (vRules) {
+      const markRules = (rules, strokeColor) => {
+        for (const r of rules || []) {
+          if (r.type === "allOf") markRules(r.clauses, strokeColor);
+          else if (r.type === "unitReach") for (const h of r.hexes || []) markHex(h, strokeColor, "目標抵達", "18 10");
+          else if (r.type === "hexCubes") for (const h of r.hexes || []) markHex(h, strokeColor, `集結${r.minCubes}塊`, "12 8");
+          else if (r.type === "multiHexControl") for (const h of r.hexes || []) markHex(h, strokeColor, "控制要點");
+          else if (r.type === "paralyzeAirbases") for (const h of r.hexes || []) markHex(h, strokeColor, "癱瘓機場", "14 8");
+        }
+      };
+      markRules(vRules.red, "#c43026");
+      markRules(vRules.kmt, "#2c64b8");
+    }
 
     // Layer 1B: Original Illustrated Board Markers (會合點 rv.png、民團封鎖 militia.png、國軍碉堡 fort.png、扎西整編 zhaxi.png、已奪渡船 boats.png、工兵浮橋、斷渡紅叉！)
     const drawMarkerTile = (parent, x, y, imgName, size = 104, clickHex = null) => {
@@ -1263,11 +1274,23 @@
     pInit.textContent = `主動權：${st.initiative === "red" ? "紅方" : "藍方"}`;
     pInit.className = `hud-pill pill-init side-${st.initiative}`;
     $("pillFailure").textContent = `失敗計數：${st.failureCount}`;
-    $("pillScore").textContent = `紅 ${st.vp.red} 分 ｜ 藍 ${st.vp.kmt} 分`;
+    const vInfo = st.scenario && st.scenario.structured && st.scenario.structured.victory;
+    if (vInfo && vInfo.hasScore) {
+      const rTgt = vInfo.scoreTarget && vInfo.scoreTarget.red ? `/${vInfo.scoreTarget.red}` : "";
+      const kTgt = vInfo.scoreTarget && vInfo.scoreTarget.kmt ? `/${vInfo.scoreTarget.kmt}` : "";
+      $("pillScore").textContent = `戰損 紅 ${st.vp.red}${rTgt} ｜ 藍 ${st.vp.kmt}${kTgt}`;
+      $("pillScore").title = vInfo.summary || "移除對方縱隊表 1 塊木塊 ＋1 分、擊斃指揮將領 ＋2 分";
+    } else if (vInfo) {
+      $("pillScore").textContent = `🎯 ${vInfo.typeLabel}`;
+      $("pillScore").title = vInfo.summary || "";
+    } else {
+      $("pillScore").textContent = `紅 ${st.vp.red} 分 ｜ 藍 ${st.vp.kmt} 分`;
+    }
 
     const chip = $("mobileTopChip");
     if (chip) {
-      chip.innerHTML = `${st.initiative === "red" ? "🔴 紅方主動權" : "🔵 藍方主動權"} ｜ 失敗 ${st.failureCount} ｜ 紅${st.vp.red}：藍${st.vp.kmt}`;
+      const scorePart = vInfo && !vInfo.hasScore ? vInfo.typeLabel : `紅${st.vp.red}：藍${st.vp.kmt}`;
+      chip.innerHTML = `${st.initiative === "red" ? "🔴 紅方主動權" : "🔵 藍方主動權"} ｜ 失敗 ${st.failureCount} ｜ ${scorePart}`;
     }
   }
 
@@ -3170,12 +3193,12 @@
             <b>📚 34 頁正式規則書（16 張圖例）</b>＋<b>📜 33 頁劇本書與將領圖鑑（13 張開局佈防圖）</b>＋<b>🃏 四頁橫式幫助卡與實體戰鬥圖</b>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <a class="btn-brass" href="rulebook.html?v=3.1" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📖 線上閱讀完整規則書</a>
-            <a class="btn-brass" href="scenario_book.html?v=3.1" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📜 線上閱讀劇本書＆將領</a>
-            <a class="btn-brass" href="player_aid.html?v=3.1" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">🃏 線上檢視幫助卡＆戰鬥圖</a>
-            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=3.1" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載規則書</a>
-            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf?v=3.1" download="赤水情報戰_正式劇本書與將領圖鑑.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載劇本書</a>
-            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=3.1" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載幫助卡＆戰鬥圖</a>
+            <a class="btn-brass" href="rulebook.html?v=4.2" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📖 線上閱讀完整規則書</a>
+            <a class="btn-brass" href="scenario_book.html?v=4.2" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📜 線上閱讀劇本書＆將領</a>
+            <a class="btn-brass" href="player_aid.html?v=4.2" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">🃏 線上檢視幫助卡＆戰鬥圖</a>
+            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=4.2" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載規則書</a>
+            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf?v=4.2" download="赤水情報戰_正式劇本書與將領圖鑑.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載劇本書</a>
+            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=4.2" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載幫助卡＆戰鬥圖</a>
           </div>
         </div>
         <h3 style="color:var(--brass-bright);margin-top:0;">一、四色雙面問號上限（含真身 1 枚，異色不互通）</h3>
@@ -3202,7 +3225,9 @@
           <li><strong>分隊空白儲備與【1. 隱匿佈霧】／【9. 主動翻牌】</strong>：每支存活縱隊各自擁有獨立的「本隊空白儲備」（上限 ＝ 該隊問號額度 − 1：11 塊以上 0、6～10 塊 1、5 塊以下 2、黑游擊與白保安團 3）。單一真身翻開時<strong>絕不從場上自動收回空白</strong>；空白被敵方掃雷撤除時，持有方可自由指定放回<strong>任一支尚有儲備空位之同色存活縱隊</strong>。日後翻回隱蔽面（【1. 隱匿佈霧】）時<strong>只能把存在自己本隊儲備內的空白放到真身格</strong>，不可從場上抽拿！獨立行動<strong>【9. 主動翻牌】</strong>可主動挑選地圖上任一枚己方問號公開翻面：<strong>若是真身則明牌留駐原格</strong>，<strong>若是空白則向對手公開確認為空白（防作弊）後歸入任一支未滿額同色存活編隊儲備</strong>，皆<strong>不觸發任何主動權易手／奪權／爭權（保留主動權）</strong>！</li>
           <li><strong>三步驟行軍移動（宣告編隊 ➔ 勾選啟動 ➔ 同格堆疊同走／異格分走）</strong>：按【2. 行軍移動】先宣告本次移動的編隊，再勾選欲啟動的單位。<strong>正面已翻開真身（非問號面）與背面問號嚴禁混同啟動</strong>——宣告已翻開真身時僅單獨移動該支真身；宣告未暴露問號編隊時，可自由勾選場上任意數量之同色問號（不論底牌真假、同格不必全選，統一獲得宣告編隊移動力；若輕裝高速分隊已遭偵破暴露，則剩餘問號立刻失去其高速宣告資格）。<strong>同格同時啟動的多枚問號必須當成堆疊一起移動</strong>（想拆堆須只啟動部分、其餘留原地），不同格則分別移動；移動完畢立即<strong>移交主動權</strong>，走進敵格不自動翻牌！</li>
           <li><strong>主動暴露三大時機與分兵爭權</strong>：僅於 <b>① 滿足勝利條件時</b>、<b>② 戰鬥時（限雙方皆為真身）</b>、<b>③ 拆分或合併時</b> 主動暴露真身。拆分受各色固定縱隊上限約束（單方上限 8 支），不限對半、可自由拆出 <b>1 塊</b> 擴增問號；分兵／合併後雙隊暴露並進入<strong>【爭奪主動權（爭權）】</strong>——保權成功可立刻【隱匿佈霧】化霧分流，爭權失利則須承受敵軍乘虛圍殲風險！</li>
-          <li><strong>同色全真身暴露清場</strong>：單一真身翻開不撤空白（每支敵縱隊首次遭偵破真身得 ＋1 勝利分）；唯有該色<strong>全部存活真身同時暴露</strong>，才一次清除地圖上全部該色空白問號（異色不受波及，敵方偵破促成首次全揭得 ＋2 勝利分、後續 ＋1 分）。</li>
+          <li><strong>同色全真身暴露清場</strong>：單一真身翻開不撤空白；唯有該色<strong>全部存活真身同時暴露</strong>，才一次清除地圖上全部該色空白問號（異色不受波及；在「全面破霧」類劇本更可直接獲勝！）。</li>
+          <li><strong>極簡唯一戰損計分與三檔位移動力</strong>：砍除全部雜燴分數！積分型劇本僅計算<strong>移除對方縱隊表 1 顆木塊 ＋1 分</strong>（城市機場守軍不計分）與<strong>一骰兩用擊斃對方指揮將領 ＋2 分</strong>（最後一塊移除時直接比對紅藍原骰點數，攻方骰較大即斬將，否則逃走）。移動力與問號額度完全同步為 <b>1～5 塊／6～10 塊／11 塊以上</b>三檔（紅黑 6／4／3、白軍閥 5／3／2、藍中央 4／3／2）。</li>
+          <li><strong>最高統帥斬首與逃跑終局鐵律</strong>：毛澤東獨鎮軍委縱隊、蔣中正於史實督戰劇本親臨地圖獨鎮行營縱隊藏身問號中！凡<strong>毛澤東或蔣中正所在縱隊全滅（無論戰死或逃走）</strong>，敵方當場直接獲勝！</li>
         </ul>
 
         <h3 style="color:var(--brass-bright);">四、單格問號修正與三種偵查表（兩顆六面骰修正後 ≥ 9 翻牌，雙六必中）</h3>
@@ -3216,8 +3241,8 @@
         </table>
         <h3 style="color:var(--brass-bright);">五、二十二位史實將領與原版第五版全套保留規則</h3>
         <ul>
-          <li><strong>22 位史實將領與總部督戰</strong>：每個縱隊皆配有專屬將領頭像、戰術修正與特殊能力（含周恩來、曾希聖、薛岳、蔣介石總部督戰），己方可於真身問號角標見頭像（敵方僅見問號不洩密）。</li>
-          <li><strong>五大機場預設藍軍守軍（🟦🟦🟦／🟦🟦）與留駐癱瘓規則</strong>：三大省會機場（重慶、貴陽、昆明）格內預設駐守 <b>3 塊藍木塊</b>，川南兩座小城機場（瀘州、宜賓）預設駐守 <b>2 塊藍木塊</b>（明牌不可移動、首輪城防掩護 −1、不佔 8 支編制上限）。紅軍問號走進機場格不自動翻牌（可演「佯攻貴陽」）；欲控制癱瘓機場須亮出真身發動【5. 圍殲交戰】擊潰全部藍木塊守軍（並清除同格國軍真身），奪城首占獲 <b>＋3 勝利分</b>！<strong>須由紅軍明牌真身留駐該格</strong>，機場方持續停飛；一旦紅軍撤離或蓋回問號，機場即恢復起降。</li>
+          <li><strong>22 位史實將領與總部督戰</strong>：每個主力縱隊皆採一隊一將配置專屬將領頭像、戰術修正與特殊能力（游擊隊與保安團依劇本可無將領；蔣中正於貴陽、昆明、四省合圍劇本親臨地圖坐鎮行營！），己方可於真身問號角標見頭像（敵方僅見問號不洩密）。</li>
+          <li><strong>五大機場預設藍軍守軍（🟦🟦🟦／🟦🟦）與留駐癱瘓規則</strong>：三大省會機場（重慶、貴陽、昆明）格內預設駐守 <b>3 塊藍木塊</b>，川南兩座小城機場（瀘州、宜賓）預設駐守 <b>2 塊藍木塊</b>（明牌不可移動、首輪城防掩護 −1、不佔 8 支編制上限，<strong>且不計入戰損積分</strong>）。紅軍問號走進機場格不自動翻牌（可演「佯攻貴陽」）；欲控制癱瘓機場須亮出真身發動【5. 圍殲交戰】擊潰全部藍木塊守軍（並清除同格國軍真身），<strong>須由紅軍明牌真身留駐該格</strong>，機場方持續停飛；一旦紅軍撤離或蓋回問號，機場即恢復起降。</li>
           <li><strong>史實「斷橋斷渡」專屬標記與破壞／搶修行動</strong>：還原 1935 年土城燒浮橋、吳奇偉砍烏江浮橋與金沙江焚船史實！雙方駐守完好橋樑／渡口之部隊可於【3. 整編／會合】亮出真身發動<strong>【破壞橋樑／焚毀渡口】</strong>（全圖「斷橋斷渡」標記上限 <b>4 處</b>，同步焚毀已奪渡船、禁止通行，結尾觸發對手<b>奪權</b>）；遭破壞之橋渡亦可由任一方相鄰部隊亮牌發動<strong>【工兵搶修斷橋／復渡】</strong>（擲兩顆六面骰：赤水河或陳賡指揮 <b>≥ 6</b>、其餘六大江 <b>≥ 8</b>；搶通成功撤除斷橋標記由對手<b>奪權</b>，失敗則<b>移交主動權</b>），絕不鎖死戰局！</li>
           <li><strong>五大戰略保留規則與插畫標記</strong>：版圖完整呈現會合點、民團封鎖、國軍永久碉堡群（上限 6 處）、紅軍工兵臨時浮橋（上限 3 座）、扎西整編、已奪渡船、<b>斷橋斷渡（專屬火焚斷橋插畫標記，精準對齊橋渡座標）</b>與插畫偵察兵；並完整保留城鎮擴紅／保安團整補、劇本增援（兩骰 ≥ 7）、黑游擊隊伏擊、二局每 3 輪重整、軍閥省外雙 1 保存實力、自然雙 1 濃霧停飛／雙 6 赤水山洪與奪權／爭權消耗迴避加值！</li>
           <li><strong>四大進階三區山地野戰與四段射程擲骰</strong>：四段射程決定擲骰方式（<b>極遠 3 骰取低 2 ／ 遠距 2 骰 ／ 近距 2 骰 ／ 貼近 3 骰取高 2</b>），加上木塊數（1~3）、藍中央遠距重火器（＋1）、黑游擊（−1）、旗艦戰術、慢速大靶、標定射界（＋1）與雙方掩護後，統一 <b>9～11 打 1 塊、12 以上打 2 塊</b>！並完整保留🛡前衛遮蔽線、💣紅軍近戰穿插手榴彈突擊（無視掩護 10 打 1／11+ 打 2）、💥致命重創（保留雙 6 或 ≥14 多損 1 塊且敵脫離 −2）、★第 2 輪同格已暴露友軍馳援、慢速先動機動、山地掩護與遠區梯隊迴避局部撤離！</li>
@@ -3231,7 +3256,20 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第一版修訂十九（全新製作 33 頁《赤水情報戰》正式劇本書、13 張真實版圖開局配置圖例與 22 位史實將領全彩圖鑑）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第二版修訂一（千二局白箱壓力測試後・十二劇本精準平衡微調與劇本書開局圖全線同步）</h3>
+        <ul>
+          <li><strong>修補四大白箱實測破口</strong>：修正劇本 05《苟壩之爭》為等距藍方先手（雙方開局均未佔據 1508 打鼓新場，公平爭奪 11 塊對 12 塊重兵集結）；劇本 01 與 03 改藍方先手並將《川南星火》調校為三黑對三白對稱破霧戰。</li>
+          <li><strong>強化雙統帥存活性與輜重分流</strong>：毛澤東軍委縱隊調升至 7 塊、蔣中正行營調升至 6 塊，劇本 07《血戰青槓坡》改由紅一、紅三輕裝開路而軍委與紅五攜帶輜重，大幅提升突圍史詩張力。</li>
+          <li><strong>根除中後盤西逃拖和局</strong>：劇本 07～11 同步為藍方增設地圖集結封鎖壓力點、下修紅方過高之重兵集結與單座川南機場門檻，劇本 04 純積分調為 7 分、劇本 12 終極大戰役調為 12 分；十三張真實版圖開局圖與正式劇本書同步更新。</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第二版大減法革新（極簡唯一戰損計分、一骰兩用將領戰死、毛澤東與蔣中正統帥進場終局、三檔移動力與十二劇本專屬勝利條件全線重構）</h3>
+        <ul>
+          <li><strong>砍除十三條雜燴分數，只留唯一純粹戰損計分</strong>：積分型劇本僅計算「移除對方縱隊表 1 顆木塊 ＋1 分」與「一骰兩用擊斃對方指揮將領 ＋2 分」（城市機場警備守軍不計入戰損分數），火燒輜重與增援亦免扣分，機場癱瘓、扎西整編、碉堡防禦全數回歸純戰術實力！</li>
+          <li><strong>一骰兩用將領戰死與雙統帥終局鐵律</strong>：縱隊最後 1 顆木塊被移除時，直接比對當次紅藍原始雙骰（攻方骰較大則提供修正之單一指揮將領戰死 ＋2 分，餘將逃生；平手或守方骰大皆逃生）。凡<strong>毛澤東或蔣中正</strong>所在縱隊全滅（無論戰死或逃走），敵方當場直接獲勝！</li>
+          <li><strong>蔣中正親臨地圖與極簡三檔位移動力</strong>：蔣中正於《貴陽空城》、《昆明戒嚴》、《四省合圍》獨鎮行營縱隊藏身問號上陣；全部縱隊移動力與問號額度對齊為 1～5 塊／6～10 塊／11 塊以上三檔（紅黑 6／4／3、白軍閥 5／3／2、藍中央 4／3／2），游擊隊與保安團支援無將領配置。</li>
+          <li><strong>十二場正式劇本勝利條件與開局布陣全面重造</strong>：涵蓋純戰鬥積分（遵義一）、雙向全破霧與癱瘓機場（赤水一）、指定抵達對全破霧（烏江一）、重兵集結據點（遵義二、烏江三）、輜重血路整編（赤水二）、癱瘓雙機場（赤水三）與三大雙統帥終極決戰（烏江二、金沙三、遵義三）！</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第一版修訂十九（全新製作 33 頁《赤水情報戰》正式劇本書、13 張真實版圖開局配置圖例與 22 位史實將領全彩圖鑑）</h3>
         <ul>
           <li><strong>全新 33 頁《赤水情報戰》專屬正式劇本書（零孤行雙頁精裝排版）</strong>：參考《赤水追擊戰》史實引言、戰役場景與按規模由小至大編排，全面改寫為 100% 符合四色雙面問號算子、暗牌洗混、五大機場預設藍守軍、斷橋斷渡與 10 張開放戰區動態任務之專屬戰役典藏本！</li>
           <li><strong>十三張高解析真實版圖開局配置圖例（教學局 00 ＋ 戰役 01 至 12）</strong>：直接取用 375 格真實地形版圖繪製每場劇本的四色開局問號佈放格（含疊放數量角標）、會合點、民團封鎖、斷橋斷渡中點、扎西整編、大搬家輜重、五大機場預設守軍、要點／突圍口／增援點標示與底部清點條；壓軸《劇本 12 四省合圍大戰役》更附右側中路核心區局部放大特寫框！</li>
@@ -3755,7 +3793,12 @@
       <div class="modal-body">
         <div class="hex-card" style="text-align:center;">
           <div style="font-size:20px;font-weight:800;color:var(--brass-bright);">${st.ended ? st.endReason : "戰局進行中即時戰績"}</div>
-          <div style="font-size:18px;margin-top:8px;">🔴 紅方 <b>${st.vp.red}</b> 勝利分 ｜ 🔵 藍方 <b>${st.vp.kmt}</b> 勝利分</div>
+          <div style="font-size:15px;margin-top:6px;color:var(--ink-dim);">${
+            st.scenario && st.scenario.structured && st.scenario.structured.victory ? st.scenario.structured.victory.summary : ""
+          }</div>
+          <div style="font-size:17px;margin-top:8px;">🔴 紅方戰損積分 <b>${st.vp.red}</b> ｜ 🔵 藍方戰損積分 <b>${st.vp.kmt}</b>${
+            st.deadLeaders && st.deadLeaders.size ? ` ｜ ☠ 陣亡將領：<b>${[...st.deadLeaders].join("、")}</b>` : ""
+          }</div>
         </div>
         <table class="rules-table">
           <tr><th>統計項目</th><th>紅方</th><th>藍方</th></tr>

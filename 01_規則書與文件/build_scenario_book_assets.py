@@ -311,7 +311,8 @@ def build_scenario_diagram(sc, hexes, leaders):
     # Right summary badges on top banner
     init_lbl = "先手：紅方" if st.get("initialInitiative", "red") == "red" else "先手：藍方"
     unit_cnt = len(st.get("units", []))
-    margin_lbl = "教學無分差" if num == 0 else f"勝差門檻：{'10' if unit_cnt >= 9 else '8'} 分"
+    v_lbl = (st.get("victory") or {}).get("typeLabel", "劇本專屬勝利").replace("👑 ", "")
+    margin_lbl = "十步互動教學" if num == 0 else v_lbl
     zhaxi_lbl = "已扎西整編" if st.get("zhaxiDone", True) else "未整編·含大搬家輜重"
     right_txt = f"{init_lbl}  ｜  {unit_cnt} 支縱隊  ｜  {margin_lbl}  ｜  {zhaxi_lbl}"
     tw_r, _ = measure_text(draw, right_txt, F(18, True))
@@ -329,11 +330,23 @@ def build_scenario_diagram(sc, hexes, leaders):
             key_hexes.add(u["realHex"])
         for sh in u.get("seedHexes", []):
             key_hexes.add(sh)
-    for h in st.get("rvHexes", []):
-        key_hexes.add(h)
-    for h in st.get("goalCities", []):
-        key_hexes.add(h)
-    for h in st.get("breakoutHexes", []):
+    def _collect_victory_hexes(v_obj):
+        r_set, b_set = set(), set()
+        if not v_obj:
+            return r_set, b_set
+        def _walk(rules, dst):
+            for r in rules or []:
+                if r.get("type") == "allOf":
+                    _walk(r.get("clauses"), dst)
+                else:
+                    for h in r.get("hexes", []):
+                        dst.add(h)
+        _walk(v_obj.get("red"), r_set)
+        _walk(v_obj.get("kmt"), b_set)
+        return r_set, b_set
+
+    v_red_hexes, v_kmt_hexes = _collect_victory_hexes(st.get("victory"))
+    for h in v_red_hexes | v_kmt_hexes:
         key_hexes.add(h)
     for h in st.get("militiaHexes", []):
         key_hexes.add(h)
@@ -457,9 +470,9 @@ def build_scenario_diagram(sc, hexes, leaders):
     overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     odraw = ImageDraw.Draw(overlay)
 
-    rv_set = set(st.get("rvHexes", []))
-    goal_set = set(st.get("goalCities", []))
-    break_set = set(st.get("breakoutHexes", []))
+    rv_set = set()
+    goal_set = set(v_kmt_hexes)
+    break_set = set(v_red_hexes)
     militia_set = set(st.get("militiaHexes", []))
     reinf_map = defaultdict(list)
     for rf in st.get("reinforcements", []):
@@ -637,11 +650,11 @@ def build_scenario_diagram(sc, hexes, leaders):
         is_g = hid in goal_set
         is_b = hid in break_set
         if is_g and is_b:
-            label_specs.append((cx, int(cy - hex_r_px * 0.72), f"★要點·突圍 {loc}", (168, 34, 28), (255, 236, 174)))
+            label_specs.append((cx, int(cy - hex_r_px * 0.72), f"★雙方爭奪目標 {loc}", (168, 34, 28), (255, 236, 174)))
         elif is_g:
-            label_specs.append((cx, int(cy - hex_r_px * 0.72), f"★要點 {loc}", (156, 102, 14), (255, 248, 224)))
+            label_specs.append((cx, int(cy - hex_r_px * 0.72), f"★藍目標 {loc}", (26, 78, 152), (236, 246, 255)))
         elif is_b:
-            label_specs.append((cx, int(cy - hex_r_px * 0.72), f"▶突圍口 {loc}", (168, 34, 28), (255, 246, 236)))
+            label_specs.append((cx, int(cy - hex_r_px * 0.72), f"▶紅目標 {loc}", (168, 34, 28), (255, 246, 236)))
         if hid in reinf_map:
             def _short_rn(nm):
                 return "新三人團" if "三人團" in nm else nm[:4]
@@ -836,7 +849,7 @@ def build_scenario_diagram(sc, hexes, leaders):
         T(draw, (lx, ly - 1), "★金框：要點", F(15, True), (156, 102, 14))
         lx += 116
     if break_set:
-        T(draw, (lx, ly - 1), "▶紅框：突圍口", F(15, True), RED)
+        T(draw, (lx, ly - 1), "▶紅框：紅目標格", F(15, True), RED)
         lx += 126
     if reinf_map:
         T(draw, (lx, ly - 1), "＋紫標：增援進場格", F(15, True), PURPLE)
