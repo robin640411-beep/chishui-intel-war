@@ -13,6 +13,7 @@ globalThis.window = globalThis;
 
 eval(fs.readFileSync(`${WEB}/game_data.js`, "utf8"));
 eval(fs.readFileSync(`${WEB}/engine.js`, "utf8"));
+eval(fs.readFileSync(`${WEB}/whitebox_weights.js`, "utf8"));
 eval(fs.readFileSync(`${WEB}/ai_commander.js`, "utf8"));
 
 const ENG = globalThis.IntelEngine;
@@ -57,7 +58,7 @@ for (const scNum of [1, 3, 6, 12]) {
     });
 
     ENG.state.initiative = viewer;
-    for (const core of ["rule", "tree"]) {
+    for (const core of ["tom", "base"]) {
       AI.setCore(viewer, core);
       const doc = AI.doctrineBySide[viewer];
       const cands = AI.enumerateCandidates(ENG, pub, viewer, doc, core);

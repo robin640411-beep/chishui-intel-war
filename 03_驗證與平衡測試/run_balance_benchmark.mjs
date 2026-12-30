@@ -9,22 +9,23 @@ globalThis.window = globalThis;
 
 eval(fs.readFileSync(`${WEB}/game_data.js`, "utf8"));
 eval(fs.readFileSync(`${WEB}/engine.js`, "utf8"));
+eval(fs.readFileSync(`${WEB}/whitebox_weights.js`, "utf8"));
 eval(fs.readFileSync(`${WEB}/ai_commander.js`, "utf8"));
 
 const gamesPerSc = Number(process.argv[2]) || 20;
-const modeLabel = process.argv[3] || "mixed"; // mixed | rule | tree
+const modeLabel = process.argv[3] || "tom"; // tom | base | mixed
 
 const AI = globalThis.IntelAI;
 if (AI.resetTacticStats) AI.resetTacticStats();
-if (modeLabel === "rule") {
-  AI.setCore("red", "rule");
-  AI.setCore("kmt", "rule");
-} else if (modeLabel === "tree") {
-  AI.setCore("red", "tree");
-  AI.setCore("kmt", "tree");
+if (modeLabel === "base" || modeLabel === "rule") {
+  AI.setCore("red", "base");
+  AI.setCore("kmt", "base");
+} else if (modeLabel === "mixed") {
+  AI.setCore("red", "tom");
+  AI.setCore("kmt", "base");
 } else {
-  AI.setCore("red", "rule");
-  AI.setCore("kmt", "tree");
+  AI.setCore("red", "tom");
+  AI.setCore("kmt", "tom");
 }
 
 console.log(`=== 《赤水情報戰》十二劇本平衡基準（每劇本 ${gamesPerSc} 局・核心：${modeLabel}） ===`);

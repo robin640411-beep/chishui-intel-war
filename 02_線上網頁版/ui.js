@@ -345,12 +345,12 @@
         </div>
         <div class="lobby-hdr-tools">
           <button class="btn-tutorial" id="lobbyTutorialBtn">🎓 十步新手教學</button>
-          <a class="btn-brass" href="rulebook.html?v=4.2" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📖 線上閱讀完整規則書</a>
-          <a class="btn-brass" href="scenario_book.html?v=4.2" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📜 劇本書與將領圖鑑</a>
-          <a class="btn-brass" href="player_aid.html?v=4.2" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">🃏 玩家幫助卡與戰鬥圖</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=4.2" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載規則書</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf?v=4.2" download="赤水情報戰_正式劇本書與將領圖鑑.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載劇本書</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=4.2" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載幫助卡＆戰鬥圖</a>
+          <a class="btn-brass" href="rulebook.html?v=4.3" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📖 線上閱讀完整規則書</a>
+          <a class="btn-brass" href="scenario_book.html?v=4.3" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📜 劇本書與將領圖鑑</a>
+          <a class="btn-brass" href="player_aid.html?v=4.3" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">🃏 玩家幫助卡與戰鬥圖</a>
+          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=4.3" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載規則書</a>
+          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf?v=4.3" download="赤水情報戰_正式劇本書與將領圖鑑.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載劇本書</a>
+          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=4.3" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載幫助卡＆戰鬥圖</a>
           <button class="btn-outline" id="lobbyRulesBtn">🔎 規則速查表</button>
           <button class="btn-outline" id="lobbyChangelogBtn">📋 版本更新說明</button>
           ${ENG.state ? `<button class="btn-brass" id="lobbyResumeBtn">↩ 回到目前戰局</button>` : ""}
@@ -2790,7 +2790,7 @@
   // ==================== BATTLE & INITIATIVE MODALS ====================
 
   function syncBlockingModals(st) {
-    if (!st) return;
+    if (!st || UI.lobbyOpen) return;
 
     // Hotseat privacy curtain
     const curEl = $("hotseatCurtain");
@@ -3193,12 +3193,12 @@
             <b>📚 34 頁正式規則書（16 張圖例）</b>＋<b>📜 33 頁劇本書與將領圖鑑（13 張開局佈防圖）</b>＋<b>🃏 四頁橫式幫助卡與實體戰鬥圖</b>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <a class="btn-brass" href="rulebook.html?v=4.2" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📖 線上閱讀完整規則書</a>
-            <a class="btn-brass" href="scenario_book.html?v=4.2" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📜 線上閱讀劇本書＆將領</a>
-            <a class="btn-brass" href="player_aid.html?v=4.2" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">🃏 線上檢視幫助卡＆戰鬥圖</a>
-            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=4.2" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載規則書</a>
-            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf?v=4.2" download="赤水情報戰_正式劇本書與將領圖鑑.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載劇本書</a>
-            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=4.2" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載幫助卡＆戰鬥圖</a>
+            <a class="btn-brass" href="rulebook.html?v=4.3" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📖 線上閱讀完整規則書</a>
+            <a class="btn-brass" href="scenario_book.html?v=4.3" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📜 線上閱讀劇本書＆將領</a>
+            <a class="btn-brass" href="player_aid.html?v=4.3" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">🃏 線上檢視幫助卡＆戰鬥圖</a>
+            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=4.3" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載規則書</a>
+            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf?v=4.3" download="赤水情報戰_正式劇本書與將領圖鑑.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載劇本書</a>
+            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=4.3" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載幫助卡＆戰鬥圖</a>
           </div>
         </div>
         <h3 style="color:var(--brass-bright);margin-top:0;">一、四色雙面問號上限（含真身 1 枚，異色不互通）</h3>
@@ -3256,7 +3256,13 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第二版修訂一（千二局白箱壓力測試後・十二劇本精準平衡微調與劇本書開局圖全線同步）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第二版修訂二（網頁版全面換裝「千二局白箱心智預判雙腦」・保留跳脫思維變招與即時透明白箱解說）</h3>
+        <ul>
+          <li><strong>全面汰換舊手寫腳本，換裝零人工偏見之白箱神經網路雙腦</strong>：紅藍雙方電腦預設直接搭載由全零白紙歷經 1,200 局實戰演化的<strong>【心智預判白箱】</strong>（64 維主戰略＋19 維奪爭權＋6 維空白歸隊＋16 維山地野戰，紅腦掛載前世藍腦經驗預判藍方、藍腦掛載前世紅腦經驗預判紅方），並保有<strong>【直覺白箱】</strong>（56 維無預判基準）供雙邊自由切換混搭！</li>
+          <li><strong>三檔思維彈性，拒絕死板背譜</strong>：預設採用<strong>【靈活奇謀】</strong>風格（凍結實戰橫跨十二劇本達 50% 紅勝對 47% 藍勝、九成七自然決勝），既具備千二局老練判斷又保留適度「跳脫思維變招」，另可隨時切換「沉穩精算」或「大膽變招」。</li>
+          <li><strong>觀戰白箱透明解說與權重透視</strong>：觀戰解說列即時顯示本步最高貢獻的白箱具名理由、跳脫慣性變招標記與敵方下拍讀心預判熱點；點開「🧠 雙腦核心」更可直接檢視雙方大腦學到的核心正負權重鐵律！</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第二版修訂一（千二局白箱壓力測試後・十二劇本精準平衡微調與劇本書開局圖全線同步）</h3>
         <ul>
           <li><strong>修補四大白箱實測破口</strong>：修正劇本 05《苟壩之爭》為等距藍方先手（雙方開局均未佔據 1508 打鼓新場，公平爭奪 11 塊對 12 塊重兵集結）；劇本 01 與 03 改藍方先手並將《川南星火》調校為三黑對三白對稱破霧戰。</li>
           <li><strong>強化雙統帥存活性與輜重分流</strong>：毛澤東軍委縱隊調升至 7 塊、蔣中正行營調升至 6 塊，劇本 07《血戰青槓坡》改由紅一、紅三輕裝開路而軍委與紅五攜帶輜重，大幅提升突圍史詩張力。</li>
@@ -3379,31 +3385,60 @@
   }
 
   function openAiConfigModal() {
+    const renderSideBox = (side, emoji, title) => {
+      const curCore = AI.coreBySide[side];
+      const curStyle = AI.styleBySide[side];
+      const sum = AI.getWhiteBoxSummary(side);
+      const fmtW = (it, pos) =>
+        `<span style="display:inline-block;padding:2px 7px;margin:2px 4px 2px 0;border-radius:6px;font-size:12px;background:${
+          pos ? "rgba(92,184,116,0.16);color:#9ee6b0;border:1px solid rgba(92,184,116,0.35)" : "rgba(217,83,79,0.16);color:#f5a3a1;border:1px solid rgba(217,83,79,0.35)"
+        };">${it.name}（${it.w >= 0 ? "＋" : "－"}${Math.abs(it.w).toFixed(2)}）</span>`;
+      return `
+        <div class="hex-card" style="display:flex;flex-direction:column;gap:8px;">
+          <div style="font-weight:800;font-size:14.5px;color:var(--brass-bright);">${emoji} ${title}（目前：${AI.getCoreLabel(side)}）</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <span style="font-size:12.5px;color:var(--muted);min-width:68px;">大腦核心：</span>
+            <button class="${curCore === "tom" ? "btn-brass" : "btn-outline"}" data-ai-side="${side}" data-ai-core="tom">心智預判白箱（預設・64維換邊讀心）</button>
+            <button class="${curCore === "base" ? "btn-brass" : "btn-outline"}" data-ai-side="${side}" data-ai-core="base">直覺白箱（56維無預判）</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <span style="font-size:12.5px;color:var(--muted);min-width:68px;">思維彈性：</span>
+            <button class="${curStyle === "steady" ? "btn-brass" : "btn-outline"}" data-ai-side="${side}" data-ai-style="steady">沉穩精算</button>
+            <button class="${curStyle === "creative" ? "btn-brass" : "btn-outline"}" data-ai-side="${side}" data-ai-style="creative">靈活奇謀（預設・適度變招）</button>
+            <button class="${curStyle === "bold" ? "btn-brass" : "btn-outline"}" data-ai-side="${side}" data-ai-style="bold">大膽變招（跳脫思維）</button>
+          </div>
+          <div style="font-size:12px;color:var(--muted);border-top:1px solid rgba(255,255,255,0.08);padding-top:6px;">
+            <div style="margin-bottom:3px;color:var(--ink-dim);">🔍 白箱權重透視（全零白紙歷練 ${sum.gamesLearned} 局習得・${sum.dimMain} 維主戰略）：</div>
+            <div><b style="color:#9ee6b0;">偏好鐵律：</b>${sum.topPositive.map((it) => fmtW(it, true)).join("")}</div>
+            <div style="margin-top:3px;"><b style="color:#f5a3a1;">迴避鐵律：</b>${sum.topNegative.map((it) => fmtW(it, false)).join("")}</div>
+          </div>
+        </div>
+      `;
+    };
+
     openModal(`
-      <div class="modal-hdr"><h2>🧠 零作弊心理推理雙腦核心設定</h2><button class="btn-outline" id="mClose">完成</button></div>
+      <div class="modal-hdr"><h2>🧠 千二局白箱神經網路・雙腦心智預判核心</h2><button class="btn-outline" id="mClose">完成</button></div>
       <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
-        <p style="margin:0;color:var(--muted);">雙方電腦嚴格隔離敵方問號底牌（絕不偷看真假，亦不憑移動力反推），僅憑路線目標、問號密度、公開隱匿位置與偵查結果推理，並於每局隨機抽選戰術派別防範固定開局。</p>
-        <div class="hex-card">
-          <div style="font-weight:800;margin-bottom:6px;">🔴 紅方電腦總參謀（目前派別：${AI.doctrineBySide.red.name}）</div>
-          <div style="display:flex;gap:8px;">
-            <button class="${AI.coreBySide.red === "rule" ? "btn-brass" : "btn-outline"}" id="btnRedRule">規則戰術核心（迅捷）</button>
-            <button class="${AI.coreBySide.red === "tree" ? "btn-brass" : "btn-outline"}" id="btnRedTree">樹搜索深思核心（前瞻）</button>
-          </div>
-        </div>
-        <div class="hex-card">
-          <div style="font-weight:800;margin-bottom:6px;">🔵 藍方電腦總參謀（目前派別：${AI.doctrineBySide.kmt.name}）</div>
-          <div style="display:flex;gap:8px;">
-            <button class="${AI.coreBySide.kmt === "rule" ? "btn-brass" : "btn-outline"}" id="btnKmtRule">規則戰術核心（迅捷）</button>
-            <button class="${AI.coreBySide.kmt === "tree" ? "btn-brass" : "btn-outline"}" id="btnKmtTree">樹搜索深思核心（前瞻）</button>
-          </div>
-        </div>
+        <p style="margin:0;color:var(--muted);line-height:1.6;">
+          紅藍雙腦皆由<strong>全零白紙起步、不設人工分數偏見</strong>，於十二場定案戰役連續自主學習 <strong>1,200 局</strong>後凍結定型，嚴格隔離敵方問號底牌（絕不偷看真假，亦不憑移動力反推）。預設保留適度隨機跳脫思維，讓每局都有鮮活變招且避免雙方同質化！
+        </p>
+        ${renderSideBox("red", "🔴", "紅方白箱總參謀")}
+        ${renderSideBox("kmt", "🔵", "藍方白箱總參謀")}
       </div>
     `);
     $("mClose").onclick = closeModal;
-    $("btnRedRule").onclick = () => { AI.setCore("red", "rule"); openAiConfigModal(); };
-    $("btnRedTree").onclick = () => { AI.setCore("red", "tree"); openAiConfigModal(); };
-    $("btnKmtRule").onclick = () => { AI.setCore("kmt", "rule"); openAiConfigModal(); };
-    $("btnKmtTree").onclick = () => { AI.setCore("kmt", "tree"); openAiConfigModal(); };
+    document.querySelectorAll("[data-ai-core]").forEach((btn) => {
+      btn.onclick = () => {
+        AI.setCore(btn.getAttribute("data-ai-side"), btn.getAttribute("data-ai-core"));
+        openAiConfigModal();
+      };
+    });
+    document.querySelectorAll("[data-ai-style]").forEach((btn) => {
+      btn.onclick = () => {
+        AI.setStyle(btn.getAttribute("data-ai-side"), btn.getAttribute("data-ai-style"));
+        openAiConfigModal();
+      };
+    });
   }
 
   function stripHtmlTags(str) {
@@ -3540,7 +3575,7 @@
         .map((l) => ({ seq: l.seq, tag: l.tag, side: l.side, text: stripHtmlTags(l.html) }));
 
       let guard = 0;
-      while (!simEng.state.ended && guard < 180) {
+      while (!simEng.state.ended && guard < 220) {
         const stepNo = guard + 1;
         const actorBefore = simEng.state.initiative;
         const res = AI.step(simEng);
@@ -3643,14 +3678,14 @@
       const exportPayload = {
         meta: {
           game: "赤水情報戰",
-          version: "2.7",
+          version: "2.2",
           exportedAt: new Date().toISOString(),
           scenarioNum: scNum,
           scenarioCode: scObj.code,
           scenarioTitle: scObj.title,
           totalGames: count,
-          redCore: AI.coreBySide.red === "tree" ? "樹搜索深思核心" : "規則戰術核心",
-          kmtCore: AI.coreBySide.kmt === "tree" ? "樹搜索深思核心" : "規則戰術核心",
+          redCore: AI.getCoreLabel("red"),
+          kmtCore: AI.getCoreLabel("kmt"),
         },
         summary: {
           redWins: redW,
@@ -3685,7 +3720,10 @@
         scout: "偵察兵",
         objective: "亮牌目標",
         flip_own: "主動翻牌",
+        reorg: "戰略整編",
         reorg_split: "分兵整編",
+        reorg_merge: "合兵整編",
+        reinforce: "調用增援",
         leader_skill: "將領特技",
         air_strike: "空襲轟炸",
         guerrilla_ambush: "游擊伏擊",
@@ -3964,7 +4002,7 @@
   function runInstantFinish() {
     stopAllTimers();
     let guard = 0;
-    while (ENG.state && !ENG.state.ended && guard < 180) {
+    while (ENG.state && !ENG.state.ended && guard < 220) {
       AI.step(ENG);
       guard++;
     }
@@ -3975,7 +4013,7 @@
   function scheduleSolitaireAiIfNeeded(st) {
     clearTimeout(UI.aiTimer);
     const toast = $("thinkingToast");
-    if (!st || st.ended || st.mode !== "solitaire" || isHumanTurn(st)) {
+    if (UI.lobbyOpen || !st || st.ended || st.mode !== "solitaire" || isHumanTurn(st)) {
       if (toast) toast.classList.add("hidden");
       return;
     }
@@ -4066,6 +4104,7 @@
 
   function bindGlobalButtons() {
     $("btnBackHome").onclick = $("btnOpenScenarios").onclick = $("btnScenarioPill").onclick = () => {
+      stopAllTimers();
       UI.lobbyOpen = true;
       renderHomeLobby();
     };

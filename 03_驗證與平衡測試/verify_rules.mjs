@@ -10,6 +10,7 @@ globalThis.window = globalThis;
 
 eval(fs.readFileSync(`${WEB}/game_data.js`, "utf8"));
 eval(fs.readFileSync(`${WEB}/engine.js`, "utf8"));
+eval(fs.readFileSync(`${WEB}/whitebox_weights.js`, "utf8"));
 eval(fs.readFileSync(`${WEB}/ai_commander.js`, "utf8"));
 eval(fs.readFileSync(`${WEB}/tutorial.js`, "utf8"));
 
