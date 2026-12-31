@@ -506,6 +506,9 @@ button:disabled { opacity: 0.42; cursor: not-allowed; }
 .map-trail-march {
   animation: mapTrailMarch 0.85s linear infinite;
 }
+#layerAnimTrails {
+  transition: opacity 0.35s ease;
+}
 .map-arc-flow {
   animation: mapArcFlow 0.7s linear infinite;
 }

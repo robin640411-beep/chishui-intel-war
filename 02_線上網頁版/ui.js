@@ -78,6 +78,10 @@
     lastMoveAnimSeq: 0,
     lastCombatAnimSeq: 0,
     lastInitAnimSeq: 0,
+    activeTrailKind: null,
+    activeTrailSeq: 0,
+    activeTrailExpireTs: 0,
+    trailClearTimer: null,
     mapMoveFx: null,
     mapCombatFx: null,
     mapFxRaf: null,
@@ -579,6 +583,10 @@
     UI.lastMoveAnimSeq = 0;
     UI.lastCombatAnimSeq = 0;
     UI.lastInitAnimSeq = 0;
+    UI.activeTrailKind = null;
+    UI.activeTrailSeq = 0;
+    UI.activeTrailExpireTs = 0;
+    clearTimeout(UI.trailClearTimer);
     UI.mapMoveFx = null;
     UI.mapCombatFx = null;
     UI.battleModalKey = "";
@@ -626,6 +634,7 @@
     clearTimeout(UI.aiTimer);
     clearTimeout(UI.specTimer);
     clearTimeout(UI.initModalDelayTimer);
+    clearTimeout(UI.trailClearTimer);
     UI.initModalHoldUntil = 0;
     clearBattleAnimTimers();
     if (UI.mapFxRaf) {
@@ -1408,10 +1417,79 @@
     return `${tipX.toFixed(1)},${tipY.toFixed(1)} ${(backX + perpX).toFixed(1)},${(backY + perpY).toFixed(1)} ${(backX - perpX).toFixed(1)},${(backY - perpY).toFixed(1)}`;
   }
 
+  function scheduleTrailAutoClear(holdMs) {
+    clearTimeout(UI.trailClearTimer);
+    const fadeLead = 360;
+    const waitFade = Math.max(200, holdMs - fadeLead);
+    UI.trailClearTimer = setTimeout(() => {
+      const gT = document.getElementById("layerAnimTrails");
+      if (gT) gT.style.opacity = "0";
+      UI.trailClearTimer = setTimeout(() => {
+        if (performance.now() + 30 >= UI.activeTrailExpireTs) {
+          UI.activeTrailKind = null;
+          UI.activeTrailSeq = 0;
+          UI.activeTrailExpireTs = 0;
+          const gT2 = document.getElementById("layerAnimTrails");
+          if (gT2) {
+            // Preserve active battle beacon if battle is still open; otherwise clear completely!
+            const st = ENG.state;
+            gT2.innerHTML = "";
+            gT2.style.opacity = "1";
+            if (st && (st.battle || UI.battleClosingSummary)) {
+              renderMapTrajectoriesLayer(gT2, st);
+            }
+          }
+        }
+      }, fadeLead + 40);
+    }, waitFade);
+  }
+
+  function syncActiveTrailWindow(st) {
+    if (!st || st.mode === "fast" || UI.lobbyOpen) return;
+    const now = performance.now();
+    const mvSeq = st.lastMoveAnim ? st.lastMoveAnim.seq : 0;
+    const caSeq = st.lastCombatAnim ? st.lastCombatAnim.seq : 0;
+    const hasNewMv = mvSeq > UI.lastMoveAnimSeq;
+    const hasNewCa = caSeq > UI.lastCombatAnimSeq;
+    if (!hasNewMv && !hasNewCa) {
+      if (UI.activeTrailExpireTs > 0 && now >= UI.activeTrailExpireTs) {
+        UI.activeTrailKind = null;
+        UI.activeTrailSeq = 0;
+        UI.activeTrailExpireTs = 0;
+      }
+      return;
+    }
+    if (hasNewMv && (!hasNewCa || mvSeq >= caSeq)) {
+      const holdMs = 2250; // 760ms glide + ~1.5s hold then smooth fade-out
+      UI.activeTrailKind = "move";
+      UI.activeTrailSeq = mvSeq;
+      UI.activeTrailExpireTs = now + holdMs;
+      scheduleTrailAutoClear(holdMs);
+    } else if (hasNewCa) {
+      const k = st.lastCombatAnim.kind;
+      const isAir = k === "air_strike" || k === "air_recon";
+      const holdMs = isAir ? 2750 : 2100;
+      UI.activeTrailKind = "combat";
+      UI.activeTrailSeq = caSeq;
+      UI.activeTrailExpireTs = now + holdMs;
+      scheduleTrailAutoClear(holdMs);
+    }
+  }
+
   function renderMapTrajectoriesLayer(gTrails, st) {
-    // 1. Latest Movement Trajectory Trails (all moved stacks/units, strictly zero-cheat!)
+    const now = performance.now();
+    const trailFresh = UI.activeTrailExpireTs > 0 && now < UI.activeTrailExpireTs;
+
+    // 1. Latest Movement Trajectory Trails (ONLY while fresh & superseded immediately by next action!)
     const mv = st.lastMoveAnim;
-    if (mv && Array.isArray(mv.groups) && mv.groups.length > 0 && st.actionCount - (mv.step || 0) <= 3) {
+    if (
+      trailFresh &&
+      UI.activeTrailKind === "move" &&
+      mv &&
+      mv.seq === UI.activeTrailSeq &&
+      Array.isArray(mv.groups) &&
+      mv.groups.length > 0
+    ) {
       const pal = TRAIL_COLORS[mv.color] || TRAIL_COLORS.red;
       const offsetList = [0, -26, 26, -52, 52];
       mv.groups.forEach((grp, gIdx) => {
@@ -1535,9 +1613,9 @@
       });
     }
 
-    // 2. Combat / Strike / Recon Map Trajectory Overlay
+    // 2. Combat / Strike / Recon / Scout Map Trajectory Overlay (ONLY while fresh!)
     const ca = st.lastCombatAnim;
-    if (ca && ca.toHex && HEXES[ca.toHex]) {
+    if (trailFresh && UI.activeTrailKind === "combat" && ca && ca.seq === UI.activeTrailSeq && ca.toHex && HEXES[ca.toHex]) {
       const pTo = HEXES[ca.toHex];
       const pFrom = ca.fromHex && HEXES[ca.fromHex] ? HEXES[ca.fromHex] : pTo;
 
@@ -5759,7 +5837,13 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第二版修訂十（全套行動動態特效補完・新增四色拆分／無將領縱隊復古軍旅算子）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第二版修訂十一（軌跡動畫自動淡出清除・根治五代電腦無意義來回折返・優化手機大廳選劇本版面）</h3>
+        <ul>
+          <li><strong>地圖移動與戰鬥軌跡自動清除</strong>：行軍虛線、空襲航線、高空偵照與偵察兵軌跡現僅顯示當下最新一步，播畢停留約 1.5 秒即平順淡出清除；只要進行下一個任何行動亦立刻清掉前一步舊軌跡，觀戰全程版圖乾淨俐落！</li>
+          <li><strong>根治五代白箱電腦無意義來回折返四大修正</strong>：修正「靠攏疊厚霧」改採單一錨點集結（徹底杜絕同回合對開互換位置）、修正「兩翼展開」改採就近貪婪目標配對（不再因算子洗牌左右折返）、修正「卡橋封喉」已佔渡口即就地死守不再跨岸對跳、新增短程足跡記憶過濾無戰術目的之兩格對跳回頭步，並以山霧高地側翼機動取代純隨機探索。</li>
+          <li><strong>手機與桌機首頁大廳全面瘦身</strong>：整合八顆手冊閱讀與下載鈕進「📚 四冊手冊」典藏下載中心彈窗、手機底部模式改採三加二緊湊排布，手機一次清晰顯示五張完整劇本卡！</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第二版修訂十（全套行動動態特效補完・新增四色拆分／無將領縱隊復古軍旅算子）</h3>
         <ul>
           <li><strong>全新繪製四色無將領／拆分縱隊專屬復古軍旅算子</strong>：依與二十二位史實將領完全一致之 1935 年水墨線描肖像畫風，親繪<b>紅色正規軍、黑色游擊隊、藍色正規軍、白色保安團</b>四款專屬軍旅算子，全面套用於拆分分隊與無將領縱隊之<b>地圖真身牌、己方問號圓形角標、行軍滑行殘影、左側縱隊名冊、右側格內檢視器與三區山地戰鬥板</b>！</li>
           <li><strong>全套行動專屬地圖動畫全覆蓋（一動一景、嚴格零作弊）</strong>：偵查掃雷與滲透新增<b>🔍 動態放大鏡巡迴搜尋</b>（空軍偵照同步搭配戰機航線與雷達放大鏡）；構築碉堡、架設浮橋與工兵搶修斷橋新增<b>🔨 揮動鐵鎚敲擊與金光火花</b>；破壞橋渡／焚橋／焚船／火燒輜重顯示<b>🔥 烈焰焚毀</b>；並全面補齊<b>🌫 隱匿佈霧翻湧迷霧、🃏 主動翻牌與示牌歸隊、✂ 拆分分離、🤝 會合整編、⛵ 跨江奪船、🚩 扎西輕裝與城鎮擴紅整補、📯 劇本增援、🔭 偵察兵潛行佈哨、🏆 亮牌宣告光柱、★ 二十二位將領特技頭像橫幅與 ⚡ 主動權易主脈衝</b>！</li>
@@ -6685,6 +6769,7 @@
 
     renderTopHud(st);
     renderLeftRoster(st);
+    syncActiveTrailWindow(st);
     renderBoardSvg(st);
     triggerMapAnimations(st);
     renderHexInspector(st);

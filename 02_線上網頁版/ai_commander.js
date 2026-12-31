@@ -690,6 +690,8 @@
       this.nonMoveStreak = { red: 0, kmt: 0 };
       this.reconStreak = { red: 0, kmt: 0 };
       this.justHidHex = { red: null, kmt: null };
+      this.recentMoveFootprints = { red: new Map(), kmt: new Map() };
+      this.recentColorMoves = { red: new Map(), kmt: new Map() };
       this.distMapCache = new Map();
       this.chokepointCache = new Map();
     }
@@ -783,7 +785,144 @@
         this.nonMoveStreak = { red: 0, kmt: 0 };
         this.reconStreak = { red: 0, kmt: 0 };
         this.justHidHex = { red: null, kmt: null };
+        this.recentMoveFootprints = { red: new Map(), kmt: new Map() };
+        this.recentColorMoves = { red: new Map(), kmt: new Map() };
       }
+    }
+
+    recordMoveFootprints(side, pub, chosen, actionStep) {
+      if (!chosen || chosen.kind !== "move" || !Array.isArray(chosen.movePlans) || chosen.movePlans.length === 0) return;
+      const fpMap = this.recentMoveFootprints[side];
+      const colMap = this.recentColorMoves[side];
+      const counterById = new Map(pub.friendlyCounters.map((c) => [c.id, c]));
+      const unitById = new Map(pub.friendlyUnits.map((u) => [u.id, u]));
+      const colorGroups = new Map();
+
+      for (const mp of chosen.movePlans) {
+        if (!mp || !mp.tokenId || !Array.isArray(mp.path) || mp.path.length === 0) continue;
+        let fromHex = null;
+        let col = null;
+        if (String(mp.tokenId).startsWith("U:")) {
+          const u = unitById.get(String(mp.tokenId).slice(2));
+          if (u) {
+            fromHex = u.hex;
+            col = u.color;
+          }
+        } else {
+          const c = counterById.get(mp.tokenId);
+          if (c) {
+            fromHex = c.hex;
+            col = c.color;
+          }
+        }
+        const toHex = mp.path[mp.path.length - 1];
+        if (!fromHex || !toHex || fromHex === toHex) continue;
+        const arr = fpMap.get(mp.tokenId) || [];
+        arr.push({ from: fromHex, to: toHex, step: actionStep });
+        if (arr.length > 3) arr.shift();
+        fpMap.set(mp.tokenId, arr);
+        if (col) {
+          if (!colorGroups.has(col)) colorGroups.set(col, new Set());
+          colorGroups.get(col).add(`${fromHex}>${toHex}`);
+        }
+      }
+      for (const [col, pairSet] of colorGroups.entries()) {
+        const arr = colMap.get(col) || [];
+        for (const key of pairSet) {
+          const [from, to] = key.split(">");
+          arr.push({ from, to, step: actionStep });
+        }
+        while (arr.length > 8) arr.shift();
+        colMap.set(col, arr);
+      }
+    }
+
+    getRecentDepartedHexes(side, tokenIds, col, curStep) {
+      const out = new Set();
+      const fpMap = this.recentMoveFootprints[side];
+      const colMap = this.recentColorMoves[side];
+      for (const tid of tokenIds || []) {
+        for (const h of fpMap.get(tid) || []) {
+          if (curStep - h.step <= 6) out.add(h.from);
+        }
+      }
+      if (col) {
+        for (const h of colMap.get(col) || []) {
+          if (curStep - h.step <= 4) out.add(h.from);
+        }
+      }
+      return out;
+    }
+
+    computeMoveOscillationRatio(side, cand, pub, myGoals, activeAirbases) {
+      if (!cand || cand.kind !== "move" || !Array.isArray(cand.movePlans) || cand.movePlans.length === 0) return 0;
+      if (cand.isPostHideEscape) return 0;
+      const fpMap = this.recentMoveFootprints[side];
+      const colMap = this.recentColorMoves[side];
+      const counterById = new Map(pub.friendlyCounters.map((c) => [c.id, c]));
+      const unitById = new Map(pub.friendlyUnits.map((u) => [u.id, u]));
+      const oppRevHexes = new Set(
+        pub.enemyUnitsPublic.filter((u) => u.revealed && !u.eliminated && !u.completed && u.hex).map((u) => u.hex)
+      );
+      const goalSet = new Set(myGoals || []);
+      const curStep = pub.actionCount || 0;
+
+      let total = 0;
+      let oscScore = 0;
+      const groupPairs = [];
+      for (const mp of cand.movePlans) {
+        if (!mp || !mp.tokenId || !Array.isArray(mp.path) || mp.path.length === 0) continue;
+        let fromHex = null;
+        let col = null;
+        if (String(mp.tokenId).startsWith("U:")) {
+          const u = unitById.get(String(mp.tokenId).slice(2));
+          if (u) {
+            fromHex = u.hex;
+            col = u.color;
+          }
+        } else {
+          const c = counterById.get(mp.tokenId);
+          if (c) {
+            fromHex = c.hex;
+            col = c.color;
+          }
+        }
+        const toHex = mp.path[mp.path.length - 1];
+        if (!fromHex || !toHex || fromHex === toHex) continue;
+        total++;
+        groupPairs.push([fromHex, toHex]);
+
+        // Tactical exceptions: never penalize purposeful objective capture, airbase assault, or engaging exposed enemy!
+        if (goalSet.has(toHex) || oppRevHexes.has(toHex) || (side === "red" && activeAirbases && activeAirbases.has(toHex))) {
+          continue;
+        }
+
+        let itemOsc = 0;
+        const tHist = fpMap.get(mp.tokenId) || [];
+        const lastT = tHist.length ? tHist[tHist.length - 1] : null;
+        if (lastT && curStep - lastT.step <= 10 && lastT.from === toHex && lastT.to === fromHex) {
+          itemOsc = 1.0;
+        } else if (tHist.some((h) => curStep - h.step <= 10 && h.from === toHex)) {
+          itemOsc = 0.72;
+        } else if (col) {
+          const cHist = colMap.get(col) || [];
+          if (cHist.some((h) => curStep - h.step <= 8 && h.from === toHex && h.to === fromHex)) {
+            itemOsc = 0.9;
+          } else if (cHist.some((h) => curStep - h.step <= 6 && h.from === toHex)) {
+            itemOsc = 0.55;
+          }
+        }
+        oscScore += itemOsc;
+      }
+      // Penalize same-turn opposite-direction swaps (A -> B and B -> A simultaneously)
+      for (let i = 0; i < groupPairs.length; i++) {
+        for (let j = i + 1; j < groupPairs.length; j++) {
+          if (groupPairs[i][0] === groupPairs[j][1] && groupPairs[i][1] === groupPairs[j][0]) {
+            oscScore += Math.max(1, total * 0.75);
+          }
+        }
+      }
+      return total > 0 ? clamp(oscScore / total, 0, 1) : 0;
     }
 
     // ==================== 純幾何最短路徑與可達格（嚴格無主觀分數） ====================
@@ -1635,6 +1774,24 @@
           let movedCommander = false;
           let primaryDest = null;
 
+          // 單一錨點集結（修正過去兩格對開原地互換位置的破口！）
+          let stackAnchorHex = null;
+          if (targetMode === "stack_friend" && hexList.length >= 2) {
+            let bestAnchorScore = -1e9;
+            for (const candHx of hexList) {
+              const gList = byHex.get(candHx) || [];
+              let sc = gList.length * 10;
+              if (gList.some((c) => c.isReal)) sc += 100;
+              if (myCommander && gList.some((c) => c.isReal && c.realUnitId === myCommander.id)) sc += 200;
+              const nrGoal = myObjHexes.length > 0 ? nearestOf(candHx, myObjHexes).dist : 6;
+              sc -= nrGoal * 2;
+              if (sc > bestAnchorScore) {
+                bestAnchorScore = sc;
+                stackAnchorHex = candHx;
+              }
+            }
+          }
+
           for (const [hx, grp] of grouped.entries()) {
             let path = [];
             let targetHex = null;
@@ -1645,29 +1802,51 @@
                 path = this.planPathToward(eng, side, col, isSec, hx, targetHex, budget);
               }
             } else if (targetMode === "stack_friend") {
-              const nr = nearestOf(hx, hexList.filter((oh) => oh !== hx));
-              if (nr.hex) {
-                targetHex = nr.hex;
+              if (stackAnchorHex && hx !== stackAnchorHex) {
+                targetHex = stackAnchorHex;
                 path = this.planPathToward(eng, side, col, isSec, hx, targetHex, budget);
               }
             } else if (targetMode === "diverge_away") {
               const reach = this.bfsReachableHexes(eng, side, col, isSec, hx, budget);
               const nrEn = nearestOf(hx, enemyHexes);
+              const departed = this.getRecentDepartedHexes(side, grp.map((c) => c.id), col, pub.actionCount || 0);
               let bestH = null;
-              let bestD = -1;
+              let bestScore = -999;
               for (const rh of reach.bestCost.keys()) {
                 if (rh === hx) continue;
                 const dEn = nrEn.hex ? helpers.hexDistance(rh, nrEn.hex) : 3;
-                if (dEn > bestD) {
-                  bestD = dEn;
+                const hObj = HEXES[rh];
+                let sc = dEn * 1.0 + (hObj && hObj.fog ? 1.2 : 0) - (departed.has(rh) ? 2.8 : 0);
+                if (sc > bestScore) {
+                  bestScore = sc;
                   bestH = rh;
                 }
               }
               if (bestH) path = reach.buildPath(bestH);
             } else if (targetMode === "random") {
+              // 以有目的之「山霧高地側翼機動」取代無意義純隨機挑格，且嚴避剛離開之原格！
               const reach = this.bfsReachableHexes(eng, side, col, isSec, hx, budget);
-              const choices = [...reach.bestCost.keys()].filter((rh) => rh !== hx);
-              if (choices.length > 0) path = reach.buildPath(choices[Math.floor(rng() * choices.length)]);
+              const departed = this.getRecentDepartedHexes(side, grp.map((c) => c.id), col, pub.actionCount || 0);
+              const theaterPool = myObjHexes.length > 0 ? myObjHexes : oppObjHexes.length > 0 ? oppObjHexes : enemyHexes;
+              const nrTh = theaterPool.length > 0 ? nearestOf(hx, theaterPool) : { hex: null, dist: 5 };
+              let bestH = null;
+              let bestSc = -999;
+              for (const rh of reach.bestCost.keys()) {
+                if (rh === hx) continue;
+                const hObj = HEXES[rh];
+                let sc = evalTerrainSafety(hx, rh) * 1.5 + (hObj && hObj.lv >= 3 ? 0.55 : 0);
+                if (nrTh.hex) {
+                  const newD = helpers.hexDistance(rh, nrTh.hex);
+                  sc += (nrTh.dist - newD) * 0.45;
+                }
+                if (departed.has(rh)) sc -= 3.5;
+                sc += (rng() - 0.5) * 0.35;
+                if (sc > bestSc) {
+                  bestSc = sc;
+                  bestH = rh;
+                }
+              }
+              if (bestH) path = reach.buildPath(bestH);
             }
             if (path.length > 0) {
               const endH = path[path.length - 1];
@@ -4049,15 +4228,16 @@
           }
         }
 
-        // (2) 【卡橋封喉機動】
+        // (2) 【卡橋封喉機動】（已駐守咽喉橋渡格之堆疊原地固守，嚴禁兩岸互跨折返！）
         if (topChokes.length > 0) {
+          const topChokeSet = new Set(topChokes);
           const plans = [];
           let destChoke = null;
           for (const [hx, grp] of byHex.entries()) {
+            if (topChokeSet.has(hx)) continue;
             let bestC = null;
             let bestD = 99;
             for (const ch of topChokes) {
-              if (ch === hx) continue;
               const d = helpers.hexDistance(hx, ch);
               if (d < bestD) {
                 bestD = d;
@@ -4095,14 +4275,42 @@
           }
         }
 
-        // (3) 【兩翼展開機動】
-        const hexKeys = [...byHex.keys()];
+        // (3) 【兩翼展開機動】（修正為就近貪婪配對，徹底消除算子洗牌導致之東西折返跑！）
+        const hexKeys = [...byHex.keys()].sort();
         if (hexKeys.length >= 2 && myGoals.length + topChokes.length >= 2) {
-          const pool = [...new Set([...myGoals, ...topChokes])];
+          const pool = [...new Set([...myGoals, ...topChokes])].sort();
+          const allPairs = [];
+          for (const hx of hexKeys) {
+            for (const tgt of pool) {
+              allPairs.push({ hx, tgt, d: helpers.hexDistance(hx, tgt) });
+            }
+          }
+          allPairs.sort((a, b) => a.d - b.d || (a.hx < b.hx ? -1 : a.hx > b.hx ? 1 : 0));
+          const assignedHex = new Map();
+          const usedTgt = new Set();
+          for (const pr of allPairs) {
+            if (assignedHex.has(pr.hx) || usedTgt.has(pr.tgt)) continue;
+            assignedHex.set(pr.hx, pr.tgt);
+            usedTgt.add(pr.tgt);
+          }
+          // Fallback if more hexKeys than distinct targets
+          for (const hx of hexKeys) {
+            if (assignedHex.has(hx)) continue;
+            let bestT = pool[0];
+            let bestD = 999;
+            for (const tgt of pool) {
+              const d = helpers.hexDistance(hx, tgt);
+              if (d < bestD) {
+                bestD = d;
+                bestT = tgt;
+              }
+            }
+            assignedHex.set(hx, bestT);
+          }
           const plans = [];
           let firstDest = null;
-          hexKeys.forEach((hx, idx) => {
-            const tgt = pool[idx % pool.length];
+          for (const hx of hexKeys) {
+            const tgt = assignedHex.get(hx);
             if (tgt && tgt !== hx) {
               const p = this.planPathToward(eng, side, col, isSec, hx, tgt, budget);
               if (p.length > 0) {
@@ -4110,7 +4318,7 @@
                 for (const c of byHex.get(hx)) plans.push({ tokenId: c.id, path: [...p] });
               }
             }
-          });
+          }
           if (plans.length > 0 && firstDest) {
             extra.push({
               kind: "move",
@@ -4211,11 +4419,24 @@
         myColors.filter((col) => !abs0.myUnits.some((u) => u.color === col && !u.revealed && u.mp >= 5))
       );
 
-      const nonMoveNorm = clamp(this.nonMoveStreak[side] / 4.0, 0, 1);
+      const rawNonMoveNorm = clamp(this.nonMoveStreak[side] / 4.0, 0, 1);
+      // 純戰鬥積分局（無地圖抵達／集結目標）壓低停滯催動，避免電腦在原地無意義來回晃動
+      const hasSpatialRace = abs0.myGoals.length > 0 || abs0.oppGoals.length > 0;
+      const nonMoveNorm = hasSpatialRace ? rawNonMoveNorm : rawNonMoveNorm * 0.35;
       const reconStreakNorm = clamp(this.reconStreak[side] / 3.0, 0, 1);
       const valWarmup = clamp((brain.gamesLearned || 1200) / 40.0, 0, 1);
 
-      const cands90 = all76.map((c) => {
+      const scoredAll76 = all76.map((c) => {
+        const oscRatio =
+          c.kind === "move"
+            ? this.computeMoveOscillationRatio(side, c, pub, abs0.myGoals, abs0.activeAirbases)
+            : 0;
+        return { ...c, oscRatio, oscPenalty: oscRatio > 0 ? oscRatio * 2.4 : 0 };
+      });
+      const nonOscPool = scoredAll76.filter((c) => !(c.kind === "move" && c.oscRatio >= 0.7));
+      const finalAll76 = nonOscPool.length > 0 ? nonOscPool : scoredAll76;
+
+      const cands90 = finalAll76.map((c) => {
         const x = new Float64Array(V5_MAIN_FEATURE_NAMES.length);
         x.set(c.features, 0);
 
@@ -4299,7 +4520,7 @@
           if (c.foresight.valDelta1 > bestVal1) bestVal1 = c.foresight.valDelta1;
           if (c.foresight.valLookahead > bestLook) bestLook = c.foresight.valLookahead;
           if (c.foresight.comboUnlocked > bestCombo) bestCombo = c.foresight.comboUnlocked;
-          const sc = brain.mainHead.scoreOne(c.features).logit;
+          const sc = brain.mainHead.scoreOne(c.features).logit - (c.oscPenalty || 0);
           if (sc > bestTacLogit) bestTacLogit = sc;
         }
 
@@ -4367,7 +4588,7 @@
         let secondInIdx = -1;
         let secondInLogit = -Infinity;
         for (let j = 0; j < L; j++) {
-          const lg = brain.mainHead.scoreOne(list[j].features).logit;
+          const lg = brain.mainHead.scoreOne(list[j].features).logit - (list[j].oscPenalty || 0);
           logits[j] = lg;
           if (lg > bestInLogit) {
             secondInLogit = bestInLogit;
@@ -4917,7 +5138,7 @@
             let bestInIdx = 0;
             let bestInLogit = -Infinity;
             for (let j = 0; j < L; j++) {
-              const lg = brain.mainHead.scoreOne(list[j].features).logit;
+              const lg = brain.mainHead.scoreOne(list[j].features).logit - (list[j].oscPenalty || 0);
               logits[j] = lg;
               if (lg > bestInLogit) {
                 bestInLogit = lg;
@@ -5027,8 +5248,9 @@
       const tag = isCreativeDeviate ? (baseTag ? `奇謀變招・${baseTag}` : "跳脫思維變招") : baseTag;
       if (tag) this.recordTactic(tag);
 
-      // 同步維護純公開節奏與連招記憶
+      // 同步維護純公開節奏、足跡記憶與連招記憶
       if (chosen.kind === "move") {
+        this.recordMoveFootprints(side, pub, chosen, st.actionCount || 0);
         this.nonMoveStreak[side] = 0;
         this.reconStreak[side] = 0;
         if (this.justHidHex[side]) this.justHidHex[side] = null;
