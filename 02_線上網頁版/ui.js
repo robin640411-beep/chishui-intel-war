@@ -119,20 +119,20 @@
     const urls = [
       "assets/map_board.webp?v=1.0",
       "assets/icon-192.png?v=1.0",
-      "assets/markers/rv.png?v=4.7",
-      "assets/markers/militia.png?v=4.7",
-      "assets/markers/fort.png?v=4.7",
-      "assets/markers/boats.png?v=4.7",
-      "assets/markers/broken_bridge.png?v=4.7",
-      "assets/markers/pontoon.png?v=4.7",
-      "assets/markers/garrison.png?v=4.7",
-      "assets/markers/airbase_paralyzed.png?v=4.7",
-      "assets/markers/recruited_town.png?v=4.7",
-      "assets/markers/weather_fog.png?v=4.7",
-      "assets/markers/weather_flood.png?v=4.7",
-      "assets/markers/zhaxi.png?v=4.7",
-      "assets/markers/scout_red.png?v=4.7",
-      "assets/markers/scout_kmt.png?v=4.7",
+      "assets/markers/rv.png?v=4.8",
+      "assets/markers/militia.png?v=4.8",
+      "assets/markers/fort.png?v=4.8",
+      "assets/markers/boats.png?v=4.8",
+      "assets/markers/broken_bridge.png?v=4.8",
+      "assets/markers/pontoon.png?v=4.8",
+      "assets/markers/garrison.png?v=4.8",
+      "assets/markers/airbase_paralyzed.png?v=4.8",
+      "assets/markers/recruited_town.png?v=4.8",
+      "assets/markers/weather_fog.png?v=4.8",
+      "assets/markers/weather_flood.png?v=4.8",
+      "assets/markers/zhaxi.png?v=4.8",
+      "assets/markers/scout_red.png?v=4.8",
+      "assets/markers/scout_kmt.png?v=4.8",
     ];
     const seen = new Set(urls);
     for (const ld of Object.values(DATA.leaders || {})) {
@@ -356,14 +356,14 @@
         </div>
         <div class="lobby-hdr-tools">
           <button class="btn-tutorial" id="lobbyTutorialBtn">🎓 十步新手教學</button>
-          <a class="btn-brass" href="beginner_guide.html?v=4.7" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">🎯 新手白箱攻略手冊</a>
-          <a class="btn-brass" href="rulebook.html?v=4.7" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📖 線上閱讀完整規則書</a>
-          <a class="btn-brass" href="scenario_book.html?v=4.7" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📜 劇本書與將領圖鑑</a>
-          <a class="btn-brass" href="player_aid.html?v=4.7" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">🃏 玩家幫助卡與戰鬥圖</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%96%B0%E6%89%8B%E6%95%99%E5%AD%B8%E8%88%87%E7%99%BD%E7%AE%B1%E6%94%BB%E7%95%A5%E6%89%8B%E5%86%8A.pdf?v=4.7" download="赤水情報戰_新手教學與白箱攻略手冊.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載新手攻略</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=4.7" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載規則書</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf?v=4.7" download="赤水情報戰_正式劇本書與將領圖鑑.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載劇本書</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=4.7" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載幫助卡＆戰鬥圖</a>
+          <a class="btn-brass" href="beginner_guide.html?v=4.8" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">🎯 新手白箱攻略手冊</a>
+          <a class="btn-brass" href="rulebook.html?v=4.8" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📖 線上閱讀完整規則書</a>
+          <a class="btn-brass" href="scenario_book.html?v=4.8" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📜 劇本書與將領圖鑑</a>
+          <a class="btn-brass" href="player_aid.html?v=4.8" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">🃏 玩家幫助卡與戰鬥圖</a>
+          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%96%B0%E6%89%8B%E6%95%99%E5%AD%B8%E8%88%87%E7%99%BD%E7%AE%B1%E6%94%BB%E7%95%A5%E6%89%8B%E5%86%8A.pdf?v=4.8" download="赤水情報戰_新手教學與白箱攻略手冊.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載新手攻略</a>
+          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=4.8" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載規則書</a>
+          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf?v=4.8" download="赤水情報戰_正式劇本書與將領圖鑑.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載劇本書</a>
+          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=4.8" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載幫助卡＆戰鬥圖</a>
           <button class="btn-outline" id="lobbyRulesBtn">🔎 規則速查表</button>
           <button class="btn-outline" id="lobbyChangelogBtn">📋 版本更新說明</button>
           ${ENG.state ? `<button class="btn-brass" id="lobbyResumeBtn">↩ 回到目前戰局</button>` : ""}
@@ -532,7 +532,7 @@
       );
       mg.appendChild(
         svgEl("image", {
-          href: `assets/markers/${imgName}?v=4.7`,
+          href: `assets/markers/${imgName}?v=4.8`,
           x: x - size / 2,
           y: y - size / 2,
           width: size,
@@ -726,7 +726,7 @@
         );
         g.appendChild(
           svgEl("image", {
-            href: `assets/markers/${sSide === "red" ? "scout_red.png" : "scout_kmt.png"}?v=4.7`,
+            href: `assets/markers/${sSide === "red" ? "scout_red.png" : "scout_kmt.png"}?v=4.8`,
             x: sx - szSc / 2,
             y: sy - szSc / 2,
             width: szSc,
@@ -1133,7 +1133,7 @@
         );
         abG.appendChild(
           svgEl("image", {
-            href: "assets/markers/airbase_paralyzed.png?v=4.7",
+            href: "assets/markers/airbase_paralyzed.png?v=4.8",
             x: px - pSz / 2,
             y: py - pSz / 2,
             width: pSz,
@@ -1336,9 +1336,9 @@
     const activeBuffs = [];
     if (st.weather) {
       if (st.weather.airGrounded)
-        activeBuffs.push(`<img class="buff-mk-ico" src="assets/markers/weather_fog.png?v=4.7" alt="黔北濃霧" />黔北濃霧：機場停飛`);
+        activeBuffs.push(`<img class="buff-mk-ico" src="assets/markers/weather_fog.png?v=4.8" alt="黔北濃霧" />黔北濃霧：機場停飛`);
       if (st.weather.riverFlood)
-        activeBuffs.push(`<img class="buff-mk-ico" src="assets/markers/weather_flood.png?v=4.7" alt="赤水山洪" />赤水山洪：涉水 −1`);
+        activeBuffs.push(`<img class="buff-mk-ico" src="assets/markers/weather_flood.png?v=4.8" alt="赤水山洪" />赤水山洪：涉水 −1`);
     }
     if (st.leaderBuffs) {
       if (st.leaderBuffs.reconPlus2.red) activeBuffs.push("🔴 紅方下次偵查 ＋2");
@@ -3502,14 +3502,14 @@
             <b>🎯 19 頁新手白箱攻略手冊（9 張實戰數據圖例）</b>＋<b>📚 34 頁正式規則書（16 張圖例）</b>＋<b>📜 33 頁劇本書與將領圖鑑（13 張開局佈防圖）</b>＋<b>🃏 四頁橫式幫助卡與實體戰鬥圖</b>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <a class="btn-brass" href="beginner_guide.html?v=4.7" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">🎯 線上閱讀新手白箱攻略</a>
-            <a class="btn-brass" href="rulebook.html?v=4.7" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📖 線上閱讀完整規則書</a>
-            <a class="btn-brass" href="scenario_book.html?v=4.7" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📜 線上閱讀劇本書＆將領</a>
-            <a class="btn-brass" href="player_aid.html?v=4.7" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">🃏 線上檢視幫助卡＆戰鬥圖</a>
-            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%96%B0%E6%89%8B%E6%95%99%E5%AD%B8%E8%88%87%E7%99%BD%E7%AE%B1%E6%94%BB%E7%95%A5%E6%89%8B%E5%86%8A.pdf?v=4.7" download="赤水情報戰_新手教學與白箱攻略手冊.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載新手攻略</a>
-            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=4.7" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載規則書</a>
-            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf?v=4.7" download="赤水情報戰_正式劇本書與將領圖鑑.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載劇本書</a>
-            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=4.7" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載幫助卡＆戰鬥圖</a>
+            <a class="btn-brass" href="beginner_guide.html?v=4.8" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">🎯 線上閱讀新手白箱攻略</a>
+            <a class="btn-brass" href="rulebook.html?v=4.8" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📖 線上閱讀完整規則書</a>
+            <a class="btn-brass" href="scenario_book.html?v=4.8" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">📜 線上閱讀劇本書＆將領</a>
+            <a class="btn-brass" href="player_aid.html?v=4.8" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">🃏 線上檢視幫助卡＆戰鬥圖</a>
+            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%96%B0%E6%89%8B%E6%95%99%E5%AD%B8%E8%88%87%E7%99%BD%E7%AE%B1%E6%94%BB%E7%95%A5%E6%89%8B%E5%86%8A.pdf?v=4.8" download="赤水情報戰_新手教學與白箱攻略手冊.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載新手攻略</a>
+            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=4.8" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載規則書</a>
+            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf?v=4.8" download="赤水情報戰_正式劇本書與將領圖鑑.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載劇本書</a>
+            <a class="btn-crimson" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=4.8" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;padding:7px 13px;font-size:13.5px;">⬇ 下載幫助卡＆戰鬥圖</a>
           </div>
         </div>
         <h3 style="color:var(--brass-bright);margin-top:0;">一、四色雙面問號上限（含真身 1 枚，異色不互通）</h3>
@@ -3567,7 +3567,12 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第二版修訂六（全套戰場與野戰標記全面盤點・新增 12 款統一畫風專屬插畫標記並接入網頁版與正式規則書圖鑑）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第二版修訂七（四本正式手冊全面升級「直式護眼大字滿寬圖例」・38 張全彩圖例實印全面拉升至 8.6～15.8 點）</h3>
+        <ul>
+          <li><strong>徹底移除列印高度壓縮，全部 38 張圖例直式護眼大字翻新</strong>：《正式規則書》（16 張圖例・45 頁）、《新手教學與白箱攻略手冊》（9 張全彩圖例・21 頁對稱雙頁）全面改採寬鬆直式滿寬構圖，實印最小字級由原本 3～5 點拉升至 <b>8.6～15.8 點</b>，與正文同級清晰零瞇眼！</li>
+          <li><strong>劇本書 13 張開局佈防圖與四頁玩家幫助卡同步大字強化</strong>：《正式劇本書與將領圖鑑》（33 頁）全套 13 張真實版圖開局圖的標題、地圖目標標籤、機場守軍徽章與四列底欄圖例全面放大至 <b>8.6～12.4 點</b>且零重疊；《玩家幫助卡與戰鬥圖》全表拉升至 <b>8.2～12.8 點</b>並精準維持 4 頁橫式零溢頁！</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第二版修訂六（全套戰場與野戰標記全面盤點・新增 12 款統一畫風專屬插畫標記並接入網頁版與正式規則書圖鑑）</h3>
         <ul>
           <li><strong>全新補齊 12 款缺失插畫標記（全套累計 28 款統一畫風）</strong>：全面盤點版圖工程、機場守軍、動態天象、三區山地野戰與將領狀態所需標記，依與斷橋斷渡、已奪渡船完全一致之銅金圓徽畫風，全新繪製<b>工兵浮橋、機場守軍、紅控停飛、城鎮已補、黔北濃霧、赤水山洪、交戰輪次、致命重創、標定射界、穿插已用、將領陣亡、特技已用</b>共 12 款專屬標記！</li>
           <li><strong>網頁版圖、6 枚舊標記統一刷新與規則書全線換裝</strong>：同步將沿用舊作之<b>永久碉堡、扎西整編、大搬家、情報、紅藍偵察兵</b>共 6 枚標記底牌文字刷新為《赤水情報戰》正式數值（保留原版徽章插畫）；版圖上的<b>紅軍工兵臨時浮橋</b>與<b>機場紅控停飛</b>全面改繪真實插畫標記，城鎮整補後亦自動印上<b>城鎮已補</b>標記，動態雙骰觸發濃霧與山洪時同步於狀態列顯示天象徽章；《正式規則書》（28 款全插畫圖鑑）與《玩家幫助卡＆戰鬥圖》全線同步更新！</li>

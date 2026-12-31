@@ -28,7 +28,7 @@ HTML_OUT = os.path.join(WEB, "scenario_book.html")
 PDF_ARCHIVE = os.path.join(RULE_DIR, "赤水情報戰_正式劇本書與將領圖鑑.pdf")
 PDF_WEB = os.path.join(DOCS_DIR, "赤水情報戰_正式劇本書與將領圖鑑.pdf")
 
-VER = "4.7"
+VER = "4.8"
 PDF_DL_HREF = (
     "docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf"
     f"?v={VER}"
@@ -1233,11 +1233,14 @@ def main():
         flex-direction: column;
         justify-content: space-between;
         margin-bottom: 0;
-        padding: 28px 26px 22px;
+        padding: 22px 24px 18px;
       }}
-      .cover h1 {{ font-size: 34pt; }}
-      .cover-sub {{ font-size: 15pt; margin-bottom: 14px; }}
-      .cover-highlights {{ grid-template-columns: repeat(4, 1fr); }}
+      .cover h1 {{ font-size: 33pt; margin-bottom: 6px; }}
+      .cover-kicker {{ margin-bottom: 12px; }}
+      .cover-sub {{ font-size: 14.5pt; margin-bottom: 12px; }}
+      .cover-img-frame {{ max-width: 100%; margin: 0 auto 14px; }}
+      .cover-img-frame img {{ width: 100%; height: auto; max-height: none; display: block; }}
+      .cover-highlights {{ grid-template-columns: repeat(4, 1fr); margin: 12px 0 12px; }}
       .step-grid {{ grid-template-columns: repeat(5, 1fr); }}
       .series-grid, .leader-grid, .goals-grid, .meta-grid, .tactics-grid, .tut-mini-grid {{
         grid-template-columns: repeat(2, 1fr);
@@ -1251,7 +1254,8 @@ def main():
       .scene-text {{ font-size: 9.5pt; line-height: 1.46; margin-bottom: 6px; }}
       .goal-box {{ font-size: 9pt; padding: 5px 8px; line-height: 1.4; }}
       .goal-hdr {{ font-size: 9.5pt; }}
-      .setup-fig-box {{ margin-bottom: 6px; }}
+      .setup-fig-box {{ margin-bottom: 5.5px; }}
+      .setup-fig-box img {{ width: 100%; height: auto; max-height: none; display: block; }}
       .setup-fig-cap {{ font-size: 8.6pt; padding: 4px 8px; line-height: 1.38; }}
       .meta-grid {{ gap: 5px; margin-bottom: 0; }}
       .meta-card {{ font-size: 8.8pt; padding: 4.5px 7px; line-height: 1.4; }}

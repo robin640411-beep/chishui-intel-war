@@ -500,13 +500,33 @@
     }
 
     /* ================= A4 PRINT PRODUCTION STYLESHEET (無強制頁數限制・護眼大字自然分頁) ================= */
+    .cover-highlights {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 14px 0 16px;
+    }
+    .cover-hl-card {
+      background: #fffcf4;
+      border: 1.5px solid #c9a66b;
+      border-left: 5px solid var(--red);
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 14.5px;
+      line-height: 1.58;
+      color: var(--ink);
+    }
+    .cover-hl-card.blue { border-left-color: var(--blue); }
+    .cover-hl-card.green { border-left-color: var(--green); }
+    .cover-hl-card b { display: block; font-size: 16px; color: var(--dark); margin-bottom: 4px; }
+
     @page {
       size: A4 portrait;
-      margin: 13mm 12mm 15mm 12mm;
+      margin: 11mm 10mm 13mm 10mm;
       @bottom-center {
         content: "《赤水情報戰》正式規則書　｜　第 " counter(page) " 頁 ／ 共 " counter(pages) " 頁";
         font-family: "PingFang TC", "STHeiti", sans-serif;
-        font-size: 8.8pt;
+        font-size: 9pt;
         color: #6b5946;
       }
     }
@@ -526,30 +546,31 @@
       .cover-sheet {
         box-shadow: none;
         margin: 0;
-        padding: 16px 20px;
-        height: 266mm;
+        padding: 18px 20px;
+        height: 271mm;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
         break-after: page;
         page-break-after: always;
       }
-      .cover-top { padding: 14px 18px; gap: 16px; margin-bottom: 10px; }
-      .cover-crest { width: 68px; height: 68px; border-radius: 12px; }
-      .cover-title { font-size: 24pt; letter-spacing: 2px; }
-      .cover-subtitle { font-size: 10.5pt; margin-top: 4px; }
-      .cover-version { font-size: 9pt; margin-top: 6px; padding: 2px 10px; }
-      .cover-intro { padding: 9px 12px; margin-bottom: 8px; font-size: 10pt; line-height: 1.52; }
-      .cover-sheet .fig-box { margin: 6px 0 8px; padding: 6px; }
-      .cover-sheet .fig-box img { max-height: 78mm; width: auto; max-width: 100%; margin: 0 auto; }
-      .cover-toc-grid { gap: 6px 12px; margin-top: 6px; }
-      .toc-item { padding: 5px 10px; }
-      .toc-num, .toc-title { font-size: 9.6pt; }
+      .cover-top { padding: 16px 20px; gap: 18px; margin-bottom: 12px; }
+      .cover-crest { width: 76px; height: 76px; border-radius: 14px; }
+      .cover-title { font-size: 25pt; letter-spacing: 2px; }
+      .cover-subtitle { font-size: 11pt; margin-top: 5px; }
+      .cover-version { font-size: 9.4pt; margin-top: 7px; padding: 3px 11px; }
+      .cover-intro { padding: 11px 14px; margin-bottom: 12px; font-size: 10.4pt; line-height: 1.58; }
+      .cover-highlights { gap: 10px; margin: 10px 0 12px; }
+      .cover-hl-card { padding: 9px 12px; font-size: 9.8pt; line-height: 1.5; }
+      .cover-hl-card b { font-size: 10.8pt; margin-bottom: 3px; }
+      .cover-toc-grid { gap: 7px 12px; margin-top: 8px; }
+      .toc-item { padding: 6px 11px; }
+      .toc-num, .toc-title { font-size: 9.9pt; }
 
       .chapter {
         box-shadow: none;
         border: 1px solid #d5c4a3;
-        padding: 13px 17px;
+        padding: 12px 14px;
         margin: 0 0 10px;
         break-before: page;
         page-break-before: always;
@@ -560,32 +581,24 @@
       p { margin: 5px 0 8px; }
       ul, ol { margin: 4px 0 8px; }
       li { margin-bottom: 4px; }
-      .fig-box { margin: 8px 0 10px; padding: 6px; }
-      .fig-box img { max-height: 92mm; width: auto; max-width: 100%; margin: 0 auto; }
-      #ch2 .fig-box img { max-height: 80mm; }
+      .fig-box { margin: 8px 0 11px; padding: 4px; break-inside: avoid; page-break-inside: avoid; }
+      .fig-box img { display: block; width: 100%; height: auto; max-height: 244mm; object-fit: contain; margin: 0 auto; }
       #ch2 .action-detail { padding: 6px 10px; margin: 5px 0 6px; font-size: 9.8pt; line-height: 1.48; }
       #ch2 .formula-box { padding: 6px 10px; margin: 5px 0 6px; font-size: 9.4pt; line-height: 1.44; }
       #ch2 .example-box { padding: 7px 10px; margin: 6px 0 0; font-size: 9.4pt; line-height: 1.44; }
-      #ch3 .fig-box img { max-height: 84mm; }
       #ch3 table.rtbl th, #ch3 table.rtbl td { padding: 3.8px 6px; font-size: 9.4pt; line-height: 1.4; }
       #ch3 .callout { padding: 6.5px 10px; margin: 6px 0 7px; font-size: 9.4pt; line-height: 1.44; }
       #ch3 h3 { margin: 10px 0 5px; }
-      #ch5 .fig-box img { max-height: 78mm; }
-      #ch7 .fig-box img { max-height: 96mm; }
-      .fig-cap { font-size: 9.2pt; margin-top: 4px; }
+      .fig-cap { font-size: 9.8pt; margin-top: 5px; }
       table.rtbl { font-size: 9.6pt; line-height: 1.44; margin: 6px 0 10px; }
       table.rtbl th, table.rtbl td { padding: 4.5px 6.5px; }
       #ch1 table.rtbl th, #ch1 table.rtbl td { padding: 4px 6px; font-size: 9.3pt; line-height: 1.38; }
       #ch9 table.rtbl th, #ch9 table.rtbl td { padding: 4px 6.5px; font-size: 9.4pt; line-height: 1.4; }
       #ch8 { font-size: 9.8pt; line-height: 1.46; }
-      #ch8 .fig-box { margin: 5px 0 7px; padding: 5px; }
-      #ch8 .fig-box img { max-height: 76mm; }
       #ch8 h3 { margin: 8px 0 4px; font-size: 11pt; }
       #ch8 li { break-inside: avoid; page-break-inside: avoid; margin-bottom: 3px; }
       #ch8 p { margin: 4px 0 6px; }
-      #ch10 .fig-box { margin: 5px 0 7px; padding: 5px; }
-      #ch10 .fig-box img { max-height: 82mm; }
-      #ch10 .example-box { padding: 6px 10px; margin: 5px 0; font-size: 9.1pt; line-height: 1.4; }
+      #ch10 .example-box { padding: 6px 10px; margin: 5px 0; font-size: 9.4pt; line-height: 1.44; }
       #ch10 p { margin: 3px 0 5px; font-size: 9.8pt; }
       .mk-ico { width: 30px; height: 30px; }
       .mk-badge { width: 30px; height: 30px; line-height: 28px; font-size: 14px; }
@@ -616,9 +629,9 @@
       <span>《赤水情報戰》正式規則書（完整實戰手冊）</span>
     </div>
     <div class="web-actions">
-      <a class="nav-btn primary" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=4.7" download="赤水情報戰_正式規則書與圖解手冊.pdf">⬇ 下載完整正式規則書（可列印保存）</a>
-      <a class="nav-btn" href="scenario_book.html?v=4.7">📜 劇本書＆將領圖鑑</a>
-      <a class="nav-btn" href="player_aid.html?v=4.7">🃏 玩家幫助卡＆戰鬥圖</a>
+      <a class="nav-btn primary" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=4.8" download="赤水情報戰_正式規則書與圖解手冊.pdf">⬇ 下載完整正式規則書（可列印保存）</a>
+      <a class="nav-btn" href="scenario_book.html?v=4.8">📜 劇本書＆將領圖鑑</a>
+      <a class="nav-btn" href="player_aid.html?v=4.8">🃏 玩家幫助卡＆戰鬥圖</a>
       <a class="nav-btn brass" href="index.html">⚔ 返回線上戰場遊玩</a>
     </div>
   </header>
@@ -655,9 +668,11 @@
           <b>致指揮官：</b>本書為《赤水情報戰》的<b>唯一完整正式規則手冊</b>。您不需要任何先備戰棋經驗，只要照著本書第一章的「遊戲進行流程」鋪好版圖，即可依各章的行動步驟、標記功能、偵查表與山地野戰戰鬥表，獨立完成一整場驚心動魄的紅藍情報博弈！凡各場戰役之開局配置與 22 位史實將領之個別能力明細，皆另行收錄於配套之《劇本書》。
         </div>
 
-        <div class="fig-box">
-          <img src="assets/rulebook/fig01_four_color_counters.png?v=4.7" alt="四色雙面問號算子構造與問號配額一覽" />
-          <div class="fig-cap">圖例一：四色雙面問號算子構造、背面真假對照與各色問號配額一覽</div>
+        <div class="cover-highlights">
+          <div class="cover-hl-card"><b>① 非輪流【主動權】連續節奏</b>無固定回合！靠保權連打、移交換邊、奪權博弈與強制爭權創造極致攻防拉鋸。</div>
+          <div class="cover-hl-card blue"><b>② 四色雙面問號情報迷霧</b>紅正規、黑游擊、藍中央、白軍閥保安異色獨立；進敵格不翻牌、同色全揭才清場。</div>
+          <div class="cover-hl-card green"><b>③ 三區山地梯隊野戰系統</b>遠／近／貼近三區與四段射程擲骰，結合奇襲、前衛遮蔽、手榴彈穿插與致命重創。</div>
+          <div class="cover-hl-card"><b>④ 護眼滿寬大字全彩圖例</b>全書十六張全彩圖例皆採直式滿寬大字編排（實印 9～14 點），閱讀與紙本列印零瞇眼。</div>
         </div>
       </div>
 
@@ -716,7 +731,7 @@
       </div>
 
       <div class="fig-box">
-        <img src="assets/rulebook/fig09_game_loop_flow.png?v=4.7" alt="遊戲怎麼進行？非輪流主動權四步驟完整循環圖解" />
+        <img src="assets/rulebook/fig09_game_loop_flow.png?v=4.8" alt="遊戲怎麼進行？非輪流主動權四步驟完整循環圖解" />
         <div class="fig-cap">圖例二：遊戲怎麼進行？非輪流【主動權】四步驟完整進行循環圖解</div>
       </div>
 
@@ -740,11 +755,16 @@
         </tbody>
       </table>
 
+      <div class="fig-box">
+        <img src="assets/rulebook/fig01_four_color_counters.png?v=4.8" alt="四色雙面問號算子構造與問號配額一覽" />
+        <div class="fig-cap">圖例一：四色雙面問號算子構造、背面真假對照與各色問號配額一覽</div>
+      </div>
+
       <h3>1.3 全套 28 款遊戲標記與配件逐一詳解圖鑑</h3>
       <p>本作所有版圖、工程、天象、三區野戰與將領輔助標記的功能、上限、擺放位置與移除條件皆完整臚列於下表。遊戲進行中遇見任何標記，直接查閱本表即可立即執行：</p>
 
       <div class="fig-box">
-        <img src="assets/rulebook/fig08_markers_and_specials.png?v=4.7" alt="全套 28 款實體戰場與野戰標記圖鑑、五大機場守軍與斷橋搶修示範" />
+        <img src="assets/rulebook/fig08_markers_and_specials.png?v=4.8" alt="全套 28 款實體戰場與野戰標記圖鑑、五大機場守軍與斷橋搶修示範" />
         <div class="fig-cap">圖例三：全套 28 款實體插畫標記一覽、五大機場藍軍守軍與斷橋搶修示範</div>
       </div>
 
@@ -755,196 +775,196 @@
         <tbody>
           
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/initiative.png?v=4.7" alt="主動權標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/initiative.png?v=4.8" alt="主動權標記" /></td>
           <td style="width:15%;"><b>主動權標記</b><div class="mk-cap">全場共 1 枚</div></td>
           <td style="width:17%;">置於目前主動方玩家面前</td>
           <td style="width:41%;">標示誰是「主動方」。握有此標記之一方可連續挑選並執行行動，直到觸發移交、奪權成功或爭權易主為止。</td>
           <td style="width:21%;">不移除；隨主動權轉換移交予另一方。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/tally.png?v=4.7" alt="失敗計數標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/tally.png?v=4.8" alt="失敗計數標記" /></td>
           <td style="width:15%;"><b>失敗計數標記</b><div class="mk-cap">全場共 1 枚（數值軌道）</div></td>
           <td style="width:17%;">置於版圖邊緣計數區（0 起跳）</td>
           <td style="width:41%;">記錄主動方連打期間之失利與搶權未果次數。每當非主動方進行「奪權」或「爭權」擲骰時，直接將目前失敗計數加到非主動方的擲骰點數上！</td>
           <td style="width:21%;">每當主動權換邊（無論移交、奪權成功或爭權易主）立即歸零。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/evasive.png?v=4.7" alt="迴避機動標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/evasive.png?v=4.8" alt="迴避機動標記" /></td>
           <td style="width:15%;"><b>迴避機動標記</b><div class="mk-cap">依戰局累積配發</div></td>
           <td style="width:17%;">配發並疊放於特定存活縱隊旁</td>
           <td style="width:41%;">於奪權或爭權前消耗 1 枚可為非主動方擲骰 <b>＋1</b>（若該標記持有隊位於山霧格則改為 <b>＋2</b>）；亦可用於山地野戰脫離階段免擲骰撤出遠區梯隊或全隊。</td>
           <td style="width:21%;">主動消耗 1 枚即移除；若持有縱隊遭全殲或突圍退場則一併移除。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/intel.png?v=4.7" alt="情報標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/intel.png?v=4.8" alt="情報標記" /></td>
           <td style="width:15%;"><b>情報標記</b><div class="mk-cap">依戰局需要無限供應</div></td>
           <td style="width:17%;">疊掛於地圖上任一枚未翻開之敵方問號算子上</td>
           <td style="width:41%;">① 該問號成為全圖合法的【表一：實兵／情報偵查】目標（免進同格即可遠距掃雷）；② 對該問號偵查時額外 <b>＋2</b>；③ 允許同格黑游擊隊對其發動【7-2. 游擊伏擊】。</td>
           <td style="width:21%;">該枚問號翻面暴露（或確認空白撤除）時移除；亦可能由特定將領特技清除。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/vp_1.png?v=4.7" alt="勝利分標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/vp_1.png?v=4.8" alt="勝利分標記" /></td>
           <td style="width:15%;"><b>勝利分標記</b><div class="mk-cap">戰損積分計數</div></td>
           <td style="width:17%;">置於紅方與藍方戰損計分區（或直接收置打掉之敵木塊）</td>
           <td style="width:41%;">僅於積分型劇本計算：每移除對方縱隊表 1 顆木塊 ＋1 分、一骰兩用擊斃對方指揮將領 ＋2 分（機場城市守軍不計分）。</td>
           <td style="width:21%;">調用劇本增援或火燒輜重等事件可能扣除對應分數（最低扣至 0 分）。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/scout_red.png?v=4.7" alt="紅方偵察兵" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/scout_red.png?v=4.8" alt="紅方偵察兵" /></td>
           <td style="width:15%;"><b>紅方偵察兵</b><div class="mk-cap">紅方全圖上限 4 枚</div></td>
           <td style="width:17%;">佈設於距紅方任一算子或真身 2 格內之六角格（不可與己方既有偵察兵疊格）</td>
           <td style="width:41%;">① 佈設瞬間格內若有藍方問號，立刻全數掛上【情報】；② 日後任何藍方問號行軍踩入此格即自動掛【情報】；③ 紅方於此格偵查額外 <b>＋1</b>。</td>
           <td style="width:21%;">滿額時可主動移防至新格；若藍方已翻開真身單獨佔據此格（無紅軍真身同格）即遭驅逐退回預備區。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/scout_kmt.png?v=4.7" alt="藍方偵察兵" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/scout_kmt.png?v=4.8" alt="藍方偵察兵" /></td>
           <td style="width:15%;"><b>藍方偵察兵</b><div class="mk-cap">藍方全圖上限 4 枚</div></td>
           <td style="width:17%;">佈設於距藍方任一算子或真身 2 格內之六角格（不可與己方既有偵察兵疊格）</td>
           <td style="width:41%;">① 佈設瞬間格內若有紅方問號，立刻全數掛上【情報】；② 日後任何紅方問號行軍踩入此格即自動掛【情報】；③ 藍方於此格偵查額外 <b>＋1</b>。</td>
           <td style="width:21%;">滿額時可主動移防至新格；若紅方已翻開真身單獨佔據此格（無藍軍真身同格）即遭驅逐退回預備區。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/rv.png?v=4.7" alt="會合點標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/rv.png?v=4.8" alt="會合點標記" /></td>
           <td style="width:15%;"><b>會合點標記</b><div class="mk-cap">依劇本開局配置</div></td>
           <td style="width:17%;">置於劇本指定之紅軍戰略會合六角格</td>
           <td style="width:41%;">紅軍縱隊進入劇本指定目標格並執行【8. 亮牌宣告】暴露真身，用以標示已啟動之歷史會合或集結要點（不另給雜項勝利分）。</td>
           <td style="width:21%;">啟動得分後即翻面或移除，每處會合點每局僅得一次分。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/militia.png?v=4.7" alt="民團封鎖標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/militia.png?v=4.8" alt="民團封鎖標記" /></td>
           <td style="width:15%;"><b>民團封鎖標記</b><div class="mk-cap">依劇本開局配置</div></td>
           <td style="width:17%;">置於劇本指定之渡口岸邊或鄉鎮六角格</td>
           <td style="width:41%;">① 紅方問號行軍踩入民團格即自動掛上【情報】；② 紅軍於相鄰★封江渡口執行【奇襲奪船】時，兩岸任一格有民團即受 <b>−1</b> 懲罰。</td>
           <td style="width:21%;">紅軍已翻開真身單獨進駐該格（無藍軍真身同格）時立即肅清移除；亦可能由特定奪船特技一併清除。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/fort.png?v=4.7" alt="永久碉堡群標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/fort.png?v=4.8" alt="永久碉堡群標記" /></td>
           <td style="width:15%;"><b>永久碉堡群標記</b><div class="mk-cap">全圖上限 6 處</div></td>
           <td style="width:17%;">藍軍真身於無紅軍算子與真身之具名城鎮或山嶺關隘格執行【構築碉堡】時放置</td>
           <td style="width:41%;">① 國軍於此格開打野戰時首輪守方享額外掩護 <b>−1</b>（可與關隘或城防疊至 −2，奇襲除外）；純粹作為陣地防禦工事，不額外計勝利分。</td>
           <td style="width:21%;">紅軍已翻開真身單獨進駐該格（無藍軍真身同格）時立即平毀移除。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/zhaxi.png?v=4.7" alt="扎西整編標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/zhaxi.png?v=4.8" alt="扎西整編標記" /></td>
           <td style="width:15%;"><b>扎西整編標記</b><div class="mk-cap">全場共 1 枚</div></td>
           <td style="width:17%;">置於 1206 扎西（紅軍尚未整編之劇本）</td>
           <td style="width:41%;">紅軍進入 1206 扎西並於【3. 整編／會合】主動亮牌執行【扎西整編】，永久卸除全軍【大搬家輜重】恢復輕裝三檔高速移動力（並作為相關劇本前置條件，不額外加分）。</td>
           <td style="width:21%;">完成扎西整編後移除，整場對局生效不逆轉。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/boats.png?v=4.7" alt="已奪渡船標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/boats.png?v=4.8" alt="已奪渡船標記" /></td>
           <td style="width:15%;"><b>已奪渡船標記</b><div class="mk-cap">隨奪船行動放置</div></td>
           <td style="width:17%;">置於紅軍成功奪船之「★ 封江渡口」河岸邊界</td>
           <td style="width:41%;">代表紅軍已控制該處大江渡船，此後紅軍所有縱隊與問號皆可以固定 <b>1 點移動力</b>自由跨越該封江渡口。</td>
           <td style="width:21%;">若任一方對該渡口發動【破壞橋渡】或劇本【焚船斷渡】，以及江防將領收繳渡船時立即移除。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/broken_bridge.png?v=4.7" alt="斷橋斷渡標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/broken_bridge.png?v=4.8" alt="斷橋斷渡標記" /></td>
           <td style="width:15%;"><b>斷橋斷渡標記</b><div class="mk-cap">全圖上限 4 處</div></td>
           <td style="width:17%;">精準擺放於遭破壞之橋樑或渡口河岸邊界座標上（含部分劇本開局配置）</td>
           <td style="width:41%;">① 紅藍雙方所有單位<b>全面禁止跨越</b>該處橋渡；② 紅軍禁止於斷渡處發動【奇襲奪船】；③ 擺放同時焚毀該處既有之【已奪渡船】。</td>
           <td style="width:21%;">任一方相鄰縱隊主動亮牌執行【工兵搶修斷橋／復渡】擲骰達標（赤水河或工兵先鋒 ≥6、六大江 ≥8）即撤除復通！</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/baggage.png?v=4.7" alt="大搬家輜重標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/baggage.png?v=4.8" alt="大搬家輜重標記" /></td>
           <td style="width:15%;"><b>大搬家輜重標記</b><div class="mk-cap">依劇本開局掛於紅軍</div></td>
           <td style="width:17%;">置於尚未完成整編之紅軍縱隊編制卡上</td>
           <td style="width:41%;">反映 1935 年初紅軍攜帶龐大軍委輜重之困境：凡攜帶此標記之紅軍縱隊，不論兵力木塊多寡，基礎移動力一律強制鎖定為 <b>2 點</b>！</td>
           <td style="width:21%;">完成 1206 扎西整編（或劇本專屬「火燒輜重」）後全軍永久移除。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/cover.png?v=4.7" alt="山地掩護標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/cover.png?v=4.8" alt="山地掩護標記" /></td>
           <td style="width:15%;"><b>山地掩護標記</b><div class="mk-cap">野戰專用臨時標記</div></td>
           <td style="width:17%;">置於野戰板機動階段選擇「施放山地掩護」之己方梯隊上</td>
           <td style="width:41%;">下一輪開火階段中，敵方射擊此梯隊之火力總和 <b>−1</b>；作為代價，開啟掩護之梯隊該輪自行開火之火力總和亦 <b>−1</b>（且無法發動近戰穿插）。</td>
           <td style="width:21%;">該輪開火階段結算完畢後一律自動清除。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/air_recon.png?v=4.7" alt="空軍偵照／支援標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/air_recon.png?v=4.8" alt="空軍偵照／支援標記" /></td>
           <td style="width:15%;"><b>空軍偵照／支援標記</b><div class="mk-cap">輔助標示用</div></td>
           <td style="width:17%;">標記五大國軍機場 3 格運作半徑，或反轉標示濃霧／紅控停飛狀態</td>
           <td style="width:41%;">運作中之五大機場於半徑 3 格內之非山霧格提供：① 【表一】偵查空援 <b>＋1</b>；② 【表二】遠距空軍高空偵照；③ 【6-2】空軍空襲轟炸暴露紅軍。</td>
           <td style="width:21%;">遇自然雙 1 濃霧停飛（至下次主動權易手放晴），或遭紅軍擊潰守軍且明牌真身留駐時暫時停飛。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/pontoon.png?v=4.7" alt="紅軍工兵臨時浮橋" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/pontoon.png?v=4.8" alt="紅軍工兵臨時浮橋" /></td>
           <td style="width:15%;"><b>紅軍工兵臨時浮橋</b><div class="mk-cap">全圖上限 3 座</div></td>
           <td style="width:17%;">由紅軍真身於無橋赤水河段河岸邊界架設</td>
           <td style="width:41%;">將該段無橋赤水河暫時轉為橋樑：雙方跨過此處皆改按固定 <b>1 點移動力</b>通行，無須擲涉水單骰！</td>
           <td style="width:21%;">① 任一方相鄰真身主動拆除（保留主動權）；② 藍軍明牌真身單獨進駐浮橋岸邊自動焚毀；③ 擲出自然雙 6「赤水山洪」沖毀 1 座。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/garrison.png?v=4.7" alt="機場預設藍軍守軍標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/garrison.png?v=4.8" alt="機場預設藍軍守軍標記" /></td>
           <td style="width:15%;"><b>機場預設藍軍守軍標記</b><div class="mk-cap">大城 3 塊／小城 2 塊</div></td>
           <td style="width:17%;">開局即擺放（或印繪）於重慶、貴陽、昆明（各 3 塊）與瀘州、宜賓（各 2 塊）</td>
           <td style="width:41%;">明牌警備部隊：不可移動、死守不退、首輪享城防掩護 <b>−1</b>、不佔國軍 8 支編制上限亦不產生問號。紅軍須主動亮牌交戰全殲之始能控制該機場！</td>
           <td style="width:21%;">遭紅軍於【5. 圍殲交戰】打光所有藍色木塊後覆滅移除（屬於城市警備守軍、不在國軍縱隊表上，移除不計入戰損分數）。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/airbase_paralyzed.png?v=4.7" alt="機場紅控停飛標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/airbase_paralyzed.png?v=4.8" alt="機場紅控停飛標記" /></td>
           <td style="width:15%;"><b>機場紅控停飛標記</b><div class="mk-cap">五大機場最多 5 枚</div></td>
           <td style="width:17%;">置於遭紅軍擊潰守軍且由紅軍明牌真身留駐控制之史實機場格</td>
           <td style="width:41%;">明確標示該座史實機場目前已遭紅軍癱瘓停飛：其半徑 3 格內之空軍高空偵照、空襲轟炸與【表一】空援 ＋1 全面暫停。</td>
           <td style="width:21%;">留駐紅軍明牌真身一旦撤離該城，或執行【1. 隱匿佈霧】蓋回問號面，立即撤除並恢復起降！</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/recruited_town.png?v=4.7" alt="城鎮已擴紅／整補標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/recruited_town.png?v=4.8" alt="城鎮已擴紅／整補標記" /></td>
           <td style="width:15%;"><b>城鎮已擴紅／整補標記</b><div class="mk-cap">依戰局城鎮數供應</div></td>
           <td style="width:17%;">置於已完成【3-9. 城鎮擴紅／保安團整補】之具名城鎮格上</td>
           <td style="width:41%;">記錄該具名城鎮本局已發動過擴紅或保安團整補（＋1 塊），提醒雙方本局不得再次於此城鎮重複整補。</td>
           <td style="width:21%;">全場對局保留不移除，確保每處具名城鎮每局僅限整補一次。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/weather_fog.png?v=4.7" alt="黔北濃霧停飛標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/weather_fog.png?v=4.8" alt="黔北濃霧停飛標記" /></td>
           <td style="width:15%;"><b>黔北濃霧停飛標記</b><div class="mk-cap">動態天象 1 枚</div></td>
           <td style="width:17%;">凡戰略紅藍雙骰自然開出雙 1 時置於版圖邊緣天象區</td>
           <td style="width:41%;">觸發【黔北濃霧】：國軍五大史實機場全線暫時停飛，禁止空軍偵照、空襲轟炸，且【表一】空援 ＋1 暫時失效。</td>
           <td style="width:21%;">待「下一次主動權易手」（移交、奪權成功或爭權易主）時立即移除放晴！</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/weather_flood.png?v=4.7" alt="赤水山洪暴漲標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/weather_flood.png?v=4.8" alt="赤水山洪暴漲標記" /></td>
           <td style="width:15%;"><b>赤水山洪暴漲標記</b><div class="mk-cap">動態天象 1 枚</div></td>
           <td style="width:17%;">凡戰略紅藍雙骰自然開出雙 6 時置於版圖邊緣天象區</td>
           <td style="width:41%;">觸發【赤水山洪】：① 若地圖上有紅軍臨時浮橋，立刻沖毀 1 座；② 下一次任一方無橋涉渡赤水河之單骰強制 <b>−1</b>（最低 1）。</td>
           <td style="width:21%;">待完成下一次無橋赤水河涉水檢定後立即移除解除。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/battle_round.png?v=4.7" alt="交戰輪次標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/battle_round.png?v=4.8" alt="交戰輪次標記" /></td>
           <td style="width:15%;"><b>交戰輪次標記</b><div class="mk-cap">野戰板專用 1 枚</div></td>
           <td style="width:17%;">置於實體三區野戰戰鬥圖頂部「交戰輪次軌」（第 1／2／3 輪）</td>
           <td style="width:41%;">追蹤【5. 圍殲交戰】目前進行輪次（一般地形上限 3 輪、山霧格上限 2 輪；第 2 輪開火前同格暴露友軍投入遠區馳援）。</td>
           <td style="width:21%;">該場山地野戰結束時歸位至第 1 輪待命。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/crit_damage.png?v=4.7" alt="致命重創標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/crit_damage.png?v=4.8" alt="致命重創標記" /></td>
           <td style="width:15%;"><b>致命重創標記</b><div class="mk-cap">野戰板紅藍各 1 枚</div></td>
           <td style="width:17%;">置於實體三區野戰戰鬥圖頂部「致命重創累計脫離罰值軌」（0／−2／−4／−6）</td>
           <td style="width:41%;">野戰開火命中且保留雙 6 或總和 ≥14 觸發致命重創時，將受害方標記向右推一格，累計其本戰後續脫離擲骰 <b>−2</b> 罰值。</td>
           <td style="width:21%;">該場山地野戰結束後雙方均歸零重置。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/target_lock.png?v=4.7" alt="標定射界標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/target_lock.png?v=4.8" alt="標定射界標記" /></td>
           <td style="width:15%;"><b>標定射界標記</b><div class="mk-cap">野戰板專用輔助標記</div></td>
           <td style="width:17%;">疊置於自第 2 輪起遭同一梯隊連續瞄準且未換區之敵方梯隊旁</td>
           <td style="width:41%;">明確標示已形成【標定射界】，令瞄準方梯隊本輪射擊該目標之火力總和額外 <b>＋1</b>。</td>
           <td style="width:21%;">目標梯隊於機動階段主動換區（進或退）或被擊潰時立即解除移除。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/grenade_used.png?v=4.7" alt="手榴彈穿插已用標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/grenade_used.png?v=4.8" alt="手榴彈穿插已用標記" /></td>
           <td style="width:15%;"><b>手榴彈穿插已用標記</b><div class="mk-cap">紅正規梯隊野戰輔助</div></td>
           <td style="width:17%;">置於本場野戰已施放過【近戰穿插手榴彈突擊】之紅軍正規梯隊上</td>
           <td style="width:41%;">標示該紅軍正規梯隊已消耗每戰限 1 次之無視掩護手榴彈穿插機會，避免同梯隊重複施放。</td>
           <td style="width:21%;">該場山地野戰結束後一併收回。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/leader_kia.png?v=4.7" alt="將領陣亡標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/leader_kia.png?v=4.8" alt="將領陣亡標記" /></td>
           <td style="width:15%;"><b>將領陣亡標記</b><div class="mk-cap">依戰局擊斃將領供應</div></td>
           <td style="width:17%;">覆蓋於一骰兩用判定戰死之史實將領頭像卡或編制欄上</td>
           <td style="width:41%;">標示該名將領已於本戰役陣亡（攻方於積分型劇本額外獲 <b>＋2 分</b>），本局後續不再提供戰術修正或主動特技。</td>
           <td style="width:21%;">整場對局保留不移除（若為毛澤東或蔣中正覆滅則當場終局）。</td>
         </tr>
         <tr>
-          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/skill_used.png?v=4.7" alt="特技已用標記" /></td>
+          <td style="text-align:center;width:62px;"><img class="mk-ico" src="assets/markers/skill_used.png?v=4.8" alt="特技已用標記" /></td>
           <td style="width:15%;"><b>特技已用標記</b><div class="mk-cap">將領技能計次輔助</div></td>
           <td style="width:17%;">置於已發動主動特技之將領卡上（多次特技每用 1 次放置 1 枚）</td>
           <td style="width:41%;">清楚記錄 22 位史實將領主動特技的剩餘次數與當輪生效狀態，方便實體桌遊無負擔管理總部與隨隊特技。</td>
@@ -1000,7 +1020,7 @@
       <p>本作每一項行動結束後，必定歸屬於下列四種主動權結尾之一。下圖總覽四種結尾的保權機率與差異，圖後逐條詳列完整執行步驟與公式：</p>
 
       <div class="fig-box">
-        <img src="assets/rulebook/fig06_initiative_four_endings.png?v=4.7" alt="非輪流主動權四種結尾機制總覽圖" />
+        <img src="assets/rulebook/fig06_initiative_four_endings.png?v=4.8" alt="非輪流主動權四種結尾機制總覽圖" />
         <div class="fig-cap">圖例四：非輪流【主動權】四種結尾機制（保權、移交、奪權、爭權）一覽圖</div>
       </div>
 
@@ -1051,15 +1071,15 @@
         <p class="meta-line"><span class="meta-k">觸發行動：</span>【3-1. 拆分縱隊】、【3-2. 合併調撥】、偵查擲出 <b>9～10</b>、偵查擲出 <b>11 以上卻翻出空白疑兵</b>、【7-2. 黑游擊隊伏擊】、【5. 圍殲交戰】結束。</p>
       </div>
 
-      <div class="fig-box">
-        <img src="assets/rulebook/fig10_initiative_examples.png?v=4.7" alt="主動權三組實戰擲骰示範：放棄領迴避、山霧耗迴避衝9、爭權平手保權" />
-        <div class="fig-cap">圖例五：【主動權】三組實戰擲骰示範：放棄奪權領迴避、山霧耗迴避（＋2）翻盤、與爭權平手原方保權</div>
-      </div>
-
       <div class="example-box">
         <div class="example-hdr">實戰算例：一眼看懂「奪權」與「爭權」怎麼結算！</div>
         <b>情況甲（奪權）</b>：藍方握有主動權，發動偵查掃雷擲出 5 點撲空。首先因撲空失利，<b>失敗計數由 0 升至 1</b>，接著觸發【奪權】由紅方決策。紅方選擇「發動奪權」，且暫不花迴避，擲出紅骰 <span class="die-chip red">3</span> ＋ 藍骰 <span class="die-chip blue">5</span> ＝ 8，加上目前失敗計數 1 ＝ <b>9（≥ 9）</b>！紅方成功搶回主動權，失敗計數歸零，換紅方連續行動！<br/>
         <b>情況乙（爭權平手）</b>：紅方剛把紅一軍團拆出 1 塊輕裝小隊，進入強制【爭權】（此時失敗計數為 1，藍方不耗迴避）。紅方擲紅骰 <span class="die-chip red">5</span>（數值 5），藍方擲藍骰 <span class="die-chip blue">4</span> 加失敗計數 1 ＝ 5。雙方 5 比 5 平手——依規則<b>平手由原主動方保權</b>！紅方穩保主動權，失敗計數升至 2，紅方立刻趁機執行【1. 隱匿佈霧】將兩支剛分兵的部隊蓋回問號！
+      </div>
+
+      <div class="fig-box">
+        <img src="assets/rulebook/fig10_initiative_examples.png?v=4.8" alt="主動權三組實戰擲骰示範：放棄領迴避、山霧耗迴避衝9、爭權平手保權" />
+        <div class="fig-cap">圖例五：【主動權】三組實戰擲骰示範：放棄奪權領迴避、山霧耗迴避（＋2）翻盤、與爭權平手原方保權</div>
       </div>
     </section>
 
@@ -1068,7 +1088,7 @@
       <h2 class="chap-hdr">第三章｜戰場版圖、地形高程、移動力與江河渡口規則</h2>
 
       <div class="fig-box">
-        <img src="assets/rulebook/fig02_terrain_and_rivers.png?v=4.7" alt="地形高程、公路、六大江渡口、赤水河與史實機場實景圖解" />
+        <img src="assets/rulebook/fig02_terrain_and_rivers.png?v=4.8" alt="地形高程、公路、六大江渡口、赤水河與史實機場實景圖解" />
         <div class="fig-cap">圖例六：川黔滇湘 375 格地形版圖實景解說（高程、公路、六大江、赤水河、斷橋與五大機場）</div>
       </div>
 
@@ -1153,17 +1173,17 @@
         2. 該移動單位（或堆疊）本輪的<b>有效移動力總上限</b>立即變為 <code>原本宣告移動力</code> 與 <code>涉水單骰點數</code> 兩者之<b>較小值</b>！（例如宣告 5 點移動力、已走 2 點，涉水擲出 3 → 總上限鎖定為 3，剩餘僅 1 點；若這步跨進對岸山地耗 2 點則超過上限，該步涉水失敗無法踏入！反之若擲出 6 → 上限仍為原本 5 點，扣完跨河地形消耗後可繼續走完剩餘點數！）
       </div>
 
-      <div class="fig-box">
-        <img src="assets/rulebook/fig11_hex_movement_and_chishui.png?v=4.7" alt="逐步六角格移動耗費、六大江禁越與赤水河無橋涉水單骰示範" />
-        <div class="fig-cap">圖例七：逐步六角格移動耗費（0.5／1／2 點）、六大江無橋禁越、赤水河無橋涉水單骰與過境掛情報實景示範</div>
-      </div>
-
       <h3>3.5 行軍過境自動掛上【情報】標記</h3>
       <p>任何未翻開的問號算子（不論底牌真假），在移動路徑中<b>只要踏入（包含經過或停留）</b>以下格位，確認移動後該枚問號（若係同格堆疊則整疊全部問號）立即自動掛上<b>【情報】標記</b>：</p>
       <ul>
         <li>任何敵方<b>【偵察兵】</b>所在六角格；</li>
         <li>（僅針對紅方問號）任何掛有<b>【民團封鎖】</b>標記的六角格。</li>
       </ul>
+
+      <div class="fig-box">
+        <img src="assets/rulebook/fig11_hex_movement_and_chishui.png?v=4.8" alt="逐步六角格移動耗費、六大江禁越與赤水河無橋涉水單骰示範" />
+        <div class="fig-cap">圖例七：逐步六角格移動耗費（0.5／1／2 點）、六大江無橋禁越、赤水河無橋涉水單骰與過境掛情報實景示範</div>
+      </div>
     </section>
 
     <!-- ==================== 第四章 ==================== -->
@@ -1171,7 +1191,7 @@
       <h2 class="chap-hdr">第四章｜情報迷霧核心鐵律（暴露時機、同色清場與分隊儲備）</h2>
 
       <div class="fig-box">
-        <img src="assets/rulebook/fig05_reserve_wipe_flip.png?v=4.7" alt="同色全真身暴露清場、分隊空白儲備欄與主動翻牌圖解" />
+        <img src="assets/rulebook/fig05_reserve_wipe_flip.png?v=4.8" alt="同色全真身暴露清場、分隊空白儲備欄與主動翻牌圖解" />
         <div class="fig-cap">圖例八：單隊暴露不收空白、同色全揭清場（異色不受波及）、分隊儲備欄與【9. 主動翻牌】</div>
       </div>
 
@@ -1256,7 +1276,7 @@
 
       <h3>5.2 行動二【2. 行軍移動】（三步驟完全細則）</h3>
       <div class="fig-box">
-        <img src="assets/rulebook/fig03_three_step_movement.png?v=4.7" alt="全新三步驟行軍移動：正反嚴格分流、同格堆疊同走與抽兵拆堆" />
+        <img src="assets/rulebook/fig03_three_step_movement.png?v=4.8" alt="全新三步驟行軍移動：正反嚴格分流、同格堆疊同走與抽兵拆堆" />
         <div class="fig-cap">圖例九：三步驟行軍移動流程、正反面嚴格分流、同格堆疊同走與抽兵拆堆實戰示範</div>
       </div>
 
@@ -1350,7 +1370,7 @@
       </table>
 
       <div class="fig-box">
-        <img src="assets/rulebook/fig12_reorg_split_boats_works.png?v=4.7" alt="整編核心工程分合與亮牌宣告戰略突圍圖解" />
+        <img src="assets/rulebook/fig12_reorg_split_boats_works.png?v=4.8" alt="整編核心工程分合與亮牌宣告戰略突圍圖解" />
         <div class="fig-cap">圖例十：【3. 整編／會合】拆 1 塊撐起高速傘、★封江奪船、浮橋與碉堡上限，及【8. 亮牌突圍】藍方奪權阻截圖解</div>
       </div>
 
@@ -1396,7 +1416,7 @@
       <p>本作取消舊式接觸表，將所有情報掃雷整合為<b>三種統一偵查表</b>：一律擲<b>紅藍兩顆六面骰</b>（須檢定動態天象），套用單格與輔助修正後，<b>總和達 9 以上即翻牌揭曉底牌！</b></p>
 
       <div class="fig-box">
-        <img src="assets/rulebook/fig04_recon_worked_example.png?v=4.7" alt="單格問號偵查修正階梯與實戰計算範例" />
+        <img src="assets/rulebook/fig04_recon_worked_example.png?v=4.8" alt="單格問號偵查修正階梯與實戰計算範例" />
         <div class="fig-cap">圖例十一：目標格敵方問號數量修正階梯（+3 至 −3 封頂）與 1607 魯班場實戰加總算例</div>
       </div>
 
@@ -1477,7 +1497,7 @@
       </table>
 
       <div class="fig-box">
-        <img src="assets/rulebook/fig13_air_scout_ambush.png?v=4.7" alt="空軍空襲轟炸、偵察兵佈哨踩敵與黑游擊隊隱密伏擊圖解" />
+        <img src="assets/rulebook/fig13_air_scout_ambush.png?v=4.8" alt="空軍空襲轟炸、偵察兵佈哨踩敵與黑游擊隊隱密伏擊圖解" />
         <div class="fig-cap">圖例十二：【6-2. 空軍空襲轟炸】運作機場 3 格半徑、【7-1. 偵察兵佈哨】2 格圈與【7-2. 黑游擊隊隱密伏擊】實景圖解</div>
       </div>
 
@@ -1537,11 +1557,6 @@
 
       <p>只有貨真價實的真實部隊才能正面交鋒！本遊戲的戰鬥並非簡單比大小，而是將戰場展開至<b>三區山地梯隊野戰板</b>（分為<b>遠區、近區、貼近區</b>），完整重現「中央軍遠距重火器壓制」與「紅軍搶進貼近白刃穿插」的不對稱山地野戰博弈！</p>
 
-      <div class="fig-box">
-        <img src="assets/rulebook/fig07_mountain_battle_board.png?v=4.7" alt="三區山地梯隊野戰板、四段射程擲骰法與四大進階規則圖解" />
-        <div class="fig-cap">圖例十三：三區山地梯隊野戰板、四段射程擲骰法（3 骰取低 2／正常 2 骰／3 骰取高 2）與完整戰鬥修正總覽</div>
-      </div>
-
       <h3>7.1 開戰資格、戰場輪次與開局掩護準備</h3>
       <ol>
         <li><b>開戰資格</b>：主動方必須有一支<b>已翻開明牌真身</b>，與敵方一支<b>已翻開明牌真身</b>位於同一六角格，始可發起【5. 圍殲交戰】。（特例：紅軍縱隊位於尚有守軍之五大國軍機場格時，即便紅軍尚在問號面亦可發起強攻，系統將於開戰瞬間自動翻開該紅軍真身！）</li>
@@ -1562,6 +1577,11 @@
         <li><b>擲出 5 或 6（★ 奇襲先攻成功！）</b>：發生三大關鍵效果——① 守方喪失全部第 1 輪地形、關隘、碉堡、城防與築碉掩護；② 守方所有梯隊開局被迫落入<b>近區（區號 1）</b>，攻方則正常從遠區（區號 0）發起突擊；③ <b>第 1 輪開火改為「攻方先射、立即扣除守方戰損，存活守軍始得還擊」</b>！</li>
         <li><b>擲出 1～4（或未達條件）</b>：正常開戰——雙方所有梯隊開局皆置於<b>遠區（區號 0）</b>，第 1 輪雙方同步開火。</li>
       </ul>
+
+      <div class="fig-box">
+        <img src="assets/rulebook/fig07_mountain_battle_board.png?v=4.8" alt="三區山地梯隊野戰板、四段射程擲骰法與四大進階規則圖解" />
+        <div class="fig-cap">圖例十三：三區山地梯隊野戰板、四段射程擲骰法（3 骰取低 2／正常 2 骰／3 骰取高 2）與完整戰鬥修正總覽</div>
+      </div>
 
       <h3>7.3 木塊編梯隊、旗艦將領與 🛡 前衛遮蔽線</h3>
       <ul>
@@ -1707,20 +1727,20 @@
         <li><b>野戰結束流程</b>：一旦戰鬥因全殲、脫離或打滿最大輪次而結束，關閉野戰板返回大地圖，依序檢查：① 同色全揭清場；② 五大機場控制得分（若守軍清空且紅真身留駐）；③ 終局勝負條件。若尚未終局，一律進入<b>【爭奪主動權（爭權）】</b>！</li>
       </ul>
 
-      <div class="fig-box">
-        <img src="assets/rulebook/fig14_battle_worked_walkthrough.png?v=4.7" alt="遵義三區山地野戰一輪完整實戰拆解圖解" />
-        <div class="fig-cap">圖例十四：遵義三區山地野戰一輪完整實戰拆解（奇襲先攻 → 致命重創 → 手榴彈穿插 → 慢速先動與脫離／迴避撤退）</div>
-      </div>
-
       <div class="example-box">
         <div class="example-hdr">實戰算例：完整一輪三區山地野戰計算示範！</div>
-        <b>戰況</b>：紅三軍團（彭德懷，戰術 ＋2，6 塊木塊，移動力 5）於平地 1708 遵義主動圍殲已暴露的中央第一縱隊（吳奇偉，戰術 ＋2，6 塊木塊，移動力 3）。無關隘、無碉堡。<br/>
-        <b>① 奇襲檢定</b>：紅方移動力 5 ＞ 藍方 3，且紅方 6 塊 ≤ 藍方 6 塊 ➔ 符合奇襲條件！紅方擲單骰得 <b>5</b>（5～6 成功）！藍軍被迫落入<b>近區（1）</b>，紅軍自<b>遠區（0）</b>發動奇襲先攻！<br/>
+        <b>戰況</b>：紅三軍團（彭德懷，戰術 ＋2，6 塊木塊，移動力 4）於平地 1708 遵義主動圍殲已暴露的中央第一縱隊（吳奇偉，戰術 ＋2，6 塊木塊，移動力 3）。無關隘、無碉堡。<br/>
+        <b>① 奇襲檢定</b>：紅方移動力 4 ＞ 藍方 3，且紅方 6 塊 ≤ 藍方 6 塊 ➔ 符合奇襲條件！紅方擲單骰得 <b>5</b>（5～6 成功）！藍軍被迫落入<b>近區（1）</b>，紅軍自<b>遠區（0）</b>發動奇襲先攻！<br/>
         <b>② 編制梯隊</b>：雙方各 6 塊，均編成「第 1 旗艦梯隊（3 塊）」與「第 2 梯隊（3 塊）」。<br/>
         <b>③ 奇襲第 1 輪紅軍先開火</b>：紅第 1 旗艦梯隊（遠區 0）射擊藍第 1 梯隊（近區 1），區號和 0＋1＝1 屬<b>遠距射程（擲 2 骰）</b>。擲出 <span class="die-chip red">4</span><span class="die-chip blue">5</span> ＝ 9，加本梯隊木塊 <b>＋3</b>、加彭德懷旗艦戰術 <b>＋2</b>（藍移 3 在遠距非慢速大靶、無掩護）＝ <b>14</b>！<br/>
-        <b>④ 傷害與致命重創</b>：14 ≥ 12 原本打 2 塊，且因總和 ≥ 14 觸發<b>💥 致命重創</b>再多打 <b>1 塊</b>——單發直接將 3 塊滿編的藍第 1 梯隊全殲（紅方獲重創 ＋1 分，藍方本戰脫離累計 −2，藍旗艦自動轉移至藍第 2 梯隊）！紅第 2 梯隊接著射擊藍第 2 梯隊，假設再打掉 1 塊。<br/>
+        <b>④ 傷害與致命重創</b>：14 ≥ 12 原本打 2 塊，且因總和 ≥ 14 觸發<b>💥 致命重創</b>再多打 <b>1 塊</b>——單發直接將 3 塊滿編的藍第 1 梯隊全殲（藍方本戰脫離累計 −2，藍旗艦自動轉移至藍第 2 梯隊）！紅第 2 梯隊接著射擊藍第 2 梯隊，假設再打掉 1 塊。<br/>
         <b>⑤ 倖存守軍還擊</b>：僅存 2 塊的藍第 2 梯隊（近區 1）還擊紅第 1 梯隊（遠區 0），遠距擲 2 骰得 <span class="die-chip red">3</span><span class="die-chip blue">5</span> ＝ 8，加木塊 ＋2、加藍中央遠距重火器 ＋1、加吳奇偉旗艦戰術 ＋2 ＝ <b>13（≥ 12）</b>，亦反手打掉紅第 1 梯隊 2 塊！<br/>
         <b>⑥ 機動與脫離</b>：藍方移動力 3 較慢須先動，選擇退至遠區並加掛【山地掩護】；紅方後動選擇衝進近區壓迫！脫離階段藍方嘗試強脫，擲兩骰得 7，加全在遠區 ＋2、減紅軍在近區壓迫 −1、減藍速慢於紅 −1、減致命重創罰值 −2 ＝ <b>5（＜ 9）</b>，脫離失敗被迫續戰第 2 輪！
+      </div>
+
+      <div class="fig-box">
+        <img src="assets/rulebook/fig14_battle_worked_walkthrough.png?v=4.8" alt="遵義三區山地野戰一輪完整實戰拆解圖解" />
+        <div class="fig-cap">圖例十四：遵義三區山地野戰一輪完整實戰拆解（奇襲先攻 → 致命重創 → 手榴彈穿插 → 慢速先動與脫離／迴避撤退）</div>
       </div>
     </section>
 
@@ -1729,7 +1749,7 @@
       <h2 class="chap-hdr">第八章｜五大機場守軍、動態天象與將領通用規則</h2>
 
       <div class="fig-box">
-        <img src="assets/rulebook/fig15_airbase_and_weather.png?v=4.7" alt="五大機場守軍攻堅留駐生命週期與雙骰動態山區天象圖解" />
+        <img src="assets/rulebook/fig15_airbase_and_weather.png?v=4.8" alt="五大機場守軍攻堅留駐生命週期與雙骰動態山區天象圖解" />
         <div class="fig-cap">圖例十五：五大機場預設藍守軍攻堅留駐癱瘓與復飛流程，以及自然雙 1 濃霧停飛／雙 6 赤水山洪動態天象圖解</div>
       </div>
 
@@ -1803,7 +1823,7 @@
       <p>讀完前九章規則後，讓我們透過一段連貫的四動實戰推演，搭配下方真實川黔版圖四連環實景圖解，親眼看看<b>主動權、三步驟行軍、偵察兵、掃雷中計爭權、主動翻牌收空白與隱匿佈霧</b>如何環環相扣！</p>
 
       <div class="fig-box">
-        <img src="assets/rulebook/fig16_four_action_walkthrough.png?v=4.7" alt="新手上桌連續四動真實版圖實戰演練圖解" />
+        <img src="assets/rulebook/fig16_four_action_walkthrough.png?v=4.8" alt="新手上桌連續四動真實版圖實戰演練圖解" />
         <div class="fig-cap">圖例十六：新手上桌連續四動真實版圖實戰演練（土城—茅台—魯班場—婁山關—遵義）</div>
       </div>
 

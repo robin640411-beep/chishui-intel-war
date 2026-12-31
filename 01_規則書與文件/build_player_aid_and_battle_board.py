@@ -27,7 +27,7 @@ PDF_ARCHIVE = os.path.join(RULE_DIR, "赤水情報戰_玩家幫助卡與戰鬥�
 PDF_WEB = os.path.join(DOCS_DIR, "赤水情報戰_玩家幫助卡與戰鬥圖.pdf")
 BG_TEX_OUT = os.path.join(RB_ASSETS, "battle_board_terrain.png")
 
-PDF_DL_HREF = "docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=4.7"
+PDF_DL_HREF = "docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=4.8"
 
 
 def build_terrain_backdrop():
@@ -52,7 +52,7 @@ def die(val, color="red", dropped=False):
 
 
 def mk(fname, alt=""):
-    return f'<img class="ico-sm" src="assets/markers/{fname}?v=4.7" alt="{alt}" />'
+    return f'<img class="ico-sm" src="assets/markers/{fname}?v=4.8" alt="{alt}" />'
 
 
 build_terrain_backdrop()
@@ -63,23 +63,23 @@ HTML_CONTENT = f"""<!doctype html>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>《赤水情報戰》玩家幫助卡與三區山地野戰戰鬥圖</title>
-  <link rel="icon" type="image/png" href="assets/icon-192.png?v=1.0" />
+  <link rel="icon" type="image/png" href="assets/icon-192.png?v=4.8" />
   <style>
     :root {{
       --bg: #efe6d5;
       --paper: #fffdf8;
-      --ink: #221810;
-      --muted: #5c4d3e;
-      --brass: #b08028;
+      --ink: #1b120b;
+      --muted: #4b3d30;
+      --brass: #a87620;
       --brass-soft: #f9efd8;
-      --border: #d5c2a0;
+      --border: #cbb48f;
       --red: #9f221c;
       --red-soft: #fdf0ee;
-      --blue: #1d4a84;
+      --blue: #1a4782;
       --blue-soft: #edf4fc;
-      --green: #1e6e42;
+      --green: #1b693e;
       --green-soft: #ebf7ef;
-      --dark: #2c1f14;
+      --dark: #281b10;
     }}
 
     * {{ box-sizing: border-box; }}
@@ -89,8 +89,8 @@ HTML_CONTENT = f"""<!doctype html>
       background: var(--bg);
       color: var(--ink);
       font-family: "PingFang TC", "Hiragino Sans GB", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
-      font-size: 13.5px;
-      line-height: 1.48;
+      font-size: 14.5px;
+      line-height: 1.5;
       -webkit-font-smoothing: antialiased;
     }}
 
@@ -115,7 +115,7 @@ HTML_CONTENT = f"""<!doctype html>
       align-items: center;
       gap: 10px;
       font-weight: 800;
-      font-size: 17px;
+      font-size: 17.5px;
       color: #f8dfa3;
     }}
     .web-brand img {{
@@ -131,7 +131,7 @@ HTML_CONTENT = f"""<!doctype html>
       gap: 5px;
       padding: 6px 13px;
       border-radius: 8px;
-      font-size: 13.5px;
+      font-size: 14px;
       font-weight: 700;
       text-decoration: none;
       border: 1.5px solid var(--brass);
@@ -155,7 +155,7 @@ HTML_CONTENT = f"""<!doctype html>
       text-decoration: none;
       color: var(--dark);
       font-weight: 700;
-      font-size: 13px;
+      font-size: 13.5px;
       padding: 4px 11px;
       border-radius: 6px;
       background: #fffdf8;
@@ -165,7 +165,7 @@ HTML_CONTENT = f"""<!doctype html>
 
     /* Sheet Wrapper (Exact Landscape A4 proportion on screen & print) */
     .sheets-wrap {{
-      max-width: 1180px;
+      max-width: 1240px;
       margin: 20px auto 50px;
       padding: 0 14px;
       display: flex;
@@ -184,8 +184,8 @@ HTML_CONTENT = f"""<!doctype html>
     }}
 
     .sheet-hdr {{
-      background: linear-gradient(90deg, #2d1e12, #4c321d);
-      color: #fce4ae;
+      background: linear-gradient(90deg, #2a1b10, #4a301a);
+      color: #ffebc0;
       border-left: 6px solid var(--red);
       border-radius: 7px;
       padding: 7px 13px;
@@ -198,21 +198,21 @@ HTML_CONTENT = f"""<!doctype html>
     .sheet-hdr h1 {{
       margin: 0;
       font-family: "Songti TC", "Noto Serif TC", serif;
-      font-size: 19px;
-      letter-spacing: 1px;
-      color: #fce4ae;
+      font-size: 20px;
+      letter-spacing: 0.8px;
+      color: #ffebc0;
     }}
     .sheet-hdr .sh-sub {{
-      font-size: 12.2px;
-      color: #e6d3b3;
-      font-weight: 600;
+      font-size: 13px;
+      color: #eedbb9;
+      font-weight: 700;
       white-space: nowrap;
     }}
 
     /* Layout Grids */
     .grid-2 {{
       display: grid;
-      grid-template-columns: 1.08fr 0.92fr;
+      grid-template-columns: 1.05fr 0.95fr;
       gap: 10px;
       align-items: start;
     }}
@@ -224,7 +224,7 @@ HTML_CONTENT = f"""<!doctype html>
     }}
     .grid-battle-back {{
       display: grid;
-      grid-template-columns: 1.03fr 0.97fr;
+      grid-template-columns: 1.06fr 0.94fr;
       gap: 10px;
       align-items: start;
     }}
@@ -238,7 +238,7 @@ HTML_CONTENT = f"""<!doctype html>
     .card {{
       border: 1.5px solid var(--border);
       border-radius: 8px;
-      padding: 7px 9px 8px;
+      padding: 8px 10px 8px;
       background: #fffdf9;
     }}
     .card.red-top {{ border-top: 3.5px solid var(--red); }}
@@ -248,60 +248,61 @@ HTML_CONTENT = f"""<!doctype html>
 
     .card-title {{
       font-weight: 800;
-      font-size: 14px;
+      font-size: 15.2px;
       color: var(--dark);
       margin: 0 0 5px;
       padding-bottom: 3px;
-      border-bottom: 1.5px solid #e7d8bc;
+      border-bottom: 1.5px solid #dfd0b2;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 6px;
     }}
     .card-title .ct-tag {{
-      font-size: 11.2px;
+      font-size: 12.2px;
       font-weight: 700;
       color: var(--muted);
+      white-space: nowrap;
     }}
 
     table.ptbl {{
       width: 100%;
       border-collapse: collapse;
-      font-size: 11.8px;
-      line-height: 1.38;
+      font-size: 13px;
+      line-height: 1.44;
     }}
     table.ptbl th {{
-      background: #3a291a;
-      color: #fce5b4;
+      background: #332315;
+      color: #ffebc0;
       font-weight: 800;
-      padding: 4.5px 6px;
-      border: 1px solid #5c432c;
+      padding: 5px 6px;
+      border: 1px solid #563e28;
       text-align: left;
     }}
     table.ptbl td {{
-      padding: 4px 6px;
-      border: 1px solid #d9c8aa;
+      padding: 4.5px 6px;
+      border: 1px solid #cbb692;
       vertical-align: top;
-      background: #fffdf9;
+      background: #ffffff;
     }}
-    table.ptbl tr:nth-child(even) td {{ background: #faf4e8; }}
+    table.ptbl tr:nth-child(even) td {{ background: #f6eedf; }}
 
     .badge {{
       display: inline-block;
-      padding: 1px 6px;
+      padding: 1.5px 6.5px;
       border-radius: 999px;
-      font-size: 10.8px;
+      font-size: 12px;
       font-weight: 800;
       white-space: nowrap;
     }}
-    .b-keep {{ background: var(--green-soft); color: var(--green); border: 1px solid #82c29d; }}
-    .b-hand {{ background: var(--red-soft); color: var(--red); border: 1px solid #dd948e; }}
-    .b-si {{ background: var(--brass-soft); color: #8c5a0a; border: 1px solid #d7ad53; }}
-    .b-vfori {{ background: var(--blue-soft); color: var(--blue); border: 1px solid #8eb3db; }}
+    .b-keep {{ background: var(--green-soft); color: var(--green); border: 1px solid #72b88f; }}
+    .b-hand {{ background: var(--red-soft); color: var(--red); border: 1px solid #d9827b; }}
+    .b-si {{ background: var(--brass-soft); color: #804f04; border: 1px solid #cfa041; }}
+    .b-vfori {{ background: var(--blue-soft); color: var(--blue); border: 1px solid #7ea6d4; }}
 
     .ico-sm {{
-      width: 18px;
-      height: 18px;
+      width: 19px;
+      height: 19px;
       vertical-align: -4px;
       margin-right: 3px;
       object-fit: contain;
@@ -309,33 +310,42 @@ HTML_CONTENT = f"""<!doctype html>
 
     .die-chip {{
       display: inline-block;
-      width: 18px;
-      height: 18px;
-      line-height: 18px;
+      width: 20px;
+      height: 20px;
+      line-height: 20px;
       text-align: center;
       border-radius: 4px;
       font-weight: 800;
-      font-size: 11.5px;
+      font-size: 12.5px;
       color: #fff;
       margin: 0 1.5px;
       vertical-align: middle;
     }}
     .die-chip.red {{ background: #b12720; }}
     .die-chip.blue {{ background: #1e5094; }}
-    .die-chip.dropped {{ background: #9a948a; text-decoration: line-through; opacity: 0.78; }}
+    .die-chip.dropped {{ background: #8e887e; text-decoration: line-through; opacity: 0.82; }}
 
     .note-strip {{
-      margin-top: 5px;
-      padding: 4.5px 8px;
+      margin-top: 6px;
+      padding: 5px 8px;
       border-radius: 6px;
       background: var(--brass-soft);
-      border: 1px solid #d6b672;
-      font-size: 11.4px;
-      line-height: 1.4;
+      border: 1px solid #cca85e;
+      font-size: 12.6px;
+      line-height: 1.45;
     }}
-    .note-strip.red {{ background: var(--red-soft); border-color: #d68a84; }}
-    .note-strip.blue {{ background: var(--blue-soft); border-color: #8bb1da; }}
-    .note-strip.green {{ background: var(--green-soft); border-color: #83c29c; }}
+    .note-strip.red {{ background: var(--red-soft); border-color: #d17c75; }}
+    .note-strip.blue {{ background: var(--blue-soft); border-color: #7ca5d3; }}
+    .note-strip.green {{ background: var(--green-soft); border-color: #74b88f; }}
+
+    .rule-bullets {{
+      font-size: 12.8px;
+      line-height: 1.46;
+    }}
+    .p4-bullets {{
+      font-size: 12.8px;
+      line-height: 1.46;
+    }}
 
     /* Recon Ladder Strip */
     .ladder-row {{
@@ -348,18 +358,18 @@ HTML_CONTENT = f"""<!doctype html>
       border-radius: 6px;
       border: 1.5px solid var(--border);
       text-align: center;
-      padding: 3px 2px;
+      padding: 3.5px 2px;
       background: #fffcf5;
     }}
-    .lad-n {{ font-size: 10.6px; font-weight: 800; color: var(--muted); }}
-    .lad-v {{ font-size: 15px; font-weight: 900; line-height: 1.15; }}
-    .lad-pos {{ color: var(--red); border-color: #d99b94; background: #fff6f5; }}
+    .lad-n {{ font-size: 12px; font-weight: 800; color: var(--muted); }}
+    .lad-v {{ font-size: 17px; font-weight: 900; line-height: 1.15; }}
+    .lad-pos {{ color: var(--red); border-color: #d68e86; background: #fff5f4; }}
     .lad-zero {{ color: var(--muted); }}
-    .lad-neg {{ color: var(--blue); border-color: #93b5dc; background: #f2f7fd; }}
+    .lad-neg {{ color: var(--blue); border-color: #84aad6; background: #f0f6fd; }}
 
     /* ==================== PAGE 3: PHYSICAL 3-ZONE MOUNTAIN BATTLE BOARD ==================== */
     .battle-board-sheet {{
-      background-image: url("assets/rulebook/battle_board_terrain.png?v=3.0");
+      background-image: url("assets/rulebook/battle_board_terrain.png?v=4.8");
       background-size: cover;
       background-position: center;
       padding: 12px 14px 10px;
@@ -369,18 +379,18 @@ HTML_CONTENT = f"""<!doctype html>
     }}
     .bb-top-tracks {{
       display: grid;
-      grid-template-columns: 1.15fr 1.25fr 1.05fr;
+      grid-template-columns: 1.08fr 1.38fr 1.04fr;
       gap: 8px;
       margin-bottom: 8px;
     }}
     .bb-track-box {{
-      background: rgba(255, 252, 245, 0.94);
+      background: rgba(255, 253, 247, 0.95);
       border: 1.8px solid var(--brass);
       border-radius: 8px;
       padding: 5px 8px;
     }}
     .bb-track-lbl {{
-      font-size: 11.4px;
+      font-size: 12.6px;
       font-weight: 800;
       color: var(--dark);
       margin-bottom: 4px;
@@ -401,27 +411,27 @@ HTML_CONTENT = f"""<!doctype html>
       padding: 4px 3px;
     }}
     .r-pill.r2 {{ border-color: var(--red); background: #fff2f0; }}
-    .r-pill b {{ font-size: 12.2px; display: block; color: var(--dark); }}
-    .r-pill span {{ font-size: 9.8px; color: var(--muted); display: block; line-height: 1.2; }}
+    .r-pill b {{ font-size: 13.5px; display: block; color: var(--dark); }}
+    .r-pill span {{ font-size: 11.8px; color: var(--muted); display: block; line-height: 1.24; font-weight: 600; }}
 
     .phase-pills {{
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 3px;
-      font-size: 10.6px;
+      font-size: 12px;
       font-weight: 800;
     }}
     .ph-step {{
       flex: 1;
       text-align: center;
-      background: #2f2115;
-      color: #fce5b4;
+      background: #2c1e12;
+      color: #ffebc0;
       border-radius: 5px;
       padding: 5px 3px;
-      line-height: 1.25;
+      line-height: 1.28;
     }}
-    .ph-arr {{ color: var(--brass); font-weight: 900; font-size: 12px; }}
+    .ph-arr {{ color: var(--brass); font-weight: 900; font-size: 13px; }}
 
     .crit-tracks {{
       display: flex;
@@ -430,21 +440,21 @@ HTML_CONTENT = f"""<!doctype html>
     }}
     .crit-row {{
       display: grid;
-      grid-template-columns: 76px repeat(4, 1fr);
+      grid-template-columns: 86px repeat(4, 1fr);
       gap: 3px;
       align-items: center;
     }}
-    .crit-lbl {{ font-size: 10.8px; font-weight: 800; }}
+    .crit-lbl {{ font-size: 12px; font-weight: 800; white-space: nowrap; }}
     .crit-lbl.red {{ color: var(--red); }}
     .crit-lbl.blue {{ color: var(--blue); }}
     .crit-cell {{
-      border: 1.5px solid #bfa781;
+      border: 1.5px solid #b59a70;
       border-radius: 5px;
       text-align: center;
-      font-weight: 800;
-      font-size: 11.5px;
+      font-weight: 900;
+      font-size: 13px;
       padding: 2px 0;
-      background: #fffdf8;
+      background: #ffffff;
     }}
 
     /* Three Physical Battle Zones */
@@ -457,7 +467,7 @@ HTML_CONTENT = f"""<!doctype html>
     .bb-zone {{
       border-radius: 10px;
       border: 2.5px solid var(--brass);
-      background: rgba(255, 252, 245, 0.88);
+      background: rgba(255, 253, 247, 0.9);
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -473,11 +483,11 @@ HTML_CONTENT = f"""<!doctype html>
       justify-content: space-between;
       align-items: baseline;
     }}
-    .bb-zone.z0 .bb-zone-hdr {{ background: linear-gradient(90deg, #1a4275, #2b61a6); }}
-    .bb-zone.z1 .bb-zone-hdr {{ background: linear-gradient(90deg, #8c550c, #b9771d); }}
-    .bb-zone.z2 .bb-zone-hdr {{ background: linear-gradient(90deg, #8d1c16, #ba2d25); }}
-    .bb-zone-hdr b {{ font-size: 15.5px; letter-spacing: 1px; }}
-    .bb-zone-hdr span {{ font-size: 11.2px; opacity: 0.94; font-weight: 700; }}
+    .bb-zone.z0 .bb-zone-hdr {{ background: linear-gradient(90deg, #173d6e, #285d9f); }}
+    .bb-zone.z1 .bb-zone-hdr {{ background: linear-gradient(90deg, #875009, #b5731a); }}
+    .bb-zone.z2 .bb-zone-hdr {{ background: linear-gradient(90deg, #891914, #b62921); }}
+    .bb-zone-hdr b {{ font-size: 17px; letter-spacing: 0.8px; }}
+    .bb-zone-hdr span {{ font-size: 12.4px; opacity: 0.96; font-weight: 700; }}
 
     .bb-side-box {{
       flex: 1;
@@ -485,20 +495,20 @@ HTML_CONTENT = f"""<!doctype html>
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      min-height: 154px;
+      min-height: 158px;
     }}
     .bb-side-box.red-side {{
-      background: rgba(253, 238, 236, 0.72);
-      border-bottom: 2px dashed #b9996b;
+      background: rgba(253, 238, 236, 0.76);
+      border-bottom: 2px dashed #b08d5d;
     }}
     .bb-side-box.blue-side {{
-      background: rgba(235, 244, 253, 0.72);
+      background: rgba(235, 244, 253, 0.76);
     }}
     .bb-side-top {{
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 800;
     }}
     .bb-side-box.red-side .bb-side-top {{ color: var(--red); }}
@@ -513,21 +523,22 @@ HTML_CONTENT = f"""<!doctype html>
       flex: 1;
     }}
     .ech-slot {{
-      border: 1.8px dashed rgba(96, 74, 48, 0.55);
+      border: 1.8px dashed rgba(90, 68, 42, 0.62);
       border-radius: 8px;
-      background: rgba(255, 253, 248, 0.78);
-      min-height: 82px;
-      padding: 4px 6px;
+      background: rgba(255, 254, 250, 0.84);
+      min-height: 86px;
+      padding: 5px 6px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
     }}
     .ech-slot-lbl {{
-      font-size: 10.2px;
+      font-size: 12px;
       font-weight: 800;
-      color: #6b5844;
+      color: #4a3a2a;
       display: flex;
       justify-content: space-between;
+      gap: 2px;
     }}
     .ech-cube-guides {{
       display: flex;
@@ -540,29 +551,31 @@ HTML_CONTENT = f"""<!doctype html>
       width: 24px;
       height: 24px;
       border-radius: 4px;
-      border: 1.5px dotted rgba(90, 72, 52, 0.55);
-      background: rgba(255, 255, 255, 0.55);
+      border: 1.5px dotted rgba(84, 65, 45, 0.62);
+      background: rgba(255, 255, 255, 0.62);
     }}
     .ech-slot-foot {{
-      font-size: 9.6px;
+      font-size: 11.8px;
       color: var(--muted);
       text-align: center;
+      font-weight: 600;
+      line-height: 1.28;
     }}
     .bb-side-note {{
-      font-size: 10.6px;
-      line-height: 1.32;
+      font-size: 12.2px;
+      line-height: 1.38;
       color: var(--ink);
       font-weight: 600;
-      background: rgba(255, 252, 245, 0.85);
+      background: rgba(255, 253, 247, 0.9);
       border-radius: 5px;
-      padding: 3.5px 6px;
-      border: 1px solid rgba(182, 146, 86, 0.45);
+      padding: 4px 7px;
+      border: 1px solid rgba(175, 138, 76, 0.52);
     }}
 
     .bb-bottom-bar {{
       margin-top: 8px;
-      background: rgba(44, 31, 20, 0.95);
-      color: #fce5b4;
+      background: rgba(40, 27, 16, 0.96);
+      color: #ffebc0;
       border: 2px solid var(--brass);
       border-radius: 8px;
       padding: 6px 12px;
@@ -570,8 +583,9 @@ HTML_CONTENT = f"""<!doctype html>
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      font-size: 11.4px;
+      font-size: 12.6px;
       font-weight: 700;
+      line-height: 1.38;
     }}
     .scale-ruler {{
       display: flex;
@@ -583,32 +597,32 @@ HTML_CONTENT = f"""<!doctype html>
     .ruler-bar {{
       width: 30mm;
       height: 8px;
-      background: repeating-linear-gradient(90deg, #fce5b4 0, #fce5b4 5mm, #9f221c 5mm, #9f221c 10mm);
-      border: 1px solid #fce5b4;
+      background: repeating-linear-gradient(90deg, #ffebc0 0, #ffebc0 5mm, #9f221c 5mm, #9f221c 10mm);
+      border: 1px solid #ffebc0;
     }}
 
     /* 3x3 Range Matrix on Page 4 */
     table.rmat {{
       width: 100%;
       border-collapse: collapse;
-      font-size: 11.4px;
+      font-size: 12.6px;
       text-align: center;
     }}
     table.rmat th {{
-      background: #3a291a;
-      color: #fce5b4;
-      padding: 4.5px 5px;
-      border: 1px solid #5c432c;
+      background: #332315;
+      color: #ffebc0;
+      padding: 5px 5px;
+      border: 1px solid #563e28;
     }}
     table.rmat td {{
       padding: 5px 4px;
-      border: 1px solid #d5c2a0;
-      line-height: 1.35;
+      border: 1px solid #cbb692;
+      line-height: 1.4;
     }}
-    .rm-ext {{ background: #edf4fc; }}
-    .rm-lng {{ background: #f6f8ec; }}
-    .rm-sht {{ background: #fff9eb; }}
-    .rm-pbk {{ background: #fcede9; }}
+    .rm-ext {{ background: #e8f2fc; }}
+    .rm-lng {{ background: #f3f6e6; }}
+    .rm-sht {{ background: #fff7e3; }}
+    .rm-pbk {{ background: #fce6e2; }}
 
     @media screen and (max-width: 900px) {{
       .grid-2, .grid-2-eq, .grid-battle-back, .bb-top-tracks, .bb-zones {{
@@ -619,13 +633,13 @@ HTML_CONTENT = f"""<!doctype html>
     /* ================= LANDSCAPE A4 PRINT PRODUCTION STYLESHEET (4 EXACT PAGES) ================= */
     @page {{
       size: A4 landscape;
-      margin: 7mm 7.5mm 7.5mm 7.5mm;
+      margin: 5.5mm 6mm 6mm 6mm;
     }}
     @media print {{
       body {{
         background: #ffffff;
-        font-size: 9pt;
-        line-height: 1.35;
+        font-size: 9.5pt;
+        line-height: 1.34;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }}
@@ -637,12 +651,12 @@ HTML_CONTENT = f"""<!doctype html>
         gap: 0;
       }}
       .sheet {{
-        width: 282mm;
-        height: 195mm;
+        width: 285mm;
+        height: 198mm;
         box-shadow: none;
-        border-radius: 6px;
-        border-width: 2px;
-        padding: 3mm 4mm 2.8mm;
+        border-radius: 5px;
+        border-width: 1.8px;
+        padding: 2.2mm 3mm 2mm;
         break-after: page;
         page-break-after: always;
         overflow: hidden;
@@ -651,68 +665,82 @@ HTML_CONTENT = f"""<!doctype html>
         break-after: auto;
         page-break-after: auto;
       }}
-      .sheet-hdr {{ padding: 4px 10px; margin-bottom: 5.5px; }}
-      .sheet-hdr h1 {{ font-size: 12pt; white-space: nowrap; }}
-      .sheet-hdr .sh-sub {{ font-size: 8.2pt; }}
-      #p1 .grid-2 {{ grid-template-columns: 1.08fr 0.92fr !important; gap: 6px; }}
-      #p2 .grid-2 {{ grid-template-columns: 0.95fr 1.05fr !important; gap: 6px; }}
-      #p1 .col-stack, #p2 .col-stack {{ gap: 4px; }}
-      #p1 .card, #p2 .card {{ padding: 4px 6px 4.5px; }}
-      #p1 .card-title, #p2 .card-title {{ font-size: 9.2pt; margin-bottom: 2.5px; padding-bottom: 1.5px; }}
-      #p1 table.ptbl {{ font-size: 7.45pt; line-height: 1.22; }}
-      #p1 table.ptbl th {{ padding: 2px 3.5px; }}
-      #p1 table.ptbl td {{ padding: 1.6px 3.5px; }}
-      #p1 .note-strip {{ padding: 2.2px 5px; font-size: 7.3pt; margin-top: 2.5px; line-height: 1.22; }}
-      #p2 table.ptbl {{ font-size: 7.6pt; line-height: 1.24; }}
-      #p2 table.ptbl th {{ padding: 2.2px 3.8px; }}
-      #p2 table.ptbl td {{ padding: 1.8px 3.8px; }}
-      #p2 .note-strip {{ padding: 2.4px 5px; font-size: 7.45pt; line-height: 1.24; }}
-      .grid-2 {{ grid-template-columns: 1.08fr 0.92fr !important; gap: 6.5px; }}
-      .grid-2-eq {{ grid-template-columns: 1fr 1fr !important; gap: 6.5px; }}
-      .grid-battle-back {{ grid-template-columns: 1.04fr 0.96fr !important; gap: 6.5px; }}
-      .bb-top-tracks {{ grid-template-columns: 1.12fr 1.30fr 1.04fr !important; gap: 6px; margin-bottom: 5px; }}
-      .bb-zones {{ grid-template-columns: repeat(3, 1fr) !important; gap: 6.5px; }}
-      .col-stack {{ gap: 5px; }}
-      .card {{ padding: 4.5px 6.5px 5px; }}
-      .card-title {{ font-size: 9.6pt; margin-bottom: 3px; padding-bottom: 2px; }}
-      .card-title .ct-tag {{ font-size: 7.8pt; }}
-      table.ptbl {{ font-size: 7.95pt; line-height: 1.29; }}
-      table.ptbl th {{ padding: 2.6px 4px; }}
-      table.ptbl td {{ padding: 2.3px 4px; }}
-      .badge {{ font-size: 7.3pt; padding: 0.5px 4.5px; }}
-      .note-strip {{ padding: 2.8px 5.5px; font-size: 7.8pt; margin-top: 3px; line-height: 1.29; }}
-      .lad-n {{ font-size: 7.3pt; }}
-      .lad-v {{ font-size: 10pt; }}
-      .die-chip {{ width: 13.5px; height: 13.5px; line-height: 13.5px; font-size: 8pt; }}
-      .ico-sm {{ width: 13.5px; height: 13.5px; vertical-align: -2.5px; }}
+      .sheet-hdr {{ padding: 3px 9px; margin-bottom: 4px; border-left-width: 5px; }}
+      .sheet-hdr h1 {{ font-size: 12.8pt; white-space: nowrap; letter-spacing: 0.4px; }}
+      .sheet-hdr .sh-sub {{ font-size: 8.6pt; }}
+
+      #p1 .grid-2 {{ grid-template-columns: 1.09fr 0.91fr !important; gap: 5.5px; }}
+      #p2 .grid-2 {{ grid-template-columns: 0.96fr 1.04fr !important; gap: 5.5px; }}
+      #p1 .col-stack {{ gap: 4px; }}
+      #p2 .col-stack {{ gap: 3.2px; }}
+      #p1 .card {{ padding: 3.5px 5.5px 4px; border-top-width: 3px; }}
+      #p2 .card {{ padding: 3px 5px 3.5px; border-top-width: 3px; }}
+      #p1 .card-title {{ font-size: 10pt; margin-bottom: 2.2px; padding-bottom: 1.6px; }}
+      #p2 .card-title {{ font-size: 9.8pt; margin-bottom: 2px; padding-bottom: 1.5px; }}
+      #p1 table.ptbl {{ font-size: 8.5pt; line-height: 1.27; }}
+      #p1 table.ptbl th {{ padding: 2px 3.2px; }}
+      #p1 table.ptbl td {{ padding: 1.7px 3.2px; }}
+      #p1 .note-strip {{ padding: 2.5px 5px; font-size: 8.45pt; margin-top: 2.8px; line-height: 1.27; }}
+      #p1 .rule-bullets {{ font-size: 8.55pt; line-height: 1.3; }}
+
+      #p2 table.ptbl {{ font-size: 8.45pt; line-height: 1.24; }}
+      #p2 table.ptbl th {{ padding: 1.9px 3.4px; }}
+      #p2 table.ptbl td {{ padding: 1.5px 3.4px; }}
+      #p2 .note-strip {{ padding: 2.1px 5px; font-size: 8.4pt; line-height: 1.24; }}
+
+      .grid-2 {{ grid-template-columns: 1.04fr 0.96fr !important; gap: 5.5px; }}
+      .grid-2-eq {{ grid-template-columns: 1fr 1fr !important; gap: 5.5px; }}
+      .grid-battle-back {{ grid-template-columns: 1.01fr 0.99fr !important; gap: 5.5px; }}
+      .bb-top-tracks {{ grid-template-columns: 1.12fr 1.44fr 0.94fr !important; gap: 5.5px; margin-bottom: 4.5px; }}
+      .bb-zones {{ grid-template-columns: repeat(3, 1fr) !important; gap: 6px; }}
+      .col-stack {{ gap: 4.2px; }}
+      .card {{ padding: 3.8px 5.8px 4.2px; border-top-width: 3px; }}
+      .card-title {{ font-size: 10.2pt; margin-bottom: 2.2px; padding-bottom: 1.6px; }}
+      .card-title .ct-tag {{ font-size: 8.35pt; }}
+      table.ptbl {{ font-size: 8.7pt; line-height: 1.28; }}
+      table.ptbl th {{ padding: 2.2px 3.6px; }}
+      table.ptbl td {{ padding: 1.9px 3.6px; }}
+      .badge {{ font-size: 8.2pt; padding: 0.4px 4px; }}
+      .note-strip {{ padding: 2.4px 5.2px; font-size: 8.5pt; margin-top: 2.8px; line-height: 1.27; }}
+      .p4-bullets {{ font-size: 8.6pt; line-height: 1.28; }}
+      .ladder-row {{ gap: 3.5px; margin-bottom: 4px; }}
+      .lad-cell {{ padding: 2px 1.5px; }}
+      .lad-n {{ font-size: 8.3pt; }}
+      .lad-v {{ font-size: 11.5pt; }}
+      .die-chip {{ width: 14.5px; height: 14.5px; line-height: 14.5px; font-size: 8.5pt; }}
+      .ico-sm {{ width: 14.5px; height: 14.5px; vertical-align: -2.6px; }}
 
       /* Page 3 Battle Board exact A4 fill */
-      .battle-board-sheet {{ padding: 3mm 4mm 2.8mm; }}
-      .bb-track-box {{ padding: 3.5px 6px; }}
-      .bb-track-lbl {{ font-size: 8pt; margin-bottom: 2.5px; }}
-      .r-pill {{ padding: 2.5px 2px; }}
-      .r-pill b {{ font-size: 8.6pt; }}
-      .r-pill span {{ font-size: 6.9pt; }}
-      .ph-step {{ font-size: 7.4pt; padding: 3px 2px; }}
-      .crit-row {{ grid-template-columns: 64px repeat(4, 1fr); }}
-      .crit-lbl {{ font-size: 7.6pt; white-space: nowrap; }}
-      .crit-cell {{ font-size: 8.2pt; padding: 1.5px 0; }}
-      .bb-zone-hdr {{ padding: 4px 8px; }}
-      .bb-zone-hdr b {{ font-size: 10.8pt; }}
-      .bb-zone-hdr span {{ font-size: 7.8pt; }}
-      .bb-side-box {{ padding: 4.5px 6.5px; min-height: 0; }}
-      .bb-side-top {{ font-size: 8.4pt; }}
-      .ech-slots {{ gap: 5px; margin: 3.5px 0; }}
-      .ech-slot {{ min-height: 36mm; padding: 3px 5px; }}
-      .ech-slot-lbl {{ font-size: 7.3pt; }}
+      .battle-board-sheet {{ padding: 2.2mm 3mm 2mm; }}
+      .battle-board-sheet .sheet-hdr {{ margin-bottom: 4px !important; }}
+      .bb-track-box {{ padding: 3px 5.5px; }}
+      .bb-track-lbl {{ font-size: 8.8pt; margin-bottom: 2.5px; }}
+      .r-pill {{ padding: 2px 2px; }}
+      .r-pill b {{ font-size: 9.5pt; }}
+      .r-pill span {{ font-size: 8.2pt; line-height: 1.18; }}
+      .phase-pills {{ font-size: 8.4pt; }}
+      .ph-step {{ font-size: 8.4pt; padding: 2.8px 2px; line-height: 1.22; }}
+      .ph-arr {{ font-size: 9.5pt; }}
+      .crit-row {{ grid-template-columns: 74px repeat(4, 1fr); }}
+      .crit-lbl {{ font-size: 8.5pt; white-space: nowrap; }}
+      .crit-cell {{ font-size: 9.2pt; padding: 1.5px 0; }}
+      .bb-zone-hdr {{ padding: 3.5px 7px; }}
+      .bb-zone-hdr b {{ font-size: 12pt; }}
+      .bb-zone-hdr span {{ font-size: 8.8pt; }}
+      .bb-side-box {{ padding: 4px 6px; min-height: 0; }}
+      .bb-side-top {{ font-size: 9pt; }}
+      .ech-slots {{ gap: 4.5px; margin: 3px 0; }}
+      .ech-slot {{ min-height: 36mm; padding: 3px 4px; }}
+      .ech-slot-lbl {{ font-size: 8.3pt; }}
       .cube-guide {{ width: 9mm; height: 9mm; }}
-      .ech-slot-foot {{ font-size: 6.8pt; }}
-      .bb-side-note {{ font-size: 7.5pt; padding: 2.5px 5px; line-height: 1.28; }}
-      .bb-bottom-bar {{ margin-top: 5px; padding: 4px 9px; font-size: 8pt; }}
+      .ech-slot-foot {{ font-size: 8.2pt; line-height: 1.2; }}
+      .bb-side-note {{ font-size: 8.45pt; padding: 2.5px 5px; line-height: 1.25; }}
+      .bb-bottom-bar {{ margin-top: 4.5px; padding: 3.8px 9px; font-size: 8.6pt; line-height: 1.28; }}
 
       /* Page 4 Battle Tables */
-      table.rmat {{ font-size: 7.8pt; }}
-      table.rmat th, table.rmat td {{ padding: 2.8px 3px; }}
+      table.rmat {{ font-size: 8.45pt; line-height: 1.25; }}
+      table.rmat th {{ padding: 2.4px 3px; }}
+      table.rmat td {{ padding: 2.4px 3px; }}
     }}
   </style>
 </head>
@@ -721,13 +749,13 @@ HTML_CONTENT = f"""<!doctype html>
   <!-- 網站置頂導覽列（列印自動隱藏） -->
   <header class="web-topbar">
     <div class="web-brand">
-      <img src="assets/icon-192.png?v=1.0" alt="赤水情報戰" />
+      <img src="assets/icon-192.png?v=4.8" alt="赤水情報戰" />
       <span>《赤水情報戰》玩家幫助卡與實體三區山地野戰戰鬥圖（橫式四頁）</span>
     </div>
     <div class="web-actions">
       <a class="nav-btn primary" href="{PDF_DL_HREF}" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf">⬇ 下載玩家幫助卡與戰鬥圖（橫式可列印）</a>
-      <a class="nav-btn" href="rulebook.html?v=4.7">📚 完整正式規則書</a>
-      <a class="nav-btn" href="scenario_book.html?v=4.7">📜 劇本書＆將領圖鑑</a>
+      <a class="nav-btn" href="rulebook.html?v=4.8">📚 完整正式規則書</a>
+      <a class="nav-btn" href="scenario_book.html?v=4.8">📜 劇本書＆將領圖鑑</a>
       <a class="nav-btn brass" href="index.html">⚔ 返回線上戰場遊玩</a>
     </div>
   </header>
@@ -755,18 +783,18 @@ HTML_CONTENT = f"""<!doctype html>
             <div class="card-title"><span>表一｜九大核心行動與主動權結尾總表</span><span class="ct-tag">握有【主動權】者任選連打</span></div>
             <table class="ptbl">
               <thead>
-                <tr><th style="width:17%;">行動編號名稱</th><th style="width:8%;text-align:center;">亮牌？</th><th style="width:51%;">核心執行規則摘要</th><th style="width:24%;">主動權結尾</th></tr>
+                <tr><th style="width:15%;">行動編號名稱</th><th style="width:7.5%;text-align:center;white-space:nowrap;">亮牌？</th><th style="width:55%;">核心執行規則摘要</th><th style="width:22.5%;">主動權結尾</th></tr>
               </thead>
               <tbody>
                 <tr><td><b>1. 隱匿佈霧</b></td><td style="text-align:center;">蓋回</td><td>將暴露真身（含同格同色暴露友軍）蓋回問號並<b>嚴格只投放本隊儲備空白</b>洗混（紅於機場蓋牌即復飛）</td><td><span class="badge b-keep">保留主動權</span></td></tr>
                 <tr><td><b>2. 行軍移動</b></td><td style="text-align:center;">分流</td><td>① 宣告編隊（限未暴露隊作問號傘）② <b>正反嚴禁混動</b>（同格不必全選）③ 同格啟動成疊同走／異格獨立走；進敵格不翻牌</td><td><span class="badge b-hand">移交主動權</span></td></tr>
                 <tr><td><b>3. 整編／會合</b></td><td style="text-align:center;"><b>是</b>*</td><td>含拆分、合併、奪船、扎西、斷橋、搶修、浮橋、碉堡、擴紅與增援共 10 項（*僅增援免亮牌，詳背面表七）</td><td><span class="badge b-vfori">分合爭權</span> <span class="badge b-si">工程奪權</span><br/><span class="badge b-hand">檢定失敗交權</span></td></tr>
-                <tr><td><b>4. 偵查掃雷</b></td><td style="text-align:center;">否</td><td>對同格敵問號或全圖任何已掛【情報】敵問號，依《表一》擲兩骰掃雷（≥9 翻牌，雙六必中）</td><td><span class="badge b-keep">11+真身保權</span> <span class="badge b-vfori">翻空/9~10爭權</span><br/><span class="badge b-si">≤8 對手奪權</span></td></tr>
+                <tr><td><b>4. 偵查掃雷</b></td><td style="text-align:center;">否</td><td>對同格敵問號或全圖任何已掛【情報】敵問號，依《表一》擲兩骰掃雷（≥9 翻牌，雙六必中）</td><td><span class="badge b-keep">11+真身保權</span> <span class="badge b-si">≤8奪權</span><br/><span class="badge b-vfori">翻空／9~10爭權</span></td></tr>
                 <tr><td><b>5. 圍殲交戰</b></td><td style="text-align:center;"><b>是</b></td><td>限雙方皆為已暴露真身同格（紅強攻機場守軍自動亮牌），上<b>三區山地戰鬥圖</b>激戰最多 3 輪（山霧 2 輪）</td><td><span class="badge b-vfori">雙方爭權</span></td></tr>
                 <tr><td><b>6. 空偵／空襲</b></td><td style="text-align:center;">否</td><td>國軍專屬・運作中五機場 3 格非山霧格：<b>6-1《表二》高空偵照</b> 或 <b>6-2 空襲轟炸暴露紅軍</b></td><td>空偵同上<br/>空襲 <span class="badge b-si">紅方奪權</span></td></tr>
-                <tr><td><b>7. 斥候／滲透／伏擊</b></td><td style="text-align:center;">否</td><td><b>7-1</b> 2 格內佈哨移防（上限 4）；<b>表三</b>黑游擊／白保安同格滲透（無視山霧＋1）；<b>7-2</b> 黑游擊暗中伏擊</td><td><span class="badge b-keep">空地佈哨保權</span> <span class="badge b-si">踩敵奪權</span><br/><span class="badge b-vfori">伏擊爭權</span></td></tr>
+                <tr><td><b>7. 斥候／滲透／伏擊</b></td><td style="text-align:center;">否</td><td><b>7-1</b> 2 格內佈哨移防（上限 4）；<b>表三</b>黑游擊／白保安同格滲透（無視山霧＋1）；<b>7-2</b> 黑游擊暗中伏擊</td><td><span class="badge b-keep">空地佈哨保權</span><br/><span class="badge b-si">踩敵奪權</span> <span class="badge b-vfori">伏擊爭權</span></td></tr>
                 <tr><td><b>8. 亮牌宣告</b></td><td style="text-align:center;"><b>是</b></td><td>於劇本目標格主動亮出真身，達成指定抵達、重兵集結或控制要點勝利條件（主動亮牌不贈敵破霧勝利）</td><td><span class="badge b-si">對手奪權</span></td></tr>
-                <tr><td><b>9. 主動翻牌</b></td><td style="text-align:center;">掀 1 枚</td><td>公開翻開地圖任 1 枚己方問號：<b>真身</b>明牌留格；<b>空白</b>示牌驗明撤離並自由歸入任一支未滿額同色存活隊儲備</td><td><span class="badge b-keep">保留主動權（免檢定）</span></td></tr>
+                <tr><td><b>9. 主動翻牌</b></td><td style="text-align:center;white-space:nowrap;">掀1枚</td><td>公開翻開地圖任 1 枚己方問號：<b>真身</b>明牌留格；<b>空白</b>示牌驗明撤離並自由歸入任一支未滿額同色存活隊儲備</td><td><span class="badge b-keep">保留主動權（免檢定）</span></td></tr>
               </tbody>
             </table>
           </div>
@@ -775,7 +803,7 @@ HTML_CONTENT = f"""<!doctype html>
             <div class="card-title"><span>表二｜非輪流【主動權】四種結尾、失敗計數與迴避機動</span><span class="ct-tag">{mk('initiative.png')} {mk('tally.png')} {mk('evasive.png')}</span></div>
             <table class="ptbl">
               <thead>
-                <tr><th style="width:20%;">結尾機制</th><th style="width:48%;">擲骰算式與判定結果</th><th style="width:32%;">失敗計數與迴避變化</th></tr>
+                <tr><th style="width:16.5%;">結尾機制</th><th style="width:49.5%;">擲骰算式與判定結果</th><th style="width:34%;">失敗計數與迴避變化</th></tr>
               </thead>
               <tbody>
                 <tr><td><span class="badge b-keep">保留主動權</span><br/>（保權 100%）</td><td>免擲骰，原主動方直接繼續執行下一個行動。</td><td>皆無變動。</td></tr>
@@ -796,7 +824,7 @@ HTML_CONTENT = f"""<!doctype html>
             <div class="card-title"><span>表三｜四色雙面算子編制上限與問號配額表</span><span class="ct-tag">單方總限 8 支 · 異色絕不互通</span></div>
             <table class="ptbl">
               <thead>
-                <tr><th>顏色與部隊（上限）</th><th style="text-align:center;">每塊人數</th><th style="text-align:center;">塊數上限</th><th>問號總額度（含真身 1）</th><th>本隊空白儲備上限</th></tr>
+                <tr><th style="width:27%;">顏色與部隊（上限）</th><th style="width:12%;text-align:center;white-space:nowrap;">每塊人數</th><th style="width:12%;text-align:center;white-space:nowrap;">塊數上限</th><th style="width:31%;">問號總額度（含真身 1）</th><th style="width:18%;">本隊空白儲備</th></tr>
               </thead>
               <tbody>
                 <tr><td><b>🔴 紅軍正規</b>（限 5 支）</td><td style="text-align:center;">1,000</td><td style="text-align:center;">12</td><td>11+塊 <b>1</b>｜6~10塊 <b>2</b>｜≤5塊 <b>3</b></td><td>0 ／ 1 ／ 2 枚</td></tr>
@@ -808,8 +836,8 @@ HTML_CONTENT = f"""<!doctype html>
           </div>
 
           <div class="card green-top">
-            <div class="card-title"><span>表四｜三檔位基礎移動力（對齊問號檔位）＋ 地形與江河耗費表</span><span class="ct-tag">依所宣告編隊之真實塊數</span></div>
-            <table class="ptbl" style="margin-bottom:6px;">
+            <div class="card-title"><span>表四｜三檔位移動力＋地形與江河耗費</span><span class="ct-tag">對齊問號 · 依真實塊數</span></div>
+            <table class="ptbl" style="margin-bottom:4px;">
               <thead>
                 <tr><th>部隊色系</th><th style="text-align:center;">1～5 塊</th><th style="text-align:center;">6～10 塊</th><th style="text-align:center;">11 塊以上</th><th>特殊修正</th></tr>
               </thead>
@@ -821,7 +849,7 @@ HTML_CONTENT = f"""<!doctype html>
             </table>
             <table class="ptbl">
               <thead>
-                <tr><th style="width:38%;">地形或跨河類別</th><th style="width:16%;text-align:center;">無公路</th><th style="width:16%;text-align:center;">沿公路</th><th style="width:30%;">黑游擊／白保安＆特規</th></tr>
+                <tr><th style="width:43%;">地形或跨河類別</th><th style="width:12%;text-align:center;">無公路</th><th style="width:12%;text-align:center;">沿公路</th><th style="width:33%;">黑游擊／白保安＆特規</th></tr>
               </thead>
               <tbody>
                 <tr><td><b>同高程平地（0～3 級非山峰）</b></td><td style="text-align:center;"><b>1 點</b></td><td style="text-align:center;"><b>0.5 點</b></td><td>無路 1 ／ 沿路 <b>0.5 點</b></td></tr>
@@ -837,7 +865,7 @@ HTML_CONTENT = f"""<!doctype html>
 
           <div class="card">
             <div class="card-title"><span>迷霧鐵律與真身單獨進駐自動效應速查</span><span class="ct-tag">不翻牌 · 全揭清場 · 清除效應</span></div>
-            <div style="font-size:7.6pt;line-height:1.28;">
+            <div class="rule-bullets">
               • <b>主動暴露唯三時機</b>：① 滿足勝利條件、② 戰鬥、③ 整編工程（行軍進敵格<b>絕不自動翻牌</b>；路過敵偵察兵或民團格自動掛 {mk('intel.png')} 情報）。<br/>
               • <b>同色全揭清場</b>：單隊暴露絕不收空白；唯該色<b>全部存活真身同時暴露</b>才清光該色空白填回各隊儲備（<b>異色絕不受波及</b>；破霧劇本由敵促成全揭即勝！）。<br/>
               • <b>真身單獨進駐（格內無敵明牌真身）</b>：① 驅逐敵偵察兵回預備區；② 藍真身焚毀相鄰紅浮橋；③ 紅真身平毀碉堡、肅清民團，守軍清空時接管並癱瘓機場停飛（不額外計分）。
@@ -870,7 +898,7 @@ HTML_CONTENT = f"""<!doctype html>
             </div>
             <table class="ptbl" style="margin-bottom:5px;">
               <thead>
-                <tr><th style="width:23%;">偵查表別</th><th style="width:34%;">合法發動條件</th><th style="width:43%;">共通 ＋ 專屬加減修正</th></tr>
+                <tr><th style="width:23.5%;">偵查表別</th><th style="width:29.5%;">合法發動條件</th><th style="width:47%;">共通 ＋ 專屬加減修正</th></tr>
               </thead>
               <tbody>
                 <tr><td><b>表一：實兵／情報</b><br/>（行動 4）</td><td>同格敵問號，<b>或</b>全圖任何已掛【情報】敵問號</td><td><b>共通</b>：上列敵問號(＋3~−3) ＋ 同格己算子/真身<b>各＋1</b> ＋ 情報<b>＋2</b> ＋ 己偵察兵<b>＋1</b> ＋ 本省被動<b>＋1</b>／特技<b>＋2</b>／敵奇謀<b>−2</b>。<br/><b>專屬</b>：藍機場 3 格非霧空援 <b>＋1</b>；山霧格 <b>−1</b>。</td></tr>
@@ -880,7 +908,7 @@ HTML_CONTENT = f"""<!doctype html>
             </table>
             <table class="ptbl">
               <thead>
-                <tr><th style="width:16%;">修正總和</th><th style="width:17%;">結果等級</th><th style="width:43%;">盤面結算（自然 {die(6,'red')}{die(6,'blue')} 保底 11 必中；省外軍閥 {die(1,'red')}{die(1,'blue')} 視同 2 撲空！）</th><th style="width:24%;">主動權結尾</th></tr>
+                <tr><th style="width:14%;">修正總和</th><th style="width:15%;">結果等級</th><th style="width:47%;">盤面結算（自然 {die(6,'red')}{die(6,'blue')} 保底 11 必中；省外軍閥 {die(1,'red')}{die(1,'blue')} 視同 2 撲空！）</th><th style="width:24%;">主動權結尾</th></tr>
               </thead>
               <tbody>
                 <tr><td><b>11 以上</b></td><td><b>精準識破</b></td><td>翻開：<b>真身</b>暴露並查全揭清場；<b>空白</b>撤除由持有方自由歸隊儲備</td><td>真身 <span class="badge b-keep">保權</span><br/>空白 <span class="badge b-vfori">改爭權！</span></td></tr>
@@ -924,7 +952,7 @@ HTML_CONTENT = f"""<!doctype html>
             <div class="card-title"><span>表七｜【3. 整編／會合】全 10 項與【8. 亮牌宣告】門檻速查</span><span class="ct-tag">{mk('boats.png')} {mk('broken_bridge.png')} {mk('pontoon.png')} {mk('fort.png')} {mk('recruited_town.png')} {mk('zhaxi.png')}</span></div>
             <table class="ptbl">
               <thead>
-                <tr><th style="width:24%;">項目（除增援皆亮牌）</th><th style="width:52%;">條件、擲骰修正與效果</th><th style="width:24%;">結尾</th></tr>
+                <tr><th style="width:27%;">項目（除增援皆亮牌）</th><th style="width:53%;">條件、擲骰修正與效果</th><th style="width:20%;">結尾</th></tr>
               </thead>
               <tbody>
                 <tr><td><b>3-1 拆分 ／ 3-2 合併</b></td><td><b>拆</b>：≥2 塊、總隊＜8、該色未滿編、非保安團；自由拆 1~（塊−1），新隊滿額儲備。<b>合</b>：同格同色皆亮牌自由撥塊，歸零撤編移將領。</td><td><span class="badge b-vfori">雙方爭權</span></td></tr>
@@ -932,7 +960,7 @@ HTML_CONTENT = f"""<!doctype html>
                 <tr><td><b>3-4 扎西整編</b>（紅）</td><td>紅軍於 1206 扎西亮牌：永久卸除全軍【大搬家輜重】恢復輕裝三檔移動力！（火燒輜重則全紅暴露換輕裝，免扣分）</td><td><span class="badge b-si">藍奪權</span></td></tr>
                 <tr><td><b>3-5 破壞橋渡</b>（上限 4）</td><td>相鄰完好橋渡、無敵真身、全圖斷橋＜4：同步焚渡船放【斷橋斷渡】全面禁行！</td><td><span class="badge b-si">對手奪權</span></td></tr>
                 <tr><td><b>3-6 工兵搶修斷橋</b></td><td>相鄰斷橋、無敵真身：兩骰（天象・適用改 6）<b>赤水河或陳賡 ≥ 6</b>／<b>六大江 ≥ 8</b> 撤除斷橋！</td><td>成 <span class="badge b-si">奪權</span><br/>敗 <span class="badge b-hand">交權</span></td></tr>
-                <tr><td><b>3-7 臨時浮橋</b>（上限 3）</td><td><b>架設</b>（紅相鄰無橋赤水河，跨改 1 點免單骰）；<b>拆除</b>（雙方相鄰浮橋）。</td><td>架 <span class="badge b-si">奪權</span> 拆 <span class="badge b-keep">保權</span></td></tr>
+                <tr><td><b>3-7 臨時浮橋</b>（上限 3）</td><td><b>架設</b>（紅相鄰無橋赤水河，跨改 1 點免單骰）；<b>拆除</b>（雙方相鄰浮橋）。</td><td>架 <span class="badge b-si">奪權</span><br/>拆 <span class="badge b-keep">保權</span></td></tr>
                 <tr><td><b>3-8 永久碉堡</b>（藍限 6）</td><td>無紅軍之城鎮／關隘築碉（野戰首輪守軍掩護 −1，純戰術防禦不額外計分）！</td><td><span class="badge b-si">紅奪權</span></td></tr>
                 <tr><td><b>3-9 城鎮擴紅／整補</b></td><td>本局未整補且無敵軍之具名城鎮，未滿編時 <b>＋1 塊</b>（每城每局限 1 次）。</td><td><span class="badge b-si">對手奪權</span></td></tr>
                 <tr><td><b>3-10 調用劇本增援</b></td><td>部隊增援擲兩骰（天象・適用改 6）：<b>≥ 7</b> 隱蔽滿額進場（免扣分）；≤6 交權可重試。指揮部事件免骰給奪權。</td><td>成 <span class="badge b-si">奪權</span><br/>敗 <span class="badge b-hand">交權</span></td></tr>
@@ -949,7 +977,7 @@ HTML_CONTENT = f"""<!doctype html>
             </div>
             <table class="ptbl">
               <thead>
-                <tr><th style="width:32%;">極簡計分與統帥斬首鐵律</th><th style="width:16%;text-align:center;">分值／結果</th><th style="width:52%;">精確判定規則（一骰兩用免多擲骰！）</th></tr>
+                <tr><th style="width:29%;">極簡計分與統帥斬首鐵律</th><th style="width:15%;text-align:center;">分值／結果</th><th style="width:56%;">精確判定規則（一骰兩用免多擲骰！）</th></tr>
               </thead>
               <tbody>
                 <tr><td><b>移除對方縱隊表木塊</b></td><td style="text-align:center;"><b>＋1 分／塊</b></td><td>僅計算自<b>敵方縱隊表</b>移除之木塊（機場城市守軍不計分；非積分型劇本依劇本專屬條件決勝）。</td></tr>
@@ -975,9 +1003,9 @@ HTML_CONTENT = f"""<!doctype html>
           <div class="bb-track-box">
             <div class="bb-track-lbl"><span>{mk('battle_round.png')} 交戰輪次軌（放標記追蹤）</span><span>山霧格第 2 輪止！</span></div>
             <div class="round-pills">
-              <div class="r-pill"><b>第 1 輪</b><span>奇襲先攻／首輪掩護</span></div>
-              <div class="r-pill r2"><b>第 2 輪 ★</b><span>暴露友軍投入遠區</span></div>
-              <div class="r-pill"><b>第 3 輪</b><span>最終輪（山霧不打）</span></div>
+              <div class="r-pill"><b>第 1 輪</b><span>奇襲先攻<br/>首輪掩護</span></div>
+              <div class="r-pill r2"><b>第 2 輪 ★</b><span>暴露友軍<br/>投入遠區</span></div>
+              <div class="r-pill"><b>第 3 輪</b><span>最終輪<br/>（山霧不打）</span></div>
             </div>
           </div>
 
@@ -1039,7 +1067,7 @@ HTML_CONTENT = f"""<!doctype html>
               <div class="ech-slot">
                 <div class="ech-slot-lbl"><span>藍第 2／馳援梯隊</span><span>最多 3 塊</span></div>
                 <div class="ech-cube-guides"><div class="cube-guide"></div><div class="cube-guide"></div><div class="cube-guide"></div></div>
-                <div class="ech-slot-foot">機場警備守軍固定駐守原區不退</div>
+                <div class="ech-slot-foot">機場警備守軍<br/>固定駐守原區不退</div>
               </div>
             </div>
             <div class="bb-side-note">🛡 <b>前衛遮蔽線</b>：藍方在近區／貼近區有存活梯隊時，紅軍禁直擊本區藍旗艦！耗迴避可先撤走本區 1 梯隊！</div>
@@ -1130,7 +1158,8 @@ HTML_CONTENT = f"""<!doctype html>
       <!-- 底邊：射程骰法速查帶 ＋ 1:1 實體校準尺 -->
       <div class="bb-bottom-bar">
         <div>
-          四段射程：<b>極遠（遠↔遠）</b>3 骰取低 2 ｜ <b>遠距（遠↔近）</b>2 骰 ｜ <b>近距（近↔近／涉貼近）</b>2 骰 ｜ <b>貼近（貼近↔貼近）</b>3 骰取高 2　◆　<b>統一門檻：9～11 打 1 塊｜12+ 打 2 塊｜雙 6 或 14+ 致命重創再 ＋1 塊＆敵脫離 −2！</b>
+          四段射程：<b>極遠（遠↔遠）</b>3 骰取低 2 ｜ <b>遠距（遠↔近）</b>2 骰 ｜ <b>近距（近↔近／涉貼近）</b>2 骰 ｜ <b>貼近（貼近↔貼近）</b>3 骰取高 2<br/>
+          ◆　<b>統一門檻：9～11 打 1 塊 ｜ 12+ 打 2 塊 ｜ 雙 6 或 14+ 致命重創再 ＋1 塊＆敵脫離 −2！</b>
         </div>
         <div class="scale-ruler">
           <span>1:1 比例尺（30 毫米）</span>
@@ -1151,7 +1180,7 @@ HTML_CONTENT = f"""<!doctype html>
         <div class="col-stack">
           <div class="card green-top">
             <div class="card-title"><span>開戰準備、奇襲先攻檢定與前衛遮蔽規則</span><span class="ct-tag">雙方明牌同格 · 最多 3 輪（山霧 2 輪）</span></div>
-            <div style="font-size:11.2px;line-height:1.38;">
+            <div class="p4-bullets">
               • <b>編梯隊與旗艦</b>：每 <b>1～3 塊</b>編 1 梯隊（例：8 塊＝3＋3＋2）。第 1 梯隊為<b>旗艦</b>（載將領戰術；覆滅自動轉移予最大存活梯隊）。<br/>
               • <b>🛡 前衛遮蔽線</b>：己方在近區／貼近區尚有存活梯隊時，敵方<b>嚴禁點名射擊</b>己方遠區旗艦！<br/>
               • <b>首輪掩護</b>：關隘 ＋1、機場城防 ＋1、國軍永久碉堡 ＋1（地形工事封頂 <b>2</b>）；周渾元／何鍵築碉首輪直設 <b>2</b>（奇襲時全數歸零！）。<br/>
@@ -1163,7 +1192,7 @@ HTML_CONTENT = f"""<!doctype html>
             <div class="card-title"><span>戰鬥表甲｜3×3 四段射程擲骰交叉速查矩陣</span><span class="ct-tag">免心算，直接交叉查骰法！</span></div>
             <table class="rmat">
               <thead>
-                <tr><th style="width:19%;">開火方 ＼ 目標方</th><th style="width:27%;">目標在 遠區（0）</th><th style="width:27%;">目標在 近區（1）</th><th style="width:27%;">目標在 貼近區（2）</th></tr>
+                <tr><th style="width:18%;">開火 ＼ 目標</th><th style="width:27.33%;">目標在 遠區（0）</th><th style="width:27.33%;">目標在 近區（1）</th><th style="width:27.34%;">目標在 貼近區（2）</th></tr>
               </thead>
               <tbody>
                 <tr>
@@ -1210,7 +1239,7 @@ HTML_CONTENT = f"""<!doctype html>
             <div class="card-title"><span>戰鬥表丁｜💣 紅軍近戰穿插／手榴彈突擊表（可選）</span><span class="ct-tag">完全無視一切掩護與碉堡！</span></div>
             <table class="ptbl">
               <thead>
-                <tr><th style="width:56%;">發動資格與擲骰算式（每梯隊每戰限 1 次）</th><th style="width:20%;text-align:center;">突擊總和</th><th style="width:24%;text-align:center;">無視掩護戰損</th></tr>
+                <tr><th style="width:60%;">發動資格與擲骰算式（每梯隊每戰限 1 次）</th><th style="width:18%;text-align:center;">突擊總和</th><th style="width:22%;text-align:center;">無視掩護戰損</th></tr>
               </thead>
               <tbody>
                 <tr>
@@ -1230,7 +1259,7 @@ HTML_CONTENT = f"""<!doctype html>
             <div class="card-title"><span>戰鬥表乙｜十項火力修正完全計算表</span><span class="ct-tag">總和 ＝ 保留兩骰 ＋ 下表各項加減</span></div>
             <table class="ptbl">
               <thead>
-                <tr><th style="width:32%;">火力修正項目</th><th style="width:15%;text-align:center;">加減值</th><th style="width:53%;">精確適用條件</th></tr>
+                <tr><th style="width:25%;">火力修正項目</th><th style="width:13%;text-align:center;">加減值</th><th style="width:62%;">精確適用條件</th></tr>
               </thead>
               <tbody>
                 <tr><td><b>1. 本梯隊現存木塊數</b></td><td style="text-align:center;"><b>＋1 ～ ＋3</b></td><td>開火梯隊目前有幾顆木塊就加幾點。</td></tr>
@@ -1252,13 +1281,13 @@ HTML_CONTENT = f"""<!doctype html>
 
           <div class="card green-top">
             <div class="card-title"><span>戰鬥表戊｜機動順序、山地掩護、脫離檢定與第 2 輪馳援</span><span class="ct-tag">{mk('cover.png')} {mk('evasive.png')}</span></div>
-            <div style="font-size:11.2px;line-height:1.38;margin-bottom:5px;">
+            <div class="p4-bullets" style="margin-bottom:4px;">
               • <b>開火後清掩護</b>：每輪開火（含手榴彈穿插）結算完畢，清除場上所有掩護標記；全殲或打滿輪次則立刻結束野戰。<br/>
               • <b>機動與山地掩護（慢速先動！）</b>：由<b>基礎移動力較慢方</b>先宣告（同速守方先），集體選擇 <b>推進 ＋1 區 ／ 留原區 0 ／ 拉遠 −1 區</b>，並可選掛 {mk('cover.png')} <b>山地掩護</b>（下輪敵射 −1、己自射 −1、禁近戰穿插）。機場守軍固定 0 變動！
             </div>
             <table class="ptbl">
               <thead>
-                <tr><th style="width:24%;">脫離方式（守軍不退）</th><th style="width:52%;">執行規則與完整修正公式</th><th style="width:24%;">判定結果</th></tr>
+                <tr><th style="width:21%;">脫離方式（守軍不退）</th><th style="width:53%;">執行規則與完整修正公式</th><th style="width:26%;">判定結果</th></tr>
               </thead>
               <tbody>
                 <tr>

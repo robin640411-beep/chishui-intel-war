@@ -26,7 +26,7 @@ MD_OUT = os.path.join(RULE_DIR, "赤水情報戰_新手教學與白箱攻略手�
 PDF_ARCHIVE = os.path.join(RULE_DIR, "赤水情報戰_新手教學與白箱攻略手冊.pdf")
 PDF_WEB = os.path.join(DOCS_DIR, "赤水情報戰_新手教學與白箱攻略手冊.pdf")
 
-VER = "4.5"
+VER = "4.8"
 PDF_DL_HREF = (
     "docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%96%B0%E6%89%8B%E6%95%99%E5%AD%B8%E8%88%87%E7%99%BD%E7%AE%B1%E6%94%BB%E7%95%A5%E6%89%8B%E5%86%8A.pdf"
     f"?v={VER}"
@@ -227,11 +227,53 @@ HTML_CONTENT = f"""<!doctype html>
       margin-bottom: 14px;
       font-size: 15.2px;
     }}
+    .cover-highlights {{
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin: 14px 0 16px;
+    }}
+    .cover-hl-card {{
+      background: #faf5ea;
+      border: 1.5px solid var(--border);
+      border-top: 4px solid var(--brass);
+      border-radius: 10px;
+      padding: 10px 12px;
+      text-align: center;
+    }}
+    .cover-hl-card.red {{ border-top-color: var(--red); background: #fff9f8; }}
+    .cover-hl-card.blue {{ border-top-color: var(--blue); background: #f8fbff; }}
+    .cover-hl-card.green {{ border-top-color: var(--green); background: #f7fcf9; }}
+    .cover-hl-num {{
+      font-family: "Songti TC", "Noto Serif TC", Georgia, serif;
+      font-size: 23px;
+      font-weight: 800;
+      color: var(--dark);
+      line-height: 1.2;
+    }}
+    .cover-hl-card.red .cover-hl-num {{ color: var(--red); }}
+    .cover-hl-card.blue .cover-hl-num {{ color: var(--blue); }}
+    .cover-hl-card.green .cover-hl-num {{ color: var(--green); }}
+    .cover-hl-lbl {{
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-top: 3px;
+    }}
+    .cover-toc-hdr {{
+      font-family: "Songti TC", "Noto Serif TC", Georgia, serif;
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--dark);
+      margin: 6px 0 8px;
+      padding-left: 10px;
+      border-left: 4px solid var(--red);
+    }}
     .cover-toc-grid {{
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 8px 14px;
-      margin-top: 8px;
+      gap: 9px 14px;
+      margin-top: 6px;
     }}
     .toc-item {{
       display: flex;
@@ -472,6 +514,7 @@ HTML_CONTENT = f"""<!doctype html>
       .cover-sheet, .chapter {{ padding: 18px 15px; }}
       .cover-top {{ flex-direction: column; text-align: center; padding: 18px; }}
       .cover-title {{ font-size: 25px; }}
+      .cover-highlights {{ grid-template-columns: repeat(2, 1fr); }}
       .cover-toc-grid, .two-col, .quick-grid {{ grid-template-columns: 1fr; }}
       table.rtbl {{ font-size: 13.2px; }}
     }}
@@ -479,11 +522,11 @@ HTML_CONTENT = f"""<!doctype html>
     /* ================= A4 護眼大字印刷專用樣式 ================= */
     @page {{
       size: A4 portrait;
-      margin: 13mm 12mm 15mm 12mm;
+      margin: 11mm 10mm 13mm 10mm;
       @bottom-center {{
         content: "《赤水情報戰》新手實戰教學與白箱心理博弈手冊　｜　第 " counter(page) " 頁 ／ 共 " counter(pages) " 頁";
         font-family: "PingFang TC", "STHeiti", sans-serif;
-        font-size: 8.8pt;
+        font-size: 9pt;
         color: #6b5946;
       }}
     }}
@@ -493,8 +536,8 @@ HTML_CONTENT = f"""<!doctype html>
     @media print {{
       body {{
         background: #ffffff;
-        font-size: 10.5pt;
-        line-height: 1.6;
+        font-size: 10.1pt;
+        line-height: 1.52;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }}
@@ -503,55 +546,73 @@ HTML_CONTENT = f"""<!doctype html>
       .cover-sheet {{
         box-shadow: none;
         margin: 0;
-        padding: 15px 19px;
-        height: 266mm;
+        padding: 10mm 11mm;
+        height: 271mm;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
         break-after: page;
         page-break-after: always;
       }}
-      .cover-top {{ padding: 13px 18px; gap: 15px; margin-bottom: 8px; }}
-      .cover-crest {{ width: 66px; height: 66px; border-radius: 12px; }}
-      .cover-title {{ font-size: 22pt; letter-spacing: 1.5px; }}
-      .cover-subtitle {{ font-size: 10.2pt; margin-top: 4px; }}
-      .cover-version {{ font-size: 8.8pt; margin-top: 5px; padding: 2px 10px; }}
-      .cover-intro {{ padding: 8px 12px; margin-bottom: 6px; font-size: 9.8pt; line-height: 1.5; }}
-      .cover-sheet .fig-box {{ margin: 4px 0 6px; padding: 6px; }}
-      .cover-sheet .fig-box img {{ max-height: 78mm; width: auto; max-width: 100%; margin: 0 auto; }}
-      .cover-toc-grid {{ gap: 5px 12px; margin-top: 4px; }}
-      .toc-item {{ padding: 4px 9px; }}
-      .toc-num, .toc-title {{ font-size: 9.4pt; }}
+      .cover-top {{ padding: 16px 20px; gap: 16px; margin-bottom: 14px; }}
+      .cover-crest {{ width: 74px; height: 74px; border-radius: 14px; }}
+      .cover-title {{ font-size: 21pt; letter-spacing: 1px; white-space: nowrap; }}
+      .cover-subtitle {{ font-size: 10.5pt; margin-top: 6px; }}
+      .cover-version {{ font-size: 9.4pt; margin-top: 8px; padding: 3px 12px; }}
+      .cover-intro {{ padding: 13px 16px; margin-bottom: 12px; font-size: 10.4pt; line-height: 1.64; }}
+      .cover-highlights {{ gap: 10px; margin: 10px 0 12px; }}
+      .cover-hl-card {{ padding: 10px 10px; }}
+      .cover-hl-num {{ font-size: 18pt; }}
+      .cover-hl-lbl {{ font-size: 9.2pt; }}
+      .cover-toc-hdr {{ font-size: 12.5pt; margin: 4px 0 8px; }}
+      .cover-toc-grid {{ gap: 7px 12px; margin-top: 4px; }}
+      .toc-item {{ padding: 7px 11px; }}
+      .toc-num, .toc-title {{ font-size: 10pt; }}
 
       .chapter {{
         box-shadow: none;
-        border: 1px solid #d5c4a3;
-        padding: 12px 16px;
-        margin: 0 0 10px;
+        border: none;
+        border-radius: 0;
+        padding: 0;
+        margin: 0;
+        background: transparent;
         break-before: page;
         page-break-before: always;
       }}
-      h2.chap-hdr {{ font-size: 14.5pt; padding: 7px 12px; margin: 0 0 10px; }}
-      h3 {{ font-size: 11.8pt; margin: 12px 0 6px; break-after: avoid; page-break-after: avoid; }}
-      h4 {{ font-size: 10.6pt; margin: 8px 0 4px; break-after: avoid; page-break-after: avoid; }}
-      p {{ margin: 5px 0 7px; }}
-      ul, ol {{ margin: 4px 0 7px; }}
-      li {{ margin-bottom: 3.5px; }}
-      .fig-box {{ margin: 7px 0 9px; padding: 6px; }}
-      .fig-box img {{ max-height: 98mm; width: auto; max-width: 100%; margin: 0 auto; }}
-      .callout, .example-box, .formula-box {{ padding: 8px 11px; margin: 7px 0 9px; font-size: 9.8pt; line-height: 1.5; }}
-      .card-box {{ padding: 8px 11px; font-size: 9.8pt; line-height: 1.48; }}
-      table.rtbl {{ font-size: 9.3pt; line-height: 1.45; margin: 6px 0 10px; }}
-      table.rtbl th, table.rtbl td {{ padding: 4.5px 7px; }}
-      #ch6 .fig-box {{ margin: 5px 0 6px; padding: 5px; }}
-      #ch6 .fig-box img {{ max-height: 62mm; }}
-      #ch6 .fig-cap {{ margin-top: 4px; font-size: 8.8pt; }}
-      #ch6 h3 {{ margin: 8px 0 4px; }}
-      #ch6 .callout {{ padding: 6px 10px; margin: 4px 0 6px; font-size: 9.4pt; line-height: 1.45; }}
-      #ch6 p {{ margin: 3.5px 0 5px; }}
-      #ch6 ul, #ch6 ol {{ margin: 3px 0 5px; }}
-      #ch6 li {{ margin-bottom: 2px; }}
-      .quick-box {{ font-size: 9.2pt; line-height: 1.45; padding: 7px 10px; }}
+      h2.chap-hdr {{ font-size: 14pt; padding: 6px 12px; margin: 0 0 7px; break-after: avoid; page-break-after: avoid; }}
+      h3 {{ font-size: 11.4pt; margin: 8px 0 4px; padding-bottom: 3px; break-after: avoid; page-break-after: avoid; }}
+      h4 {{ font-size: 10.4pt; margin: 6px 0 3px; break-after: avoid; page-break-after: avoid; }}
+      p {{ margin: 3.5px 0 5px; }}
+      ul, ol {{ margin: 3px 0 5.5px; padding-left: 20px; }}
+      li {{ margin-bottom: 2.4px; }}
+      .fig-box {{
+        margin: 5px 0 7px;
+        padding: 1.5mm;
+        border: 0.5mm solid var(--brass);
+        border-radius: 8px;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }}
+      .fig-box img {{
+        width: 100%;
+        height: auto;
+        max-height: 242mm;
+        object-fit: contain;
+        margin: 0 auto;
+        border-radius: 5px;
+      }}
+      .fig-cap {{ margin-top: 4px; font-size: 9.2pt; line-height: 1.35; }}
+      .callout, .example-box, .formula-box {{ padding: 7px 10px; margin: 5.5px 0 7px; font-size: 9.8pt; line-height: 1.46; }}
+      .callout-title, .example-hdr {{ margin-bottom: 3px; font-size: 10.4pt; }}
+      .two-col {{ gap: 10px; margin: 6px 0 8px; }}
+      .card-box {{ padding: 7px 10px; font-size: 9.7pt; line-height: 1.44; }}
+      .card-box h4 {{ font-size: 10.5pt; margin-bottom: 4px; }}
+      table.rtbl {{ font-size: 9.2pt; line-height: 1.4; margin: 4.5px 0 7px; }}
+      table.rtbl th, table.rtbl td {{ padding: 3.8px 6.5px; }}
+      #ch8 table.rtbl {{ font-size: 8.9pt; line-height: 1.35; margin: 4px 0 6px; }}
+      #ch8 table.rtbl th, #ch8 table.rtbl td {{ padding: 3px 6px; }}
+      .quick-box {{ font-size: 10pt; line-height: 1.58; padding: 10px 13px; }}
+      .print-break-before {{ break-before: page; page-break-before: always; margin-top: 0 !important; }}
     }}
   </style>
 </head>
@@ -572,6 +633,7 @@ HTML_CONTENT = f"""<!doctype html>
   </header>
 
   <nav class="web-toc-bar">
+    <a href="#panorama">全景·兩千四百局圖譜</a>
     <a href="#ch1">一·五分鐘上手</a>
     <a href="#ch2">二·兩千四百局白箱兵法</a>
     <a href="#ch3">三·迷霧與掃雷數學</a>
@@ -594,23 +656,39 @@ HTML_CONTENT = f"""<!doctype html>
           <div>
             <h1 class="cover-title">《赤水情報戰》新手實戰教學手冊</h1>
             <div class="cover-subtitle">四千八百局四代白箱實證・換邊讀心與「以真亂假」心理戰・紅藍致勝攻略圖鑑</div>
-            <div class="cover-version">第二版大減法革新專用（內含九張全彩實戰數據與版圖圖例・純繁體中文護眼大字版）</div>
+            <div class="cover-version">第二版大減法革新專用（內含九張直式滿寬全彩護眼大字圖例・純繁體中文版）</div>
           </div>
         </div>
 
         <div class="cover-intro">
           <b>寫給第一次踏入川黔滇湘迷霧的指揮官：</b><br/>
-          這是一部把<b>四千八百局「零人工分數偏見、全零白紙起步、嚴格零作弊」四代白箱神經網路實戰紀錄</b>（一代直覺 1,200 局 ＋ 二代換邊讀心 1,200 局 ＋ 三代二階反反陽謀 1,200 局 ＋ 四代「以真亂假」心理戰 1,200 局，外加 <b>960 局跨四代凍結總錦標賽</b>）徹底翻譯成人類一看就能上手的<b>實戰兵法書</b>！無論您想執掌紅軍巧設迷陣，或指揮藍軍明牌合圍，照著本書九章圖解循序練習，十分鐘內就能避開新手禁忌，直接打出「以正合、以奇勝」的宗師心理壓迫感。
+          這是一部把<b>四千八百局「零人工分數偏見、全零白紙起步、嚴格零作弊」四代白箱神經網路實戰紀錄</b>（一代直覺 1,200 局 ＋ 二代換邊讀心 1,200 局 ＋ 三代二階反反陽謀 1,200 局 ＋ 四代「以真亂假」心理戰 1,200 局，外加 <b>960 局跨四代凍結總錦標賽</b>）徹底翻譯成人類一看就能上手的<b>實戰兵法書</b>！無論您想執掌紅軍巧設迷陣，或指揮藍軍明牌合圍，照著本書九章全彩大字圖解循序練習，十分鐘內就能避開新手禁忌，直接打出「以正合、以奇勝」的宗師心理壓迫感。
+        </div>
+
+        <div class="cover-highlights">
+          <div class="cover-hl-card">
+            <div class="cover-hl-num">4,800 局</div>
+            <div class="cover-hl-lbl">四代零作弊白箱自學</div>
+          </div>
+          <div class="cover-hl-card green">
+            <div class="cover-hl-num">960 局</div>
+            <div class="cover-hl-lbl">跨四代凍結總錦標賽</div>
+          </div>
+          <div class="cover-hl-card red">
+            <div class="cover-hl-num">9 張全彩</div>
+            <div class="cover-hl-lbl">滿寬護眼大字實戰圖例</div>
+          </div>
+          <div class="cover-hl-card blue">
+            <div class="cover-hl-num">12 場戰役</div>
+            <div class="cover-hl-lbl">紅藍雙邊通關手筋速查</div>
+          </div>
         </div>
       </div>
 
-      <div class="fig-box">
-        <img src="assets/guide/g01_2400_panorama.png?v={VER}" alt="兩千四百局白箱神經網路實測全圖譜與十種終局結構" />
-        <div class="fig-cap">圖例一：兩千四百局白箱演化全圖譜——九成四自然決勝、十種終局百花齊放與換邊讀心五大翻轉</div>
-      </div>
-
       <div>
+        <div class="cover-toc-hdr">手冊目錄導覽（共十篇・九張滿寬實戰圖例與末頁隨身速查卡）</div>
         <div class="cover-toc-grid">
+          <a class="toc-item" href="#panorama"><span class="toc-num">全景導覽</span><span class="toc-title">兩千四百局白箱實測全圖譜與十種終局結構</span></a>
           <a class="toc-item" href="#ch1"><span class="toc-num">第一章</span><span class="toc-title">五分鐘上手：四色暗棋、三檔速度與五大勝局</span></a>
           <a class="toc-item" href="#ch2"><span class="toc-num">第二章</span><span class="toc-title">打開兩千四百局白箱：核心鐵律與四大禁忌</span></a>
           <a class="toc-item" href="#ch3"><span class="toc-num">第三章</span><span class="toc-title">迷霧與掃雷心理學：單格修正與全色清場</span></a>
@@ -620,8 +698,22 @@ HTML_CONTENT = f"""<!doctype html>
           <a class="toc-item" href="#ch7"><span class="toc-num">第七章</span><span class="toc-title">山地野戰四千場微操與「零分機場」破局術</span></a>
           <a class="toc-item" href="#ch8"><span class="toc-num">第八章</span><span class="toc-title">十二關循序通關路線圖與白箱對戰練功法</span></a>
           <a class="toc-item" href="#ch9"><span class="toc-num">第九章</span><span class="toc-title">四代總錦標賽與「以真亂假」心理戰</span></a>
-          <a class="toc-item" href="#cheat"><span class="toc-num">末頁附錄</span><span class="toc-title">一頁帶上桌：四代白箱實戰口訣速查卡</span></a>
+          <a class="toc-item" href="#cheat" style="grid-column: 1 / -1;"><span class="toc-num">末頁附錄</span><span class="toc-title">一頁帶上桌：四千八百局四代白箱實戰口訣速查卡</span></a>
         </div>
+      </div>
+
+      <div class="callout" style="margin: 10px 0 0; text-align: center;">
+        <b>建議閱讀方式：</b>初次遊玩可先翻閱 <b>全景導覽</b> 與 <b>第一章</b> 立即開局；實戰兩盤後再精讀 <b>第二至七章</b> 與 <b>第九章</b> 掌握讀心與「以真亂假」心法，上桌時直接影印 <b>末頁速查卡</b> 放在版圖旁！
+      </div>
+    </section>
+
+    <!-- ==================== 全景導覽 ==================== -->
+    <section class="chapter" id="panorama">
+      <h2 class="chap-hdr">全景導覽｜兩千四百局白箱神經網路實測總圖譜與十種終局</h2>
+      <p>下圖彙整一代直覺白箱（1,200 局）與二代換邊讀心白箱（1,200 局）共 <b>2,400 局、93,277 動</b> 零作弊實測總成果，讓您一眼掌握本作九成四自然決勝、全部十種終局途徑，以及學會換邊讀心後的五大戲劇翻轉。</p>
+      <div class="fig-box">
+        <img src="assets/guide/g01_2400_panorama.png?v={VER}" alt="兩千四百局白箱神經網路實測全圖譜與十種終局結構" />
+        <div class="fig-cap">圖例一：兩千四百局白箱演化全圖譜——九成四自然決勝、十種終局百花齊放與換邊讀心五大翻轉</div>
       </div>
     </section>
 
@@ -636,7 +728,7 @@ HTML_CONTENT = f"""<!doctype html>
         <div class="fig-cap">基礎構造圖（取自正式規則書）：四色雙面問號算子正面真假對照、背面無編號問號與配額上限</div>
       </div>
 
-      <h3>1.1 一分鐘背會：四色問號額度與「三檔移動力」速查表</h3>
+      <h3 class="print-break-before">1.1 一分鐘背會：四色問號額度與「三檔移動力」速查表</h3>
       <p>地圖上所有背面朝上的方塊都只印著「問號（？）」，<b>完全不寫縱隊編號</b>——只有其中一枚藏著真實縱隊，其餘全是空白疑兵。異色絕不能互相假冒（紅色只能藏紅軍正規、黑色固定是紅軍游擊、藍色是中央軍、白色則是地方軍閥與地方保安團）。</p>
 
       <table class="rtbl">
@@ -716,17 +808,19 @@ HTML_CONTENT = f"""<!doctype html>
     <section class="chapter" id="ch2">
       <h2 class="chap-hdr">第二章｜打開兩千四百局白箱：雙腦從「全零白紙」悟出的核心兵法</h2>
 
-      <p>在編寫這本手冊之前，我們讓兩套<b>完全沒有寫死任何戰術分數、所有神經權重全部自「0.0000」全零白紙起步、且全程通過代理陷阱檢核零次窺視敵方問號底牌</b>的白箱神經網路雙腦，橫跨十二場正式戰役連續自我對弈了整整<b>兩千四百局</b>：</p>
-      <ul>
-        <li><b>第一輪（1,200 局・直覺白箱）</b>：56 維主戰略感測器 ＋ 16 維奪爭權 ＋ 6 維空白歸隊 ＋ 16 維山地野戰，純靠終局勝負自己摸索第二版極簡新規的物理真相（自然決勝率 <b>93.8%</b>，平均每局 <b>36.0 動</b>，2,185 場野戰，327 位名將陣亡）。</li>
-        <li><b>第二輪（1,200 局・換邊心智預判白箱）</b>：兩顆全新 64 維大腦再從 0.0000 重新出發，但<b>新紅腦體內掛載「前世打過 1,200 局的舊藍腦」讀心預判藍方，新藍腦掛載「前世打過 1,200 局的舊紅腦」讀心預判紅方</b>（自然決勝率 <b>93.7%</b>，平均每局 <b>41.7 動</b>，2,191 場野戰，314 位名將陣亡，掃雷暴增 73.6%）。</li>
-        <li><b>成熟凍結交叉檢驗（120 局跨十二關）</b>：將學成後的成熟讀心雙腦凍結對打（預設「靈活奇謀」溫度），自然收斂為 <b>紅勝 51.7% 對 藍勝 43.3%（和局僅 5.0%）</b>——證明本作十二關結構均衡、雙邊都大有可為！</li>
-      </ul>
+      <p>在編寫這本手冊之前，我們讓兩套<b>完全沒有寫死任何戰術分數、所有神經權重全部自「0.0000」全零白紙起步、且全程通過代理陷阱檢核零次窺視敵方問號底牌</b>的白箱神經網路雙腦，橫跨十二場正式戰役連續自我對弈了整整<b>兩千四百局</b>，提煉出以下紅藍兩軍最核心的致勝鐵律與禁忌：</p>
 
       <div class="fig-box">
         <img src="assets/guide/g02_whitebox_brains_dna.png?v={VER}" alt="紅藍雙腦白箱權重解剖圖" />
         <div class="fig-cap">圖例二：紅藍雙腦「白箱權重解剖」——正權重為兩千四百局致勝鐵律，負權重為避坑禁忌</div>
       </div>
+
+      <h3>2.0 兩千四百局實測架構與成熟凍結均衡檢驗</h3>
+      <ul>
+        <li><b>第一輪（1,200 局・直覺白箱）</b>：56 維主戰略感測器 ＋ 16 維奪爭權 ＋ 6 維空白歸隊 ＋ 16 維山地野戰，純靠終局勝負自己摸索第二版極簡新規的物理真相（自然決勝率 <b>93.8%</b>，平均每局 <b>36.0 動</b>，2,185 場野戰，327 位名將陣亡）。</li>
+        <li><b>第二輪（1,200 局・換邊心智預判白箱）</b>：兩顆全新 64 維大腦再從 0.0000 重新出發，但<b>新紅腦體內掛載「前世打過 1,200 局的舊藍腦」讀心預判藍方，新藍腦掛載「前世打過 1,200 局的舊紅腦」讀心預判紅方</b>（自然決勝率 <b>93.7%</b>，平均每局 <b>41.7 動</b>，2,191 場野戰，314 位名將陣亡，掃雷暴增 73.6%）。</li>
+        <li><b>成熟凍結交叉檢驗（120 局跨十二關）</b>：將學成後的成熟讀心雙腦凍結對打（預設「靈活奇謀」溫度），自然收斂為 <b>紅勝 51.7% 對 藍勝 43.3%（和局僅 5.0%）</b>——證明本作十二關結構均衡、雙邊都大有可為！</li>
+      </ul>
 
       <h3>2.1 紅藍雙腦共同印證的「五大普世致勝金律」</h3>
       <ol>
@@ -951,7 +1045,7 @@ HTML_CONTENT = f"""<!doctype html>
         <div class="fig-cap">圖例六：免骰三連擊黃金公式、奪權必搶五訊號、改領迴避三大時機與「山霧翻倍」隱藏秘技</div>
       </div>
 
-      <h3>6.1 學會「先保權、再收尾」：每波主動權多賺兩拍！</h3>
+      <h3 class="print-break-before">6.1 學會「先保權、再收尾」：每波主動權多賺兩拍！</h3>
       <p>觀察兩千四百局紀錄，高勝率大腦從不在拿到主動權的第一拍就急著【2. 行軍移動】（因為行軍完直接交權，白白斷送連打機會！）。請養成這個<b>三拍肌肉記憶</b>：</p>
       <ol>
         <li><b>先檢查保權動作</b>：場上有暴露主力想躲起來？先按<b>【1. 隱匿佈霧】</b>！後方有多餘空白要收回前線儲備，或前線真身要亮牌就位？先按<b>【9. 主動翻牌】</b>！這兩招完全免費保留主動權。</li>
