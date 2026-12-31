@@ -138,6 +138,7 @@
       this.rng = Math.random;
       this.counterSeq = 1;
       this.logSeq = 1;
+      this.animSeq = 1;
     }
 
     onChange(fn) {
@@ -495,6 +496,49 @@
       return false;
     }
 
+    findNearestActiveAirbase(hexId) {
+      let best = null;
+      let bestD = 999;
+      for (const ab of AIRBASES) {
+        if (!this.isAirbaseActive(ab)) continue;
+        const d = exactHexDistance(ab, hexId);
+        if (d < bestD) {
+          bestD = d;
+          best = ab;
+        }
+      }
+      if (!best && AIRBASES.length) {
+        for (const ab of AIRBASES) {
+          const d = exactHexDistance(ab, hexId);
+          if (d < bestD) {
+            bestD = d;
+            best = ab;
+          }
+        }
+      }
+      return best || hexId;
+    }
+
+    findNearestFriendlySourceHex(side, targetHexId) {
+      const st = this.state;
+      if (!st || !targetHexId) return targetHexId;
+      const srcs = new Set();
+      for (const c of st.counters) if (c.side === side) srcs.add(c.hex);
+      for (const u of st.units) if (u.side === side && u.revealed && !u.eliminated && !u.completed) srcs.add(u.hex);
+      for (const sc of (st.scouts && st.scouts[side]) || []) srcs.add(sc.hex);
+      if (srcs.has(targetHexId)) return targetHexId;
+      let best = targetHexId;
+      let bestD = 999;
+      for (const h of srcs) {
+        const d = hexDistance(h, targetHexId);
+        if (d < bestD) {
+          bestD = d;
+          best = h;
+        }
+      }
+      return best;
+    }
+
     getStepMoveCost(color, isSecurityCorps, fromHex, toHex) {
       const hFrom = HEXES[fromHex];
       const hTo = HEXES[toHex];
@@ -706,6 +750,11 @@
         pendingBlankReturn: null,
         battle: null,
         lastReconAnim: null,
+        lastMoveAnim: null,
+        lastCombatAnim: null,
+        lastActionAnim: null,
+        lastInitiativeAnim: null,
+        lastBattleSummary: null,
         lastCommentary: null,
         ended: false,
         winner: null,
@@ -787,6 +836,18 @@
       if (!this.state) return;
       this.state.actionCount++;
       this.state.stats.actionsByType[name] = (this.state.stats.actionsByType[name] || 0) + 1;
+    }
+
+    pushActionAnim(payload) {
+      if (!this.state || !payload) return;
+      const obj = { seq: ++this.animSeq, step: this.state.actionCount, ...payload };
+      this.state.lastCombatAnim = obj;
+      this.state.lastActionAnim = obj;
+    }
+
+    pushInitAnim(kind, side, label) {
+      if (!this.state) return;
+      this.state.lastInitiativeAnim = { seq: ++this.animSeq, kind, side, label };
     }
 
     addVP(side, pts, reason) {
@@ -1230,6 +1291,20 @@
 
       this.recordActionStat("hide");
       st.stats.hidesUsed[u.side]++;
+      this.pushActionAnim({
+        kind: "hide_fog",
+        side: u.side,
+        color: u.color,
+        fromHex: u.hex,
+        toHex: u.hex,
+        addedBlanks,
+        wasRevealed,
+        badgeText: wasRevealed
+          ? addedBlanks > 0
+            ? `🌫 隱匿佈霧（＋${addedBlanks} 空白）`
+            : "🌫 翻回問號隱匿"
+          : `🌫 補放 ${addedBlanks} 枚空白迷霧`,
+      });
 
       const totalNow = this.getColorActiveCounters(u.color).length;
       const flippedNames = wasRevealed ? coExposed.map((x) => x.name).join("、") : u.name;
@@ -1302,6 +1377,15 @@
         const rev = this.revealRealUnit(u.id, "", false);
         this.recordActionStat("flip_own");
         if (st.stats && st.stats.ownReveals) st.stats.ownReveals[side]++;
+        this.pushActionAnim({
+          kind: "flip_real",
+          side,
+          color: c.color,
+          fromHex,
+          toHex: fromHex,
+          unitName: u.name,
+          badgeText: `🃏 主動亮牌：${u.name}`,
+        });
         this.log(
           "主動翻牌",
           side,
@@ -1334,6 +1418,15 @@
       st.counters = st.counters.filter((x) => x.id !== c.id);
       this.recordActionStat("flip_own");
       if (st.stats && st.stats.blanksRecalled) st.stats.blanksRecalled[side]++;
+      this.pushActionAnim({
+        kind: "flip_blank",
+        side,
+        color: c.color,
+        fromHex,
+        toHex: fromHex,
+        targetUnitName: u ? u.name : "",
+        badgeText: u ? `📥 示牌空白歸隊（${u.name}）` : "📥 示牌撤除空白",
+      });
 
       if (u) {
         const cap = this.getUnitBlankCap(u);
@@ -1691,11 +1784,20 @@
       let movedUnits = 0;
       let movedGroups = 0;
       let scoutSpotted = 0;
+      const movedTrails = [];
 
       for (const grp of Object.values(draft.groups)) {
         if (grp.curHex === grp.origHex) continue;
         movedGroups++;
         if (grp.kind === "stack") {
+          movedTrails.push({
+            kind: "stack",
+            color: draft.color,
+            side: draft.side,
+            path: [...grp.path],
+            count: grp.memberIds.length,
+            scoutFlagged: Boolean(grp.scoutFlagged),
+          });
           for (const cid of grp.memberIds) {
             const c = this.getCounter(cid);
             if (!c) continue;
@@ -1717,6 +1819,18 @@
         } else {
           const u = this.getUnit(grp.unitId);
           if (u) {
+            const ld0 = u.leaders && u.leaders[0] ? LEADERS[u.leaders[0]] : null;
+            movedTrails.push({
+              kind: "unit",
+              color: u.color,
+              side: u.side,
+              path: [...grp.path],
+              count: 1,
+              unitId: u.id,
+              unitName: u.name,
+              cubes: u.cubes,
+              leaderImg: (ld0 && ld0.img) || `unit_${u.color}.webp`,
+            });
             const wasAirCtrl = u.side === "red" && AIRBASES.includes(grp.origHex) && this.isAirbaseControlledByRed(grp.origHex);
             u.hex = grp.curHex;
             if (wasAirCtrl && !this.isAirbaseControlledByRed(grp.origHex)) {
@@ -1740,6 +1854,15 @@
       const side = draft.side;
       const actKind = draft.activationKind;
       st.moveDraft = null;
+      st.lastMoveAnim = {
+        seq: ++this.animSeq,
+        side,
+        color: draft.color,
+        activationKind: actKind,
+        declaredName: draft.declaredName,
+        groups: movedTrails,
+        step: st.actionCount + 1,
+      };
       if (st.leaderBuffs) {
         if (st.leaderBuffs.mpBoostUnitId && draft.declaredUnitId === st.leaderBuffs.mpBoostUnitId) {
           st.leaderBuffs.mpBoostUnitId = null;
@@ -1936,6 +2059,16 @@
       st.units.push(newUnit);
 
       this.recordActionStat("reorg_split");
+      this.pushActionAnim({
+        kind: "split_unit",
+        side: u.side,
+        color: u.color,
+        fromHex: u.hex,
+        toHex: u.hex,
+        unitName: newUnit.name,
+        splitCubes: amt,
+        badgeText: `✂ 拆出 ${newUnit.name}（${amt} 塊）`,
+      });
       const newQuotaTotal = this.getColorQuotaTotal(u.color);
       this.log(
         "整編拆分",
@@ -1982,6 +2115,16 @@
       this.checkColorFullRevealWipe(b.color, false);
 
       this.recordActionStat("reorg_merge");
+      this.pushActionAnim({
+        kind: "merge_units",
+        side: b.side,
+        color: b.color,
+        fromHex: b.hex,
+        toHex: b.hex,
+        unitName: b.name,
+        mergedCubes: amt,
+        badgeText: `🤝 會合整編：${b.name}（現 ${b.cubes} 塊）`,
+      });
       this.log(
         "整編會合",
         b.side,
@@ -2051,6 +2194,16 @@
           { color: "blue", value: roll.blue },
         ]);
         this.recordActionStat("reorg");
+        this.pushActionAnim({
+          kind: "seize_boats",
+          side: u.side,
+          fromHex: u.hex,
+          toHex: u.hex,
+          edgeKey: targetEk,
+          success: total >= 6,
+          total,
+          badgeText: total >= 6 ? `⛵ 奇襲奪船：★${ferry.name}` : `⛔ 奪船受阻（總計 ${total}）`,
+        });
         if (total >= 6) {
           st.markers.boats.add(targetEk);
           this.log(
@@ -2080,6 +2233,13 @@
         st.zhaxiDone = true;
         for (const ru of st.units) if (ru.side === "red") ru.hasBaggage = false;
         this.recordActionStat("reorg");
+        this.pushActionAnim({
+          kind: "zhaxi_reorg",
+          side: "red",
+          fromHex: "1206",
+          toHex: "1206",
+          badgeText: "🚩 扎西整編完成・全軍輕裝！",
+        });
         this.log("扎西整編", "red", `🚩 <b>【扎西整編完成】</b>永久卸除大搬家輜重，紅軍全線恢復輕裝高速移動力！`);
         this.checkEndConditions();
         if (!st.ended) this.promptInitiative("SI", "扎西整編後對手可發動奪權");
@@ -2181,6 +2341,14 @@
       st.markers.burnedFerries.add(ek);
       this.recordActionStat("destroy_bridge");
       if (st.stats && st.stats.bridgesDestroyed) st.stats.bridgesDestroyed[u.side]++;
+      this.pushActionAnim({
+        kind: "burn_bridge",
+        side: u.side,
+        fromHex: u.hex,
+        toHex: chk.toHex || u.hex,
+        edgeKey: ek,
+        badgeText: `🔥 破壞橋渡：${ferry.name}`,
+      });
       this.log(
         "破壞橋渡",
         u.side,
@@ -2240,6 +2408,16 @@
         { color: "blue", value: roll.blue },
       ]);
       this.recordActionStat("repair_bridge");
+      this.pushActionAnim({
+        kind: "repair_bridge",
+        side: u.side,
+        fromHex: u.hex,
+        toHex: chk.toHex || u.hex,
+        edgeKey: ek,
+        success: roll.sum >= target,
+        total: roll.sum,
+        badgeText: roll.sum >= target ? `🔨 斷橋搶通：${ferry.name}` : `⛔ 搶修受阻（擲 ${roll.sum}）`,
+      });
       if (roll.sum >= target) {
         st.markers.burnedFerries.delete(ek);
         if (st.stats && st.stats.bridgesRepaired) st.stats.bridgesRepaired[u.side]++;
@@ -2276,6 +2454,14 @@
       this.revealRealUnit(u.id, "執行【工兵架浮橋】主動亮牌：", false);
       st.markers.pontoonBridges.add(ek);
       this.recordActionStat("pontoon");
+      this.pushActionAnim({
+        kind: "build_pontoon",
+        side: "red",
+        fromHex: u.hex,
+        toHex: adj.toHex,
+        edgeKey: ek,
+        badgeText: "🔨 工兵架設臨時浮橋！",
+      });
       this.log(
         "工兵架浮橋",
         "red",
@@ -2294,6 +2480,14 @@
       this.revealRealUnit(u.id, "執行【拆除浮橋】主動亮牌：", false);
       st.markers.pontoonBridges.delete(ek);
       this.recordActionStat("pontoon");
+      this.pushActionAnim({
+        kind: "burn_bridge",
+        side: u.side,
+        fromHex: u.hex,
+        toHex: u.hex,
+        edgeKey: ek,
+        badgeText: "🔥 焚毀臨時浮橋！",
+      });
       this.log("拆除浮橋", u.side, `🔥 <b>${u.name}</b> 拆除焚毀位於 <b>${ek}</b> 之臨時浮橋，<b>保留主動權</b>！`);
       this.emit();
       return { ok: true };
@@ -2323,6 +2517,13 @@
       this.revealRealUnit(u.id, "執行【構築碉堡】主動亮牌：", false);
       st.markers.pillboxes.add(chk.hexId);
       this.recordActionStat("pillbox");
+      this.pushActionAnim({
+        kind: "build_pillbox",
+        side: "kmt",
+        fromHex: chk.hexId,
+        toHex: chk.hexId,
+        badgeText: "🔨 構築永久碉堡群！",
+      });
       this.log(
         "構築碉堡",
         "kmt",
@@ -2362,6 +2563,14 @@
       this.trimExcessBlanksForColor(u.color);
       this.recordActionStat("recruit");
       const tag = u.side === "red" ? "擴紅籌糧" : "保安團整補";
+      this.pushActionAnim({
+        kind: "town_recruit",
+        side: u.side,
+        color: u.color,
+        fromHex: chk.hexId,
+        toHex: chk.hexId,
+        badgeText: `🚩 ${tag} ＋1 塊！`,
+      });
       this.log(
         tag,
         u.side,
@@ -2387,6 +2596,14 @@
         if (!st.hqLeaders.red.includes("毛澤東")) st.hqLeaders.red.push("毛澤東");
         if (!st.hqLeaders.red.includes("周恩來")) st.hqLeaders.red.push("周恩來");
         this.recordActionStat("reinforce");
+        this.pushActionAnim({
+          kind: "reinforce",
+          side: "red",
+          fromHex: "1508",
+          toHex: "1508",
+          arrived: true,
+          badgeText: "🏮 苟壩馬燈・成立新三人團！",
+        });
         this.log(
           "苟壩馬燈",
           "red",
@@ -2410,6 +2627,14 @@
       ]);
       this.recordActionStat("reinforce");
       if (roll.sum < 7) {
+        this.pushActionAnim({
+          kind: "reinforce",
+          side: r.side,
+          fromHex: r.hex,
+          toHex: r.hex,
+          arrived: false,
+          badgeText: `📯 ${r.name} 尚未趕抵（擲 ${roll.sum}）`,
+        });
         this.log(
           "增援未果",
           r.side,
@@ -2446,6 +2671,15 @@
       st.counters.push(this.makeCounter(newUnit.side, newUnit.color, newUnit.hex, true, newUnit.id));
       for (let i = 1; i < quota; i++) st.counters.push(this.makeCounter(newUnit.side, newUnit.color, newUnit.hex, false, null));
       this.shuffleArray(st.counters);
+      this.pushActionAnim({
+        kind: "reinforce",
+        side: r.side,
+        color: col,
+        fromHex: r.hex,
+        toHex: r.hex,
+        arrived: true,
+        badgeText: `📯 增援趕抵：${r.name}！`,
+      });
       this.log(
         "劇本增援",
         r.side,
@@ -2470,6 +2704,16 @@
         }
       }
       this.recordActionStat("reorg");
+      const burnHex =
+        (st.units.find((x) => x.side === "red" && !x.eliminated && x.isHQ) ||
+          st.units.find((x) => x.side === "red" && !x.eliminated) || { hex: "1407" }).hex;
+      this.pushActionAnim({
+        kind: "burn_baggage",
+        side: "red",
+        fromHex: burnHex,
+        toHex: burnHex,
+        badgeText: "🔥 火燒輜重・全軍輕裝加速！",
+      });
       this.log("火燒輜重", "red", `🔥 <b>紅軍果斷火燒輜重輕裝！</b>全軍立刻解除輜重拖累恢復高速移動力，但沖天火光令全紅軍暫時暴露真身，<b>藍方可發動奪權</b>！`);
       this.checkEndConditions();
       if (!st.ended) this.promptInitiative("SI", "紅軍火燒輜重暴露行蹤，藍方可發動奪權");
@@ -2487,6 +2731,14 @@
       st.markers.boats.delete(ek);
       st.markers.burnedFerries.add(ek);
       this.recordActionStat("reorg");
+      this.pushActionAnim({
+        kind: "burn_bridge",
+        side: "kmt",
+        fromHex: u.hex,
+        toHex: u.hex,
+        edgeKey: ek,
+        badgeText: `🔥 焚船斷渡：★${FERRIES[ek].name}`,
+      });
       this.log("焚船斷渡", "kmt", `🔥 <b>${u.name}</b> 焚毀 <b>★${FERRIES[ek].name}</b> 渡船徹底斷絕紅軍渡江通路，<b>保留主動權</b>！`);
       this.emit();
       return { ok: true };
@@ -2544,6 +2796,19 @@
           st.failureCount++;
           this.log("游擊伏擊", "red", `🌲 <b>${g.name}</b> 伏擊 <b>${tgt.name}</b> 擲 <b>${tot} ＜ 9</b> 未果（失敗計數 +1，雙方爭權）！`, diceHtml);
         }
+        st.lastCombatAnim = {
+          seq: ++this.animSeq,
+          kind: "ambush",
+          side: "red",
+          fromHex: g.hex,
+          toHex: g.hex,
+          dmg,
+          total: tot,
+          attackerName: g.name,
+          targetName: tgt.name,
+          roll: { red: roll.red, blue: roll.blue, sum: roll.sum },
+          badgeText: dmg > 0 ? `🌲 游擊伏擊命中 −${dmg} 塊！` : `🌲 游擊伏擊未果（總計 ${tot}）`,
+        };
         this.checkEndConditions();
         if (!st.ended) this.promptInitiative("VforI", "游擊伏擊結尾雙方爭奪主動權");
         return { ok: true, dmg };
@@ -2554,19 +2819,41 @@
         return { ok: false, msg: "伏擊未翻開敵問號時，該敵問號須已掛有「情報」標記！" };
       }
       const tot = roll.sum + mod;
+      let ambDmg = 0;
+      let ambBadge = `🌲 游擊伏擊撲空（總計 ${tot}）`;
       if (tot >= 9) {
         if (tc.isReal) {
           const rev = this.revealRealUnit(tc.realUnitId, "遭黑游擊隊伏擊逼現真身：", true);
-          if (rev.unit && tot >= 11) this.applyUnitDamage(rev.unit, 1, "游擊伏擊順勢重創", roll);
+          if (rev.unit && tot >= 11) {
+            ambDmg = 1;
+            this.applyUnitDamage(rev.unit, 1, "游擊伏擊順勢重創", roll);
+          }
+          ambBadge = rev.unit
+            ? `🌲 逼現 ${rev.unit.name}${ambDmg > 0 ? " −1 塊！" : "！"}`
+            : "🌲 逼現敵方真身！";
           this.log("游擊伏擊", "red", `🌲 <b>${g.name}</b> 伏擊 <b>${hexLabel(g.hex)}</b> 情報敵問號擲 <b>${tot} ≥ 9</b> ➔ 逼現敵真身 <b>${rev.unit ? rev.unit.name : ""}</b>${tot >= 11 ? "並順勢打掉 1 塊！" : "！"}`, diceHtml);
         } else {
           st.counters = st.counters.filter((c) => c.id !== tc.id);
+          ambBadge = "🌲 伏擊揭穿空白疑兵！";
           this.log("游擊伏擊", "red", `🌲 <b>${g.name}</b> 伏擊 <b>${hexLabel(g.hex)}</b> 敵問號擲 <b>${tot} ≥ 9</b> ➔ 揭穿並清除 1 枚空白疑兵！`, diceHtml);
         }
       } else {
         st.failureCount++;
         this.log("游擊伏擊", "red", `🌲 <b>${g.name}</b> 伏擊 <b>${hexLabel(g.hex)}</b> 敵問號擲 <b>${tot} ＜ 9</b> 撲空（失敗計數 +1）！`, diceHtml);
       }
+      st.lastCombatAnim = {
+        seq: ++this.animSeq,
+        kind: "ambush",
+        side: "red",
+        fromHex: g.hex,
+        toHex: g.hex,
+        dmg: ambDmg,
+        total: tot,
+        attackerName: g.name,
+        targetName: "敵方情報問號",
+        roll: { red: roll.red, blue: roll.blue, sum: roll.sum },
+        badgeText: ambBadge,
+      };
       this.checkEndConditions();
       if (!st.ended) this.promptInitiative("VforI", "游擊伏擊結尾雙方爭奪主動權");
       return { ok: true };
@@ -2822,6 +3109,8 @@
       let wipedCount = 0;
       const hexId = target.hex;
       const targetColor = target.color;
+      const reconFromHex =
+        tableKind === "air" ? this.findNearestActiveAirbase(hexId) : this.findNearestFriendlySourceHex(side, hexId);
 
       if (finalTotal >= 9) {
         st.stats.reconHits[side]++;
@@ -2865,6 +3154,8 @@
         st.lastReconAnim = {
           seq: this.logSeq,
           hexId,
+          fromHex: reconFromHex,
+          tableKind,
           side,
           tableTitle,
           outcome,
@@ -2874,6 +3165,22 @@
           roll,
           finalTotal,
           modSummary: mod.summary,
+        };
+        st.lastCombatAnim = {
+          seq: ++this.animSeq,
+          kind: tableKind === "air" ? "air_recon" : tableKind === "infiltrate" ? "infiltrate" : "recon",
+          side,
+          fromHex: reconFromHex,
+          toHex: hexId,
+          outcome,
+          flippedBlank,
+          flippedRealName: flippedReal ? flippedReal.name : null,
+          wipedCount,
+          total: finalTotal,
+          roll: { red: roll.red, blue: roll.blue, sum: roll.sum },
+          badgeText: flippedBlank
+            ? "💨 清除空白疑兵"
+            : `🎯 揪出 ${flippedReal ? flippedReal.name : "敵真身"}${wipedCount > 0 ? "・全色清場！" : "！"}`,
         };
 
         this.checkEndConditions();
@@ -2896,6 +3203,8 @@
         st.lastReconAnim = {
           seq: this.logSeq,
           hexId,
+          fromHex: reconFromHex,
+          tableKind,
           side,
           tableTitle,
           outcome,
@@ -2905,6 +3214,20 @@
           roll,
           finalTotal,
           modSummary: mod.summary,
+        };
+        st.lastCombatAnim = {
+          seq: ++this.animSeq,
+          kind: tableKind === "air" ? "air_recon" : tableKind === "infiltrate" ? "infiltrate" : "recon",
+          side,
+          fromHex: reconFromHex,
+          toHex: hexId,
+          outcome,
+          flippedBlank: false,
+          flippedRealName: null,
+          wipedCount: 0,
+          total: finalTotal,
+          roll: { red: roll.red, blue: roll.blue, sum: roll.sum },
+          badgeText: "🔎 截獲線索・掛上情報！",
         };
         this.log(
           tableKind === "air" ? "空軍偵照" : "偵查掃雷",
@@ -2919,6 +3242,8 @@
         st.lastReconAnim = {
           seq: this.logSeq,
           hexId,
+          fromHex: reconFromHex,
+          tableKind,
           side,
           tableTitle,
           outcome,
@@ -2928,6 +3253,20 @@
           roll,
           finalTotal,
           modSummary: mod.summary,
+        };
+        st.lastCombatAnim = {
+          seq: ++this.animSeq,
+          kind: tableKind === "air" ? "air_recon" : tableKind === "infiltrate" ? "infiltrate" : "recon",
+          side,
+          fromHex: reconFromHex,
+          toHex: hexId,
+          outcome,
+          flippedBlank: false,
+          flippedRealName: null,
+          wipedCount: 0,
+          total: finalTotal,
+          roll: { red: roll.red, blue: roll.blue, sum: roll.sum },
+          badgeText: `🌫 偵查撲空（總計 ${finalTotal}）`,
         };
         this.log(
           tableKind === "air" ? "空軍偵照" : "偵查掃雷",
@@ -2965,6 +3304,7 @@
       ]);
 
       this.recordActionStat("air_strike");
+      const airFromHex = this.findNearestActiveAirbase(u.hex);
       let dmg = 0;
       if (total >= 11) dmg = 2;
       else if (total >= 9) dmg = 1;
@@ -2988,6 +3328,19 @@
           diceHtml
         );
       }
+
+      st.lastCombatAnim = {
+        seq: ++this.animSeq,
+        kind: "air_strike",
+        side: "kmt",
+        fromHex: airFromHex,
+        toHex: u.hex,
+        dmg,
+        total,
+        targetName: u.name,
+        roll: { red: roll.red, blue: roll.blue, sum: roll.sum },
+        badgeText: dmg > 0 ? `💥 空襲命中 ${u.name} −${dmg} 塊！` : `✈ 空襲落空（總計 ${total}）`,
+      };
 
       this.checkEndConditions();
       if (!st.ended) this.promptInitiative("SI", "空襲結束，紅方可發動奪權");
@@ -3046,6 +3399,14 @@
       }
 
       this.recordActionStat("scout");
+      this.pushActionAnim({
+        kind: "deploy_scout",
+        side,
+        fromHex: relocateFromHex || targetHex,
+        toHex: targetHex,
+        spotted,
+        badgeText: spotted > 0 ? `🔭 偵察佈哨・截獲 ${spotted} 情報！` : "🔭 潛伏佈設偵察兵",
+      });
       if (spotted > 0) {
         this.log(
           "偵察佈哨",
@@ -3215,6 +3576,7 @@
       const slowerSide = redMp < kmtMp ? "red" : kmtMp < redMp ? "kmt" : def.side;
 
       st.battle = {
+        battleId: ++this.animSeq,
         hexId,
         round: 1,
         maxRounds,
@@ -3229,6 +3591,8 @@
         redEchelons,
         kmtEchelons,
         phase: "fire", // 'fire' | 'maneuver' | 'breakaway'
+        lastFireAnim: null,
+        lastManeuverAnim: null,
         roundLog: [
           `⚔ <b>${hexLabel(hexId)}</b> 三區梯隊山地野戰開打（上限 ${maxRounds} 輪${surprise ? "｜★快軍奇襲先攻！" : ""}${
             hasPillbox ? "｜🏰 國軍永久碉堡 −1" : ""
@@ -3239,6 +3603,18 @@
       };
       this.assignBattleDefaultTargets(st.battle.redEchelons, st.battle.kmtEchelons);
       this.assignBattleDefaultTargets(st.battle.kmtEchelons, st.battle.redEchelons);
+
+      st.lastCombatAnim = {
+        seq: ++this.animSeq,
+        kind: "battle_start",
+        side: att.side,
+        fromHex: hexId,
+        toHex: hexId,
+        redName: redU.name,
+        kmtName: kmtU.name,
+        surprise,
+        badgeText: surprise ? `⚡ 奇襲開戰：${att.name}！` : `⚔ 圍殲開戰：${hexLabel(hexId)}！`,
+      };
 
       this.log(
         "圍殲交戰",
@@ -3317,6 +3693,13 @@
       const redU = this.getCombatant(b.redId);
       const kmtU = this.getCombatant(b.kmtId);
       const h = HEXES[b.hexId];
+      const preCubes = {};
+      const preZone = {};
+      for (const e of [...b.redEchelons, ...b.kmtEchelons]) {
+        preCubes[e.id] = e.cubes;
+        preZone[e.id] = e.zone;
+      }
+      const fireEvents = [];
 
       const fireSide = (myEchs, enemyEchs, fallbackMyU, fallbackEnU) => {
         const hits = [];
@@ -3420,16 +3803,38 @@
         return hits;
       };
 
-      const applyHitsToUnitMap = (hitsList, enemySide, enemyEchs, stepTag) => {
+      const applyHitsToUnitMap = (hitsList, enemySide, enemyEchs, stepTag, waveIdx = 0) => {
         const lossByUnit = new Map();
         const diePairByUnit = new Map();
         for (const hit of hitsList) {
           if (hit.warlordShirk) {
             b.roundLog.push(`⚠【省外保存實力】<b>${hit.attacker.name}</b> 擲出自然雙 1，取消射擊並擅自後撤 1 區！`);
+            fireEvents.push({
+              wave: waveIdx,
+              stepTag: "省外保存實力",
+              side: hit.attacker.side,
+              attackerId: hit.attacker.id,
+              attackerName: hit.attacker.name,
+              attackerZone: preZone[hit.attacker.id] != null ? preZone[hit.attacker.id] : hit.attacker.zone,
+              targetId: hit.target.id,
+              targetName: hit.target.name,
+              targetZone: hit.target.zone,
+              dmg: 0,
+              actualLost: 0,
+              targetRemaining: hit.target.cubes,
+              critical: false,
+              warlordShirk: true,
+              zeroedBonus: false,
+              grenade: false,
+              rangeLabel: hit.rangeLabel,
+              total: hit.total,
+              diceHtml: hit.diceHtml || "",
+            });
             continue;
           }
+          let actual = 0;
           if (hit.dmg > 0 && hit.target.cubes > 0) {
-            const actual = Math.min(hit.target.cubes, hit.dmg);
+            actual = Math.min(hit.target.cubes, hit.dmg);
             hit.target.cubes -= actual;
             lossByUnit.set(hit.target.ownerId, (lossByUnit.get(hit.target.ownerId) || 0) + actual);
             if (hit.diePair) diePairByUnit.set(hit.target.ownerId, hit.diePair);
@@ -3442,6 +3847,27 @@
               }）！`
             );
           }
+          fireEvents.push({
+            wave: waveIdx,
+            stepTag,
+            side: hit.attacker.side,
+            attackerId: hit.attacker.id,
+            attackerName: hit.attacker.name,
+            attackerZone: preZone[hit.attacker.id] != null ? preZone[hit.attacker.id] : hit.attacker.zone,
+            targetId: hit.target.id,
+            targetName: hit.target.name,
+            targetZone: hit.target.zone,
+            dmg: hit.dmg,
+            actualLost: actual,
+            targetRemaining: hit.target.cubes,
+            critical: Boolean(hit.critical),
+            warlordShirk: false,
+            zeroedBonus: Boolean(hit.zeroedBonus),
+            grenade: false,
+            rangeLabel: hit.rangeLabel,
+            total: hit.total,
+            diceHtml: hit.diceHtml || "",
+          });
         }
         let totalLost = 0;
         for (const [uid, lost] of lossByUnit.entries()) {
@@ -3458,17 +3884,17 @@
       if (b.surprise && b.round === 1) {
         // Surprise Round 1: Attacker fires FIRST & removes casualties BEFORE surviving defenders return fire!
         if (b.attackerSide === "red") {
-          kmtLoss += applyHitsToUnitMap(fireSide(b.redEchelons, b.kmtEchelons, redU, kmtU), "kmt", b.kmtEchelons, "奇襲先攻");
-          redLoss += applyHitsToUnitMap(fireSide(b.kmtEchelons, b.redEchelons, kmtU, redU), "red", b.redEchelons, "守軍還擊");
+          kmtLoss += applyHitsToUnitMap(fireSide(b.redEchelons, b.kmtEchelons, redU, kmtU), "kmt", b.kmtEchelons, "奇襲先攻", 0);
+          redLoss += applyHitsToUnitMap(fireSide(b.kmtEchelons, b.redEchelons, kmtU, redU), "red", b.redEchelons, "守軍還擊", 1);
         } else {
-          redLoss += applyHitsToUnitMap(fireSide(b.kmtEchelons, b.redEchelons, kmtU, redU), "red", b.redEchelons, "奇襲先攻");
-          kmtLoss += applyHitsToUnitMap(fireSide(b.redEchelons, b.kmtEchelons, redU, kmtU), "kmt", b.kmtEchelons, "守軍還擊");
+          redLoss += applyHitsToUnitMap(fireSide(b.kmtEchelons, b.redEchelons, kmtU, redU), "red", b.redEchelons, "奇襲先攻", 0);
+          kmtLoss += applyHitsToUnitMap(fireSide(b.redEchelons, b.kmtEchelons, redU, kmtU), "kmt", b.kmtEchelons, "守軍還擊", 1);
         }
       } else {
         const rHits = fireSide(b.redEchelons, b.kmtEchelons, redU, kmtU);
         const kHits = fireSide(b.kmtEchelons, b.redEchelons, kmtU, redU);
-        kmtLoss += applyHitsToUnitMap(rHits, "kmt", b.kmtEchelons, "紅方射擊");
-        redLoss += applyHitsToUnitMap(kHits, "red", b.redEchelons, "國方射擊");
+        kmtLoss += applyHitsToUnitMap(rHits, "kmt", b.kmtEchelons, "紅方射擊", 0);
+        redLoss += applyHitsToUnitMap(kHits, "red", b.redEchelons, "國方射擊", 0);
       }
 
       // Optional Step 2: 🔥 紅軍「近戰穿插／手榴彈突擊」（無視掩護，每梯隊每戰限 1 次！）
@@ -3488,8 +3914,13 @@
             const slowMod = enMP <= 2 ? 2 : enMP === 3 ? 1 : 0;
             const tot = r2.sum + slowMod;
             const dmg = tot >= 11 ? 2 : tot >= 10 ? 1 : 0;
+            const gDiceHtml = renderDiceStripHtml([
+              { color: "red", value: r2.red },
+              { color: "blue", value: r2.blue },
+            ]);
+            let actual = 0;
             if (dmg > 0) {
-              const actual = Math.min(tgt.cubes, dmg);
+              actual = Math.min(tgt.cubes, dmg);
               tgt.cubes -= actual;
               kmtLoss += actual;
               this.applyUnitDamage(enU, actual, "紅軍近戰穿插手榴彈突擊", r2);
@@ -3499,10 +3930,53 @@
             } else {
               b.roundLog.push(`🔥【近戰穿插】${e.name} 擲 ${tot}（需 ≥ 10）未成突破。`);
             }
+            fireEvents.push({
+              wave: 2,
+              stepTag: "近戰穿插手榴彈",
+              side: "red",
+              attackerId: e.id,
+              attackerName: e.name,
+              attackerZone: e.zone,
+              targetId: tgt.id,
+              targetName: tgt.name,
+              targetZone: tgt.zone,
+              dmg,
+              actualLost: actual,
+              targetRemaining: tgt.cubes,
+              critical: false,
+              warlordShirk: false,
+              zeroedBonus: false,
+              grenade: true,
+              rangeLabel: "近戰穿插手榴彈",
+              total: tot,
+              diceHtml: gDiceHtml,
+            });
           }
           this.ensureBattleFlagship(b.kmtEchelons);
         }
       }
+
+      b.lastFireAnim = {
+        seq: ++this.animSeq,
+        round: b.round,
+        surprise: Boolean(b.surprise && b.round === 1),
+        redLoss,
+        kmtLoss,
+        preCubes,
+        preZone,
+        events: fireEvents,
+      };
+      st.lastCombatAnim = {
+        seq: ++this.animSeq,
+        kind: "battle_clash",
+        side: b.attackerSide,
+        fromHex: b.hexId,
+        toHex: b.hexId,
+        redLoss,
+        kmtLoss,
+        round: b.round,
+        badgeText: `⚔ 第 ${b.round} 輪交火：紅 −${redLoss} ・ 藍 −${kmtLoss}`,
+      };
 
       // Clear round cover after fire phase
       for (const e of [...b.redEchelons, ...b.kmtEchelons]) e.cover = 0;
@@ -3528,21 +4002,35 @@
       if (!b || b.phase !== "maneuver") return { ok: false };
       const kmtU = this.getCombatant(b.kmtId);
       const effKmtDelta = kmtU && kmtU.isGarrison ? 0 : kmtDelta;
+      const prevZones = {};
+      const nextZones = {};
       for (const e of b.redEchelons) {
         if (e.cubes <= 0) continue;
         const oldZ = e.zone;
+        prevZones[e.id] = oldZ;
         e.zone = Math.max(0, Math.min(2, e.zone + redDelta));
+        nextZones[e.id] = e.zone;
         e.movedLastRound = e.zone !== oldZ;
         if (opts && opts.redCover) e.cover = 1;
       }
       for (const e of b.kmtEchelons) {
         if (e.cubes <= 0) continue;
         const oldZ = e.zone;
+        prevZones[e.id] = oldZ;
         const d = String(e.ownerId).startsWith("GARR:") ? 0 : effKmtDelta;
         e.zone = Math.max(0, Math.min(2, e.zone + d));
+        nextZones[e.id] = e.zone;
         e.movedLastRound = e.zone !== oldZ;
         if (opts && opts.kmtCover) e.cover = 1;
       }
+      b.lastManeuverAnim = {
+        seq: ++this.animSeq,
+        round: b.round,
+        prevZones,
+        nextZones,
+        redCover: Boolean(opts && opts.redCover),
+        kmtCover: Boolean(opts && opts.kmtCover),
+      };
       const zoneZh = ["遠區", "近區", "貼近區"];
       const rAlive = b.redEchelons.find((e) => e.cubes > 0);
       const kAlive = b.kmtEchelons.find((e) => e.cubes > 0);
@@ -3663,6 +4151,37 @@
       const hexId = b.hexId;
       const redU = this.getCombatant(b.redId);
       const kmtU = this.getCombatant(b.kmtId);
+      st.lastBattleSummary = {
+        seq: ++this.animSeq,
+        battleId: b.battleId,
+        hexId,
+        round: b.round,
+        maxRounds: b.maxRounds,
+        surprise: b.surprise,
+        hasPillbox: b.hasPillbox,
+        attackerSide: b.attackerSide,
+        redId: b.redId,
+        kmtId: b.kmtId,
+        redName: redU.name,
+        kmtName: kmtU.name,
+        redColor: redU.color,
+        kmtColor: kmtU.color,
+        redCubes: redU.cubes,
+        kmtCubes: kmtU.cubes,
+        redMaxCubes: redU.maxCubes,
+        kmtMaxCubes: kmtU.maxCubes,
+        redLeaders: [...(redU.leaders || [])],
+        kmtLeaders: [...(kmtU.leaders || [])],
+        kmtIsGarrison: Boolean(kmtU.isGarrison),
+        redTac: this.getTacticalVal(redU),
+        kmtTac: this.getTacticalVal(kmtU),
+        criticalBreakPen: { ...(b.criticalBreakPen || { red: 0, kmt: 0 }) },
+        redEchelons: b.redEchelons.map((e) => ({ ...e })),
+        kmtEchelons: b.kmtEchelons.map((e) => ({ ...e })),
+        roundLog: [...b.roundLog],
+        lastFireAnim: b.lastFireAnim || null,
+        reason,
+      };
       this.log(
         "野戰結束",
         b.attackerSide,
@@ -3919,6 +4438,13 @@
       // 核心鐵律：為滿足勝利條件必須暴露真身（主動亮牌不送敵方破霧勝利！）
       this.revealRealUnit(u.id, "為達成劇本勝利條件主動亮牌：", false);
       this.recordActionStat("objective");
+      this.pushActionAnim({
+        kind: "declare_objective",
+        side,
+        fromHex: u.hex,
+        toHex: u.hex,
+        badgeText: `🚩 亮牌宣告：${legal.label}`,
+      });
       this.log("亮牌宣告", side, `🚩 <b>${u.name}</b> 於 <b>${hexLabel(u.hex)}</b> 主動亮牌宣告執行【${legal.label}】！`);
       this.checkEndConditions();
       if (!st.ended) {
@@ -3943,6 +4469,7 @@
         st.hotseatCurtain = true;
       }
       this.log("主動權移交", next, `🔄 ${reason} ➔ 現由 <b>${next === "red" ? "紅方" : "藍方"}</b> 掌握【主動權】（失敗計數歸零）。`);
+      this.pushInitAnim("handover", next, `🔄 主動權移交 ➔ ${next === "red" ? "紅方" : "藍方"}`);
       this.onInitiativeFlippedWeatherAndErju();
       this.checkEndConditions();
       this.emit();
@@ -3993,6 +4520,18 @@
           "red",
           `⚡ <b>林彪【神速先鋒】</b>發動！<b>奪取主動權自動成功</b>並獲 <b>＋1 迴避標記</b>（失敗計數歸零）！`
         );
+        this.pushInitAnim("si_win", "red", "★ 林彪【神速先鋒】自動奪權成功！");
+        this.pushActionAnim({
+          kind: "leader_skill",
+          side: "red",
+          leaderName: "林彪",
+          skillName: "神速先鋒",
+          leaderImg: (LEADERS["林彪"] && LEADERS["林彪"].img) || null,
+          skillType: "lin_biao",
+          toHex: linU ? linU.hex : null,
+          hexPublic: Boolean(linU && linU.revealed),
+          badgeText: "★ 林彪【神速先鋒】自動奪權！",
+        });
         this.onInitiativeFlippedWeatherAndErju();
         this.emit();
         return { ok: true, stolen: true, usedLinBiao: true };
@@ -4012,6 +4551,7 @@
             activeSide === "red" ? "紅方" : "藍方"
           }保留主動權！`
         );
+        this.pushInitAnim("si_decline", activeSide, `🛡 放棄奪權領迴避・${activeSide === "red" ? "紅方" : "藍方"}續握主動權`);
         if (extra && extra.breakoutUnitId) this.completeBreakout(extra.breakoutUnitId);
         this.emit();
         return { ok: true, stolen: false, declined: true };
@@ -4073,6 +4613,7 @@
           }`,
           diceHtml
         );
+        this.pushInitAnim("si_win", inactiveSide, `⚡ ${inactiveSide === "red" ? "紅方" : "藍方"}奪權成功（${total}）！`);
         this.onInitiativeFlippedWeatherAndErju();
         this.emit();
         return { ok: true, stolen: true, roll, total };
@@ -4089,6 +4630,7 @@
         }保留主動權！`,
         diceHtml
       );
+      this.pushInitAnim("si_fail", activeSide, `🎲 奪權未成（${total}）・${activeSide === "red" ? "紅方" : "藍方"}續握主動權`);
       this.emit();
       return { ok: true, stolen: false, roll, total };
     }
@@ -4160,6 +4702,7 @@
           `⚔ 【爭奪主動權】${vNote}紅骰 <b>${rDie}</b> 對 藍骰 <b>${bDie}</b>（非主動方含加值＝<b>${inactVal}</b> ＞ <b>${actVal}</b>）➔ <b>${inactiveSide === "red" ? "紅方" : "藍方"}搶得主動權！</b>`,
           diceHtml
         );
+        this.pushInitAnim("vfori_switch", inactiveSide, `⚔ 爭權易主 ➔ ${inactiveSide === "red" ? "紅方" : "藍方"}搶得主動權！`);
         this.onInitiativeFlippedWeatherAndErju();
         this.emit();
         return { ok: true, switched: true, rDie, bDie };
@@ -4172,6 +4715,7 @@
         `⚔ 【爭奪主動權】${vNote}紅骰 <b>${rDie}</b> 對 藍骰 <b>${bDie}</b>（平手原方優先，失敗計數升至 ${st.failureCount}）➔ <b>${activeSide === "red" ? "紅方" : "藍方"}穩保主動權！</b>`,
         diceHtml
       );
+      this.pushInitAnim("vfori_keep", activeSide, `⚔ 爭權獲勝・${activeSide === "red" ? "紅方" : "藍方"}穩保主動權！`);
       this.emit();
       return { ok: true, switched: false, rDie, bDie };
     }
@@ -4244,17 +4788,34 @@
       }
       const u = this.findLeaderUnit(side, leaderName);
       const t = ld.skillType;
+      const emitSkillAnim = (toHex, hexPublic, extra = {}) => {
+        this.pushActionAnim({
+          kind: "leader_skill",
+          side,
+          leaderName,
+          skillName: ld.skillName,
+          leaderImg: ld.img || null,
+          skillType: t,
+          fromHex: toHex || null,
+          toHex: toHex || null,
+          hexPublic: Boolean(hexPublic),
+          badgeText: `★ ${leaderName}【${ld.skillName}】！`,
+          ...extra,
+        });
+      };
 
       if (t === "mao_scheme") {
         st.leaderUses[leaderName]--;
         st.leaderBuffs.reconPlus2.red = true;
         st.leaderBuffs.enemyReconMinus2.red = true;
         let hideNote = "";
+        const wasRev = Boolean(u && u.revealed);
         if (u && u.revealed) {
           this.actionHideAndFog(u.id);
           hideNote = "，並將軍委縱隊原地免費蓋回問號補霧";
         }
         this.recordActionStat("leader_skill");
+        emitSkillAnim(u ? u.hex : null, wasRev);
         this.log(
           "將領特技",
           side,
@@ -4294,6 +4855,8 @@
         }
         this.shuffleArray(st.counters);
         this.recordActionStat("leader_skill");
+        const firstH = (exposed[0] || withReserve[0] || {}).hex || null;
+        emitSkillAnim(firstH, true);
         this.log(
           "將領特技",
           side,
@@ -4307,6 +4870,7 @@
         st.leaderUses[leaderName]--;
         st.leaderBuffs.dieTo6[side] = true;
         this.recordActionStat("leader_skill");
+        emitSkillAnim(u ? u.hex : null, Boolean(u && u.revealed));
         this.log(
           "將領特技",
           side,
@@ -4322,6 +4886,7 @@
         st.leaderBuffs.mpBoostUnitId = u.id;
         if (t === "lin_biao") st.leaderBuffs.linRiverAuto6 = true;
         this.recordActionStat("leader_skill");
+        emitSkillAnim(u.hex, Boolean(u.revealed));
         this.log(
           "將領特技",
           side,
@@ -4338,6 +4903,7 @@
         st.leaderBuffs.reconPlus2[side] = true;
         st.leaderBuffs.attackPlus2[side] = true;
         this.recordActionStat("leader_skill");
+        emitSkillAnim(u ? u.hex : null, Boolean(u && u.revealed));
         this.log(
           "將領特技",
           side,
@@ -4351,6 +4917,7 @@
         st.leaderUses[leaderName]--;
         st.leaderBuffs.shield2Ready = true;
         this.recordActionStat("leader_skill");
+        emitSkillAnim(u ? u.hex : null, Boolean(u && u.revealed));
         this.log(
           "將領特技",
           side,
@@ -4386,6 +4953,7 @@
           }
         }
         this.recordActionStat("leader_skill");
+        emitSkillAnim(bestHex || u.hex, Boolean(bestHex || u.revealed), { subEffect: bestHex ? "search" : "fog" });
         this.log(
           "將領特技",
           side,
@@ -4421,6 +4989,7 @@
         st.markers.boats.add(targetEk);
         for (const ph of FERRIES[targetEk].pair || []) st.markers.militia.delete(ph);
         this.recordActionStat("leader_skill");
+        emitSkillAnim(u.hex, true, { edgeKey: targetEk, subEffect: "boats" });
         this.log(
           "將領特技",
           side,
@@ -4450,6 +5019,7 @@
         }
         if (t === "xue_net") st.leaderBuffs.reconPlus2[side] = true;
         this.recordActionStat("leader_skill");
+        emitSkillAnim(targetHex, true, { subEffect: "search" });
         this.log(
           "將領特技",
           side,
@@ -4475,6 +5045,7 @@
         if (sameHexEnemyReal) {
           const ambDie = this.roll2d6();
           this.applyUnitDamage(sameHexEnemyReal, 1, "徐策竹海伏擊", ambDie);
+          emitSkillAnim(u.hex, true, { subEffect: "ambush", badgeText: `★ 徐策【竹海伏擊】直損 1 塊！` });
           this.log(
             "將領特技",
             side,
@@ -4502,6 +5073,7 @@
           }
         }
         this.recordActionStat("leader_skill");
+        emitSkillAnim(u.hex, Boolean(u.revealed), { subEffect: "burn" });
         this.log(
           "將領特技",
           side,
@@ -4517,6 +5089,7 @@
         st.leaderUses[leaderName]--;
         st.leaderBuffs.fortReady[side] = true;
         this.recordActionStat("leader_skill");
+        emitSkillAnim(u ? u.hex : null, Boolean(u && u.revealed), { subEffect: "build" });
         this.log(
           "將領特技",
           side,
@@ -4552,6 +5125,7 @@
           }
         }
         this.recordActionStat("leader_skill");
+        emitSkillAnim(u.hex, Boolean(revokedName || u.revealed), { subEffect: revokedName ? "burn" : "search" });
         this.log(
           "將領特技",
           side,
@@ -4568,11 +5142,13 @@
         st.leaderUses[leaderName]--;
         u.evasive++;
         let hid = false;
+        const wasRev = Boolean(u.revealed);
         if (u.revealed) {
           this.actionHideAndFog(u.id);
           hid = true;
         }
         this.recordActionStat("leader_skill");
+        emitSkillAnim(u.hex, wasRev);
         this.log(
           "將領特技",
           side,
@@ -4594,6 +5170,7 @@
           }
         }
         this.recordActionStat("leader_skill");
+        emitSkillAnim(u.hex, Boolean(u.revealed || cleared > 0));
         this.log(
           "將領特技",
           side,

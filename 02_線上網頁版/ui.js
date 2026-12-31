@@ -25,6 +25,34 @@
     white: { fill: "#f4efe1", hi: "#ffffff", edge: "#594c3c", ink: "#241c14", emblem: "🛡", label: "白軍閥保安" },
   };
 
+  const FACTION_UNIT_ART = {
+    red: { file: "unit_red.webp", alt: "紅色正規軍分隊", role: "紅色正規軍" },
+    black: { file: "unit_black.webp", alt: "黑色游擊隊", role: "黑色游擊隊" },
+    blue: { file: "unit_blue.webp", alt: "藍色正規軍分隊", role: "藍色正規軍" },
+    white: { file: "unit_white.webp", alt: "白色保安團分隊", role: "白色保安團" },
+  };
+
+  function getUnitPortraitInfo(u) {
+    if (!u) return null;
+    if (u.isGarrison) {
+      return { src: "assets/markers/garrison.png?v=4.8", alt: u.name || "機場警備團", isFactionUnit: true };
+    }
+    const ld = u.leaders && u.leaders[0] ? DATA.leaders[u.leaders[0]] : null;
+    if (ld && ld.img) {
+      return { src: `assets/portraits/${encodeURIComponent(ld.img)}?v=1.0`, alt: ld.name, isFactionUnit: false };
+    }
+    const f = FACTION_UNIT_ART[u.color] || FACTION_UNIT_ART.red;
+    return { src: `assets/portraits/${f.file}?v=5.1`, alt: f.alt, isFactionUnit: true };
+  }
+
+  function getUnitRoleFallbackLabel(u) {
+    if (!u) return "分隊指揮";
+    const f = FACTION_UNIT_ART[u.color] || FACTION_UNIT_ART.red;
+    if (u.isSecurityCorps) return "白色保安團";
+    if (u.isSplitDetachment) return `${f.role}（拆出分隊）`;
+    return f.role;
+  }
+
   const UI = {
     selectedUnitId: null,
     selectedHexId: "1708",
@@ -47,6 +75,21 @@
     mobileTab: "map",
     seenLogSeq: 0,
     lastShownAnimSeq: 0,
+    lastMoveAnimSeq: 0,
+    lastCombatAnimSeq: 0,
+    lastInitAnimSeq: 0,
+    mapMoveFx: null,
+    mapCombatFx: null,
+    mapFxRaf: null,
+    battleModalKey: "",
+    battleLastPlayedFireSeq: 0,
+    battleLastPlayedManSeq: 0,
+    battleFinishedSummarySeq: 0,
+    battleClosingSummary: null,
+    battleAnimTimers: [],
+    initModalDelayTimer: null,
+    initModalHoldUntil: 0,
+    camAnimRaf: null,
     cam: { scale: 0.28, x: 40, y: 20, dragging: false, pinching: false, startX: 0, startY: 0, moved: false },
   };
 
@@ -133,6 +176,16 @@
       "assets/markers/zhaxi.png?v=4.8",
       "assets/markers/scout_red.png?v=4.8",
       "assets/markers/scout_kmt.png?v=4.8",
+      "assets/markers/battle_round.png?v=4.8",
+      "assets/markers/crit_damage.png?v=4.8",
+      "assets/markers/target_lock.png?v=4.8",
+      "assets/markers/grenade_used.png?v=4.8",
+      "assets/markers/cover.png?v=4.8",
+      "assets/rulebook/battle_board_terrain.png?v=4.8",
+      "assets/portraits/unit_red.webp?v=5.1",
+      "assets/portraits/unit_black.webp?v=5.1",
+      "assets/portraits/unit_blue.webp?v=5.1",
+      "assets/portraits/unit_white.webp?v=5.1",
     ];
     const seen = new Set(urls);
     for (const ld of Object.values(DATA.leaders || {})) {
@@ -173,6 +226,13 @@
 
   // ==================== CAMERA & PAN / PINCH-ZOOM ====================
 
+  function cancelCamPan() {
+    if (UI.camAnimRaf) {
+      cancelAnimationFrame(UI.camAnimRaf);
+      UI.camAnimRaf = null;
+    }
+  }
+
   function applyCamera() {
     const stage = $("mapStage");
     if (!stage) return;
@@ -180,6 +240,7 @@
   }
 
   function focusHex(hexId, targetScale = null) {
+    cancelCamPan();
     const h = HEXES[hexId];
     const vp = $("mapViewport");
     if (!h || !vp) return;
@@ -191,7 +252,46 @@
     applyCamera();
   }
 
+  function panToHexIfOffscreen(hexId) {
+    const h = HEXES[hexId];
+    const vp = $("mapViewport");
+    if (!h || !vp || UI.cam.dragging || UI.cam.pinching) return;
+    const rect = vp.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    const vx = h.x * UI.cam.scale + UI.cam.x;
+    const vy = h.y * UI.cam.scale + UI.cam.y;
+    const padX = rect.width * 0.16;
+    const padY = rect.height * 0.18;
+    if (vx >= padX && vx <= rect.width - padX && vy >= padY && vy <= rect.height - padY) return;
+    cancelCamPan();
+    const tx = rect.width / 2 - h.x * UI.cam.scale;
+    const ty = rect.height / 2 - h.y * UI.cam.scale;
+    const sx = UI.cam.x;
+    const sy = UI.cam.y;
+    let startTs = null;
+    const dur = 340;
+    const step = (now) => {
+      if (UI.cam.dragging || UI.cam.pinching) {
+        UI.camAnimRaf = null;
+        return;
+      }
+      if (startTs === null) startTs = now;
+      const p = Math.max(0, Math.min(1, (now - startTs) / dur));
+      const ease = 1 - Math.pow(1 - p, 3);
+      UI.cam.x = sx + (tx - sx) * ease;
+      UI.cam.y = sy + (ty - sy) * ease;
+      applyCamera();
+      if (p < 1) {
+        UI.camAnimRaf = requestAnimationFrame(step);
+      } else {
+        UI.camAnimRaf = null;
+      }
+    };
+    UI.camAnimRaf = requestAnimationFrame(step);
+  }
+
   function zoomFullMap() {
+    cancelCamPan();
     const vp = $("mapViewport");
     if (!vp) return;
     const rect = vp.getBoundingClientRect();
@@ -210,6 +310,7 @@
 
     vp.addEventListener("wheel", (e) => {
       e.preventDefault();
+      cancelCamPan();
       const rect = vp.getBoundingClientRect();
       const mx = e.clientX - rect.left;
       const my = e.clientY - rect.top;
@@ -224,6 +325,7 @@
 
     vp.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 && e.pointerType === "mouse") return;
+      cancelCamPan();
       UI.cam.dragging = true;
       UI.cam.moved = false;
       UI.cam.startX = e.clientX - UI.cam.x;
@@ -296,14 +398,27 @@
     if (b) b.classList.add("hidden");
   }
 
-  function openModal(html) {
-    $("modalCard").innerHTML = html;
+  function clearBattleAnimTimers() {
+    for (const t of UI.battleAnimTimers || []) clearTimeout(t);
+    UI.battleAnimTimers = [];
+  }
+
+  function openModal(html, cardClass = "") {
+    const card = $("modalCard");
+    card.className = cardClass ? `modal-card ${cardClass}` : "modal-card";
+    card.innerHTML = html;
     $("modalBackdrop").classList.remove("hidden");
   }
 
   function closeModal() {
+    clearBattleAnimTimers();
+    UI.battleModalKey = "";
+    const card = $("modalCard");
+    if (card) {
+      card.className = "modal-card";
+      card.innerHTML = "";
+    }
     $("modalBackdrop").classList.add("hidden");
-    $("modalCard").innerHTML = "";
   }
 
   // ==================== HOME LOBBY ====================
@@ -411,6 +526,17 @@
     UI.lobbyOpen = false;
     UI.advisorCacheKey = "";
     UI.advisorCacheResult = null;
+    UI.lastMoveAnimSeq = 0;
+    UI.lastCombatAnimSeq = 0;
+    UI.lastInitAnimSeq = 0;
+    UI.mapMoveFx = null;
+    UI.mapCombatFx = null;
+    UI.battleModalKey = "";
+    UI.battleLastPlayedFireSeq = 0;
+    UI.battleLastPlayedManSeq = 0;
+    UI.battleFinishedSummarySeq = 0;
+    UI.battleClosingSummary = null;
+    closeModal();
 
     let mode = "solitaire";
     let playerSide = "red";
@@ -449,6 +575,13 @@
   function stopAllTimers() {
     clearTimeout(UI.aiTimer);
     clearTimeout(UI.specTimer);
+    clearTimeout(UI.initModalDelayTimer);
+    UI.initModalHoldUntil = 0;
+    clearBattleAnimTimers();
+    if (UI.mapFxRaf) {
+      cancelAnimationFrame(UI.mapFxRaf);
+      UI.mapFxRaf = null;
+    }
     UI.specPlaying = false;
   }
 
@@ -861,10 +994,10 @@
           qTxt.textContent = "？";
           g.appendChild(qTxt);
 
-          // Owner translucent peek strip & cameo leader portrait (NEVER visible to enemy!)
+          // Owner translucent peek strip & cameo portrait (leader or faction unit art — NEVER visible to enemy!)
           if (showTruth) {
-            const realLd = realU && realU.leaders && realU.leaders[0] ? DATA.leaders[realU.leaders[0]] : null;
-            if (realLd && realLd.img) {
+            const realPort = realU ? getUnitPortraitInfo(realU) : null;
+            if (realPort && realPort.src) {
               const pClip = `pclip-${c.id}`;
               const defs = svgEl("defs");
               const cp = svgEl("clipPath", { id: pClip });
@@ -883,7 +1016,7 @@
               );
               g.appendChild(
                 svgEl("image", {
-                  href: `assets/portraits/${encodeURIComponent(realLd.img)}?v=1.0`,
+                  href: realPort.src,
                   x: cx + sz / 2 - 54,
                   y: cy - sz / 2 + 6,
                   width: 48,
@@ -948,11 +1081,11 @@
           });
           gPieces.appendChild(g);
         } else {
-          // REVEALED REAL UNIT COUNTER (Portrait + Name + Cubes + MP)
+          // REVEALED REAL UNIT COUNTER (Leader or Four-Faction Unit Art + Name + Cubes)
           const u = it.data;
           const stc = COUNTER_STYLES[u.color] || COUNTER_STYLES.red;
           const isSel = UI.selectedUnitId === u.id || Boolean(draft && draft.selectedTokenId === `U:${u.id}`);
-          const ld = u.leaders && u.leaders[0] ? DATA.leaders[u.leaders[0]] : null;
+          const uPort = getUnitPortraitInfo(u);
           const clipId = `clip-${u.id}`;
 
           const g = svgEl("g", { style: "cursor:pointer;" });
@@ -979,7 +1112,7 @@
             })
           );
 
-          if (ld && ld.img) {
+          if (uPort && uPort.src) {
             const defs = svgEl("defs");
             const cp = svgEl("clipPath", { id: clipId });
             cp.appendChild(svgEl("rect", { x: cx - sz / 2 + 10, y: cy - sz / 2 + 10, width: sz - 20, height: sz - 48, rx: 12 }));
@@ -987,7 +1120,7 @@
             g.appendChild(defs);
             g.appendChild(
               svgEl("image", {
-                href: `assets/portraits/${encodeURIComponent(ld.img)}?v=1.0`,
+                href: uPort.src,
                 x: cx - sz / 2 + 10,
                 y: cy - sz / 2 + 10,
                 width: sz - 20,
@@ -1147,6 +1280,1451 @@
       gAirGarr.appendChild(abG);
     }
     svg.appendChild(gAirGarr);
+
+    // Layer 7: Movement & Combat Trajectories (持續顯示最新移動路徑、空襲／偵照航線、伏擊與開戰脈衝！)
+    const gTrails = svgEl("g", { id: "layerAnimTrails", style: "pointer-events:none;" });
+    if (st.mode !== "fast") {
+      renderMapTrajectoriesLayer(gTrails, st);
+    }
+    svg.appendChild(gTrails);
+
+    // Layer 8: Active 60fps Map Glide / Flight / Explosion FX Layer
+    const gFx = svgEl("g", { id: "layerAnimFx", style: "pointer-events:none;" });
+    svg.appendChild(gFx);
+  }
+
+  // ==================== MAP MOVEMENT & COMBAT TRAJECTORY ANIMATIONS ====================
+
+  const TRAIL_COLORS = {
+    red: { main: "#ff6958", glow: "#ffbfb5", textBg: "#8c1d16" },
+    black: { main: "#ffd875", glow: "#fff3c2", textBg: "#2e2820" },
+    blue: { main: "#66b6ff", glow: "#cbe6ff", textBg: "#164482" },
+    white: { main: "#fff2cc", glow: "#ffffff", textBg: "#574a38" },
+  };
+
+  function getPolylinePointAt(pts, frac) {
+    if (!pts || pts.length === 0) return { x: 0, y: 0, ang: 0 };
+    if (pts.length === 1) return { x: pts[0].x, y: pts[0].y, ang: 0 };
+    let totalLen = 0;
+    const segLens = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const len = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+      segLens.push(len);
+      totalLen += len;
+    }
+    if (totalLen < 1) return { x: pts[0].x, y: pts[0].y, ang: 0 };
+    let target = Math.max(0, Math.min(1, frac)) * totalLen;
+    for (let i = 0; i < segLens.length; i++) {
+      if (target <= segLens[i] || i === segLens.length - 1) {
+        const localT = segLens[i] > 0.01 ? Math.min(1, Math.max(0, target / segLens[i])) : 0;
+        const a = pts[i];
+        const b = pts[i + 1];
+        return {
+          x: a.x + (b.x - a.x) * localT,
+          y: a.y + (b.y - a.y) * localT,
+          ang: Math.atan2(b.y - a.y, b.x - a.x),
+        };
+      }
+      target -= segLens[i];
+    }
+    const last = pts[pts.length - 1];
+    return { x: last.x, y: last.y, ang: 0 };
+  }
+
+  function getQuadBezierPoint(p0, pc, p1, t) {
+    const u = 1 - t;
+    const x = u * u * p0.x + 2 * u * t * pc.x + t * t * p1.x;
+    const y = u * u * p0.y + 2 * u * t * pc.y + t * t * p1.y;
+    const dx = 2 * u * (pc.x - p0.x) + 2 * t * (p1.x - pc.x);
+    const dy = 2 * u * (pc.y - p0.y) + 2 * t * (p1.y - pc.y);
+    return { x, y, ang: Math.atan2(dy, dx) };
+  }
+
+  function computeAirCurveControl(p0, p1) {
+    const mx = (p0.x + p1.x) / 2;
+    const my = (p0.y + p1.y) / 2;
+    const dx = p1.x - p0.x;
+    const dy = p1.y - p0.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const lift = Math.min(460, Math.max(190, dist * 0.28));
+    return { x: mx - (dy / dist) * (lift * 0.32), y: my - lift };
+  }
+
+  function buildArrowHeadPoly(tipX, tipY, ang, size = 44) {
+    const backX = tipX - Math.cos(ang) * size;
+    const backY = tipY - Math.sin(ang) * size;
+    const perpX = -Math.sin(ang) * (size * 0.56);
+    const perpY = Math.cos(ang) * (size * 0.56);
+    return `${tipX.toFixed(1)},${tipY.toFixed(1)} ${(backX + perpX).toFixed(1)},${(backY + perpY).toFixed(1)} ${(backX - perpX).toFixed(1)},${(backY - perpY).toFixed(1)}`;
+  }
+
+  function renderMapTrajectoriesLayer(gTrails, st) {
+    // 1. Latest Movement Trajectory Trails (all moved stacks/units, strictly zero-cheat!)
+    const mv = st.lastMoveAnim;
+    if (mv && Array.isArray(mv.groups) && mv.groups.length > 0 && st.actionCount - (mv.step || 0) <= 3) {
+      const pal = TRAIL_COLORS[mv.color] || TRAIL_COLORS.red;
+      const offsetList = [0, -26, 26, -52, 52];
+      mv.groups.forEach((grp, gIdx) => {
+        if (!grp.path || grp.path.length < 2) return;
+        const rawPts = grp.path.map((hid) => HEXES[hid]).filter(Boolean);
+        if (rawPts.length < 2) return;
+        const offMag = offsetList[gIdx % offsetList.length];
+        const pts = rawPts.map((pt, i) => {
+          if (offMag === 0 || i === 0 || i === rawPts.length - 1) return { x: pt.x, y: pt.y };
+          const prev = rawPts[i - 1];
+          const next = rawPts[i + 1];
+          const dx = next.x - prev.x;
+          const dy = next.y - prev.y;
+          const len = Math.hypot(dx, dy) || 1;
+          return { x: pt.x - (dy / len) * offMag, y: pt.y + (dx / len) * offMag };
+        });
+
+        const pathD = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
+        // Dark contrast halo
+        gTrails.appendChild(
+          svgEl("path", {
+            d: pathD,
+            fill: "none",
+            stroke: "rgba(14, 10, 7, 0.72)",
+            "stroke-width": 30,
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+          })
+        );
+        // Glowing marching dashed trajectory
+        gTrails.appendChild(
+          svgEl("path", {
+            d: pathD,
+            fill: "none",
+            stroke: pal.main,
+            "stroke-width": 15,
+            "stroke-dasharray": "26 12",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+            class: "map-trail-march",
+            opacity: 0.94,
+          })
+        );
+
+        // Origin ring & intermediate waypoint pips
+        const pStart = pts[0];
+        gTrails.appendChild(
+          svgEl("circle", {
+            cx: pStart.x,
+            cy: pStart.y,
+            r: 34,
+            fill: "rgba(16, 12, 8, 0.58)",
+            stroke: pal.main,
+            "stroke-width": 8,
+          })
+        );
+        gTrails.appendChild(svgEl("circle", { cx: pStart.x, cy: pStart.y, r: 12, fill: pal.glow }));
+        for (let i = 1; i < pts.length - 1; i++) {
+          gTrails.appendChild(
+            svgEl("circle", {
+              cx: pts[i].x,
+              cy: pts[i].y,
+              r: 15,
+              fill: pal.glow,
+              stroke: "#18120c",
+              "stroke-width": 5,
+            })
+          );
+        }
+
+        // Destination arrowhead pulled slightly back so it points clearly at the arrived piece
+        const pPrev = pts[pts.length - 2];
+        const pEnd = pts[pts.length - 1];
+        const endAng = Math.atan2(pEnd.y - pPrev.y, pEnd.x - pPrev.x);
+        const pullBack = Math.min(82, Math.hypot(pEnd.x - pPrev.x, pEnd.y - pPrev.y) * 0.35);
+        const tipX = pEnd.x - Math.cos(endAng) * pullBack;
+        const tipY = pEnd.y - Math.sin(endAng) * pullBack;
+        gTrails.appendChild(
+          svgEl("polygon", {
+            points: buildArrowHeadPoly(tipX, tipY, endAng, 54),
+            fill: pal.glow,
+            stroke: "#18120c",
+            "stroke-width": 6,
+            "stroke-linejoin": "round",
+          })
+        );
+
+        // Compact step pill near trajectory midpoint
+        const mid = getPolylinePointAt(pts, 0.5);
+        const steps = pts.length - 1;
+        const lbl =
+          grp.kind === "unit"
+            ? `${(grp.unitName || "").slice(0, 4)}・${steps}格`
+            : grp.count > 1
+            ? `×${grp.count}疊・${steps}格`
+            : `移動 ${steps} 格`;
+        const pw = Math.max(138, lbl.length * 24 + 28);
+        gTrails.appendChild(
+          svgEl("rect", {
+            x: mid.x - pw / 2,
+            y: mid.y - 52,
+            width: pw,
+            height: 38,
+            rx: 12,
+            fill: pal.textBg,
+            stroke: pal.glow,
+            "stroke-width": 4,
+            opacity: 0.94,
+          })
+        );
+        const txt = svgEl("text", {
+          x: mid.x,
+          y: mid.y - 25,
+          "text-anchor": "middle",
+          fill: "#fff9ec",
+          "font-size": 22,
+          "font-weight": 900,
+        });
+        txt.textContent = lbl;
+        gTrails.appendChild(txt);
+      });
+    }
+
+    // 2. Combat / Strike / Recon Map Trajectory Overlay
+    const ca = st.lastCombatAnim;
+    if (ca && ca.toHex && HEXES[ca.toHex]) {
+      const pTo = HEXES[ca.toHex];
+      const pFrom = ca.fromHex && HEXES[ca.fromHex] ? HEXES[ca.fromHex] : pTo;
+
+      if ((ca.kind === "air_strike" || ca.kind === "air_recon") && ca.fromHex !== ca.toHex) {
+        const pc = computeAirCurveControl(pFrom, pTo);
+        const arcD = `M ${pFrom.x.toFixed(1)} ${pFrom.y.toFixed(1)} Q ${pc.x.toFixed(1)} ${pc.y.toFixed(1)} ${pTo.x.toFixed(1)} ${pTo.y.toFixed(1)}`;
+        const isStrike = ca.kind === "air_strike";
+        const col = isStrike ? "#ff5a47" : "#5ce1ff";
+        gTrails.appendChild(
+          svgEl("path", {
+            d: arcD,
+            fill: "none",
+            stroke: "rgba(12, 10, 8, 0.72)",
+            "stroke-width": 26,
+            "stroke-linecap": "round",
+          })
+        );
+        gTrails.appendChild(
+          svgEl("path", {
+            d: arcD,
+            fill: "none",
+            stroke: col,
+            "stroke-width": 12,
+            "stroke-dasharray": "22 10",
+            "stroke-linecap": "round",
+            class: "map-arc-flow",
+          })
+        );
+        gTrails.appendChild(
+          svgEl("circle", { cx: pFrom.x, cy: pFrom.y, r: 42, fill: "none", stroke: col, "stroke-width": 8, opacity: 0.85 })
+        );
+        // Target reticle at target hex
+        gTrails.appendChild(
+          svgEl("circle", {
+            cx: pTo.x,
+            cy: pTo.y,
+            r: 138,
+            fill: isStrike ? "rgba(255, 76, 56, 0.14)" : "rgba(92, 225, 255, 0.14)",
+            stroke: col,
+            "stroke-width": 10,
+            "stroke-dasharray": "20 14",
+          })
+        );
+        const apex = getQuadBezierPoint(pFrom, pc, pTo, 0.5);
+        const tagText = isStrike ? "✈ 國軍空襲航線" : "✈ 高空偵照航線";
+        gTrails.appendChild(
+          svgEl("rect", {
+            x: apex.x - 108,
+            y: apex.y - 44,
+            width: 216,
+            height: 40,
+            rx: 12,
+            fill: isStrike ? "#8f1912" : "#124c70",
+            stroke: "#fff3cf",
+            "stroke-width": 4,
+          })
+        );
+        const tEl = svgEl("text", {
+          x: apex.x,
+          y: apex.y - 16,
+          "text-anchor": "middle",
+          fill: "#fff9ec",
+          "font-size": 22,
+          "font-weight": 900,
+        });
+        tEl.textContent = tagText;
+        gTrails.appendChild(tEl);
+      } else if (ca.kind === "deploy_scout" && ca.fromHex && ca.toHex && ca.fromHex !== ca.toHex) {
+        const sCol = ca.side === "red" ? "#ff927a" : "#7ad4ff";
+        gTrails.appendChild(
+          svgEl("line", {
+            x1: pFrom.x,
+            y1: pFrom.y,
+            x2: pTo.x,
+            y2: pTo.y,
+            stroke: "rgba(12,10,8,0.62)",
+            "stroke-width": 18,
+            "stroke-linecap": "round",
+          })
+        );
+        gTrails.appendChild(
+          svgEl("line", {
+            x1: pFrom.x,
+            y1: pFrom.y,
+            x2: pTo.x,
+            y2: pTo.y,
+            stroke: sCol,
+            "stroke-width": 9,
+            "stroke-dasharray": "16 12",
+            class: "map-arc-flow",
+          })
+        );
+      } else if ((ca.kind === "recon" || ca.kind === "infiltrate") && ca.fromHex !== ca.toHex) {
+        const lineCol = ca.kind === "infiltrate" ? "#ffd54f" : ca.side === "red" ? "#ff8a7a" : "#7ec4ff";
+        gTrails.appendChild(
+          svgEl("line", {
+            x1: pFrom.x,
+            y1: pFrom.y,
+            x2: pTo.x,
+            y2: pTo.y,
+            stroke: "rgba(12,10,8,0.65)",
+            "stroke-width": 20,
+            "stroke-linecap": "round",
+          })
+        );
+        gTrails.appendChild(
+          svgEl("line", {
+            x1: pFrom.x,
+            y1: pFrom.y,
+            x2: pTo.x,
+            y2: pTo.y,
+            stroke: lineCol,
+            "stroke-width": 10,
+            "stroke-dasharray": "18 12",
+            class: "map-arc-flow",
+          })
+        );
+        gTrails.appendChild(
+          svgEl("circle", { cx: pTo.x, cy: pTo.y, r: 125, fill: "none", stroke: lineCol, "stroke-width": 9, "stroke-dasharray": "18 10" })
+        );
+      }
+    }
+
+    // 3. Active Field Battle Pulsing Beacon on Map Hex
+    const bHexId = st.battle ? st.battle.hexId : UI.battleClosingSummary ? UI.battleClosingSummary.hexId : null;
+    if (bHexId && HEXES[bHexId]) {
+      const bh = HEXES[bHexId];
+      const bg = svgEl("g", { class: "map-battle-beacon" });
+      bg.appendChild(
+        svgEl("circle", {
+          cx: bh.x,
+          cy: bh.y,
+          r: 196,
+          fill: "rgba(220, 46, 32, 0.22)",
+          stroke: "#ffe082",
+          "stroke-width": 14,
+          "stroke-dasharray": "28 14",
+        })
+      );
+      bg.appendChild(
+        svgEl("circle", {
+          cx: bh.x,
+          cy: bh.y,
+          r: 152,
+          fill: "none",
+          stroke: "#ff5a45",
+          "stroke-width": 10,
+        })
+      );
+      gTrails.appendChild(bg);
+      gTrails.appendChild(
+        svgEl("rect", {
+          x: bh.x - 118,
+          y: bh.y - 238,
+          width: 236,
+          height: 52,
+          rx: 14,
+          fill: "#a11c14",
+          stroke: "#ffe28a",
+          "stroke-width": 5,
+        })
+      );
+      const bt = svgEl("text", {
+        x: bh.x,
+        y: bh.y - 203,
+        "text-anchor": "middle",
+        fill: "#fff9e6",
+        "font-size": 28,
+        "font-weight": 900,
+      });
+      bt.textContent = "⚔ 圍殲激戰中";
+      gTrails.appendChild(bt);
+    }
+  }
+
+  function getAnimEdgePoint(ek, fallbackHexId) {
+    if (ek) {
+      const f = DATA.ferries && DATA.ferries[ek];
+      if (f && Array.isArray(f.mid) && f.mid.length === 2) return { x: f.mid[0], y: f.mid[1] };
+      const [a, b] = String(ek).split("-");
+      if (HEXES[a] && HEXES[b]) return { x: (HEXES[a].x + HEXES[b].x) / 2, y: (HEXES[a].y + HEXES[b].y) / 2 };
+    }
+    return fallbackHexId && HEXES[fallbackHexId] ? HEXES[fallbackHexId] : null;
+  }
+
+  function showLeaderSkillCutIn(anim) {
+    const area = document.querySelector(".board-area");
+    if (!area || !anim) return;
+    const old = area.querySelector(".skill-cutin-toast");
+    if (old) old.remove();
+    const div = document.createElement("div");
+    div.className = `skill-cutin-toast side-${anim.side || "red"}`;
+    const imgHtml = anim.leaderImg
+      ? `<img src="assets/portraits/${encodeURIComponent(anim.leaderImg)}?v=1.0" alt="${anim.leaderName || "將領"}" />`
+      : "";
+    div.innerHTML = `${imgHtml}<span>${anim.badgeText || `★ ${anim.leaderName}【${anim.skillName}】！`}</span>`;
+    area.appendChild(div);
+    setTimeout(() => {
+      if (div.isConnected) div.remove();
+    }, 2300);
+  }
+
+  function triggerMapAnimations(st) {
+    if (!st || st.mode === "fast" || UI.lobbyOpen) return;
+    const now = performance.now();
+    let started = false;
+
+    // 0. Initiative shift / SI / VforI HUD pulse
+    if (st.lastInitiativeAnim && st.lastInitiativeAnim.seq > UI.lastInitAnimSeq) {
+      UI.lastInitAnimSeq = st.lastInitiativeAnim.seq;
+      const pill = $("pillInitiative");
+      if (pill) {
+        pill.classList.remove("pill-init-pulse");
+        void pill.offsetWidth;
+        pill.classList.add("pill-init-pulse");
+      }
+      if (st.lastInitiativeAnim.kind !== "handover" && st.lastInitiativeAnim.label) {
+        showBanner(st.lastInitiativeAnim.label, false, 2800);
+      }
+    }
+
+    if (st.lastMoveAnim && st.lastMoveAnim.seq > UI.lastMoveAnimSeq) {
+      UI.lastMoveAnimSeq = st.lastMoveAnim.seq;
+      UI.mapMoveFx = { anim: st.lastMoveAnim, startTs: null, durationMs: 760 };
+      started = true;
+      const g0 = st.lastMoveAnim.groups && st.lastMoveAnim.groups[0];
+      if (g0 && g0.path && g0.path.length) {
+        panToHexIfOffscreen(g0.path[g0.path.length - 1]);
+      }
+    }
+
+    if (st.lastCombatAnim && st.lastCombatAnim.seq > UI.lastCombatAnimSeq) {
+      UI.lastCombatAnimSeq = st.lastCombatAnim.seq;
+      const k = st.lastCombatAnim.kind;
+      const isAir = k === "air_strike" || k === "air_recon";
+      const isBuild = k === "build_pillbox" || k === "build_pontoon" || k === "repair_bridge";
+      const isSearch = k === "recon" || k === "infiltrate";
+      const dur = isAir ? 1650 : isBuild || isSearch ? 1480 : 1320;
+      UI.mapCombatFx = { anim: st.lastCombatAnim, startTs: null, durationMs: dur };
+      started = true;
+
+      const viewer = getCurrentViewer(st);
+      const canSeeSkillHex =
+        k !== "leader_skill" ||
+        Boolean(st.lastCombatAnim.hexPublic || viewer === "god" || viewer === st.lastCombatAnim.side);
+      if (k === "leader_skill") {
+        showLeaderSkillCutIn(st.lastCombatAnim);
+      }
+      if (st.lastCombatAnim.toHex && canSeeSkillHex) {
+        panToHexIfOffscreen(st.lastCombatAnim.toHex);
+      }
+
+      // Give the player a brief unobstructed window to enjoy map action FX before SI/VforI modal dims the map!
+      const holdKinds = new Set([
+        "air_strike",
+        "air_recon",
+        "recon",
+        "infiltrate",
+        "ambush",
+        "build_pillbox",
+        "build_pontoon",
+        "repair_bridge",
+        "burn_bridge",
+        "burn_baggage",
+        "seize_boats",
+        "zhaxi_reorg",
+        "town_recruit",
+        "reinforce",
+        "split_unit",
+        "merge_units",
+        "deploy_scout",
+        "declare_objective",
+      ]);
+      if (st.pendingInitiative && !st.battle && !UI.battleClosingSummary && holdKinds.has(k)) {
+        const holdMs = isAir ? 1120 : isBuild || isSearch ? 960 : 840;
+        UI.initModalHoldUntil = now + holdMs;
+        clearTimeout(UI.initModalDelayTimer);
+        UI.initModalDelayTimer = setTimeout(() => {
+          UI.initModalHoldUntil = 0;
+          if (ENG.state) syncBlockingModals(ENG.state);
+        }, holdMs + 30);
+      }
+    }
+
+    if (started || UI.mapMoveFx || UI.mapCombatFx) {
+      drawMapFxFrame(now);
+      ensureMapFxLoop();
+    }
+  }
+
+  function ensureMapFxLoop() {
+    if (UI.mapFxRaf) return;
+    const tick = (now) => {
+      const active = drawMapFxFrame(now);
+      if (active) {
+        UI.mapFxRaf = requestAnimationFrame(tick);
+      } else {
+        UI.mapFxRaf = null;
+      }
+    };
+    UI.mapFxRaf = requestAnimationFrame(tick);
+  }
+
+  function drawMapFxFrame(now) {
+    const gFx = document.getElementById("layerAnimFx");
+    if (!gFx) return false;
+    gFx.innerHTML = "";
+    let anyActive = false;
+
+    // 1. Gliding Counter Ghosts along Movement Paths
+    if (UI.mapMoveFx) {
+      if (UI.mapMoveFx.startTs === null) UI.mapMoveFx.startTs = now;
+      const { anim, startTs, durationMs } = UI.mapMoveFx;
+      const rawT = Math.max(0, (now - startTs) / durationMs);
+      if (rawT >= 1.25) {
+        UI.mapMoveFx = null;
+      } else {
+        anyActive = true;
+        const moveT = Math.min(1, Math.max(0, rawT));
+        const easeT = moveT < 0.5 ? 2 * moveT * moveT : 1 - Math.pow(-2 * moveT + 2, 2) / 2;
+        const fadeOut = rawT > 0.92 ? Math.max(0, 1 - (rawT - 0.92) / 0.33) : 1;
+        const stc = COUNTER_STYLES[anim.color] || COUNTER_STYLES.red;
+
+        for (const grp of anim.groups || []) {
+          const pts = (grp.path || []).map((hid) => HEXES[hid]).filter(Boolean);
+          if (pts.length < 2) continue;
+          const pos = getPolylinePointAt(pts, easeT);
+          const sz = 132;
+          const gg = svgEl("g", { opacity: fadeOut.toFixed(2) });
+
+          // Glowing aura under moving piece
+          gg.appendChild(
+            svgEl("circle", {
+              cx: pos.x,
+              cy: pos.y,
+              r: 92,
+              fill: "rgba(255, 224, 130, 0.24)",
+              stroke: "#ffe082",
+              "stroke-width": 7,
+            })
+          );
+          gg.appendChild(
+            svgEl("rect", {
+              x: pos.x - sz / 2,
+              y: pos.y - sz / 2,
+              width: sz,
+              height: sz,
+              rx: 18,
+              fill: stc.fill,
+              stroke: "#ffe694",
+              "stroke-width": 10,
+            })
+          );
+          if (grp.kind === "unit" && grp.leaderImg) {
+            const pVer = String(grp.leaderImg).startsWith("unit_") ? "5.1" : "1.0";
+            gg.appendChild(
+              svgEl("image", {
+                href: `assets/portraits/${encodeURIComponent(grp.leaderImg)}?v=${pVer}`,
+                x: pos.x - sz / 2 + 10,
+                y: pos.y - sz / 2 + 10,
+                width: sz - 20,
+                height: sz - 42,
+                preserveAspectRatio: "xMidYMin slice",
+              })
+            );
+            const ut = svgEl("text", {
+              x: pos.x,
+              y: pos.y + sz / 2 - 12,
+              "text-anchor": "middle",
+              fill: "#fff9e6",
+              "font-size": 21,
+              "font-weight": 900,
+            });
+            ut.textContent = (grp.unitName || "").slice(0, 4);
+            gg.appendChild(ut);
+          } else {
+            const qt = svgEl("text", {
+              x: pos.x,
+              y: pos.y + 22,
+              "text-anchor": "middle",
+              fill: stc.ink,
+              "font-size": 74,
+              "font-weight": 900,
+              "font-family": "Songti TC, serif",
+            });
+            qt.textContent = "？";
+            gg.appendChild(qt);
+            if (grp.count > 1) {
+              gg.appendChild(
+                svgEl("rect", {
+                  x: pos.x + sz / 2 - 52,
+                  y: pos.y - sz / 2 - 12,
+                  width: 64,
+                  height: 36,
+                  rx: 10,
+                  fill: "#f5a623",
+                  stroke: "#261404",
+                  "stroke-width": 4,
+                })
+              );
+              const ct = svgEl("text", {
+                x: pos.x + sz / 2 - 20,
+                y: pos.y - sz / 2 + 15,
+                "text-anchor": "middle",
+                fill: "#1a0e02",
+                "font-size": 24,
+                "font-weight": 900,
+              });
+              ct.textContent = `×${grp.count}`;
+              gg.appendChild(ct);
+            }
+          }
+          gFx.appendChild(gg);
+
+          // Arrival ripple at destination hex
+          if (rawT > 0.72) {
+            const rp = Math.min(1, (rawT - 0.72) / 0.5);
+            const dest = pts[pts.length - 1];
+            gFx.appendChild(
+              svgEl("circle", {
+                cx: dest.x,
+                cy: dest.y,
+                r: (70 + rp * 155).toFixed(1),
+                fill: "none",
+                stroke: "#ffe082",
+                "stroke-width": Math.max(2, 16 * (1 - rp)).toFixed(1),
+                opacity: (1 - rp).toFixed(2),
+              })
+            );
+          }
+        }
+      }
+    }
+
+    // 2. All Action / Combat / Search / Construction / Engineering / Leader FX on Map
+    if (UI.mapCombatFx) {
+      if (UI.mapCombatFx.startTs === null) UI.mapCombatFx.startTs = now;
+      const { anim, startTs, durationMs } = UI.mapCombatFx;
+      const t = Math.max(0, (now - startTs) / durationMs);
+      if (t >= 1) {
+        UI.mapCombatFx = null;
+      } else {
+        anyActive = true;
+        const viewer = ENG.state ? getCurrentViewer(ENG.state) : "god";
+        const pTo = anim.edgeKey ? getAnimEdgePoint(anim.edgeKey, anim.toHex) : anim.toHex && HEXES[anim.toHex];
+        const pFrom = (anim.fromHex && HEXES[anim.fromHex]) || pTo;
+
+        // Reusable bespoke vector props (Magnifying Glass, Construction Hammer, Rising Flames, Ferry Boat, Float Badge)
+        const drawFloatBadge = (cx, cy, text, bgFill, strokeCol, prog) => {
+          const rise = prog * 128;
+          const alpha = prog < 0.14 ? prog / 0.14 : prog > 0.76 ? (1 - prog) / 0.24 : 1;
+          const bw = Math.max(220, text.length * 30 + 48);
+          const bg = svgEl("g", { opacity: Math.max(0, Math.min(1, alpha)).toFixed(2) });
+          bg.appendChild(
+            svgEl("rect", {
+              x: cx - bw / 2,
+              y: cy - 122 - rise,
+              width: bw,
+              height: 54,
+              rx: 16,
+              fill: bgFill,
+              stroke: strokeCol,
+              "stroke-width": 5,
+            })
+          );
+          const tx = svgEl("text", {
+            x: cx,
+            y: cy - 86 - rise,
+            "text-anchor": "middle",
+            fill: "#fff9ec",
+            "font-size": 28,
+            "font-weight": 900,
+          });
+          tx.textContent = text;
+          bg.appendChild(tx);
+          gFx.appendChild(bg);
+        };
+
+        const drawMagnifyingGlass = (cx, cy, prog, accentCol = "#ffe082") => {
+          const scanPhase = Math.min(1, prog / 0.72);
+          const damp = Math.max(0, 1 - Math.max(0, prog - 0.56) / 0.28);
+          const ox = Math.sin(scanPhase * Math.PI * 2.5) * 86 * damp;
+          const oy = Math.sin(scanPhase * Math.PI * 5.0) * 44 * damp - 16;
+          const mx = cx + ox;
+          const my = cy + oy;
+          const alpha = prog > 0.82 ? Math.max(0, (1 - prog) / 0.18) : 1;
+          const mg = svgEl("g", {
+            transform: `translate(${mx.toFixed(1)},${my.toFixed(1)})`,
+            opacity: alpha.toFixed(2),
+          });
+          // Soft scanning light cone under lens
+          mg.appendChild(
+            svgEl("circle", {
+              cx: 0,
+              cy: 0,
+              r: 92,
+              fill: "rgba(130, 224, 255, 0.20)",
+              stroke: accentCol,
+              "stroke-width": 6,
+              "stroke-dasharray": "16 10",
+            })
+          );
+          // Drop shadow
+          mg.appendChild(svgEl("circle", { cx: 8, cy: 10, r: 68, fill: "rgba(0,0,0,0.36)" }));
+          // Angled wooden handle with brass collar
+          mg.appendChild(
+            svgEl("line", {
+              x1: 48,
+              y1: 48,
+              x2: 128,
+              y2: 128,
+              stroke: "#261408",
+              "stroke-width": 32,
+              "stroke-linecap": "round",
+            })
+          );
+          mg.appendChild(
+            svgEl("line", {
+              x1: 48,
+              y1: 48,
+              x2: 124,
+              y2: 124,
+              stroke: "#8c4f22",
+              "stroke-width": 20,
+              "stroke-linecap": "round",
+            })
+          );
+          mg.appendChild(
+            svgEl("line", {
+              x1: 45,
+              y1: 45,
+              x2: 64,
+              y2: 64,
+              stroke: "#f4d28b",
+              "stroke-width": 24,
+              "stroke-linecap": "round",
+            })
+          );
+          // Lens glass + thick brass rim + specular reflection arc
+          mg.appendChild(
+            svgEl("circle", {
+              cx: 0,
+              cy: 0,
+              r: 68,
+              fill: "rgba(166, 232, 255, 0.36)",
+              stroke: "#2b1c0c",
+              "stroke-width": 22,
+            })
+          );
+          mg.appendChild(
+            svgEl("circle", {
+              cx: 0,
+              cy: 0,
+              r: 68,
+              fill: "none",
+              stroke: "#f4d28b",
+              "stroke-width": 14,
+            })
+          );
+          mg.appendChild(
+            svgEl("path", {
+              d: "M -36 -28 A 46 46 0 0 1 24 -38",
+              fill: "none",
+              stroke: "rgba(255,255,255,0.88)",
+              "stroke-width": 10,
+              "stroke-linecap": "round",
+            })
+          );
+          // Crosshair dot inside glass
+          mg.appendChild(svgEl("circle", { cx: 0, cy: 0, r: 9, fill: accentCol, opacity: 0.9 }));
+          gFx.appendChild(mg);
+        };
+
+        const drawHammerBuild = (cx, cy, prog, accentCol = "#ffd54f") => {
+          const alpha = prog > 0.84 ? Math.max(0, (1 - prog) / 0.16) : 1;
+          // 3 crisp rhythmic hammer strikes across [0, 0.86]
+          const cycle = (prog * 3.4) % 1;
+          // Pull back smoothly -> slam down sharply -> brief bounce
+          const deg =
+            cycle < 0.45
+              ? -12 - (cycle / 0.45) * 44
+              : cycle < 0.65
+              ? -56 + ((cycle - 0.45) / 0.20) * 78
+              : 22 - ((cycle - 0.65) / 0.35) * 34;
+
+          // Impact sparks right after slam down!
+          if (cycle >= 0.58 && cycle < 0.95) {
+            const sp = (cycle - 0.58) / 0.37;
+            gFx.appendChild(
+              svgEl("circle", {
+                cx: cx - 34,
+                cy: cy + 20,
+                r: (26 + sp * 130).toFixed(1),
+                fill: "none",
+                stroke: accentCol,
+                "stroke-width": Math.max(3, 15 * (1 - sp)).toFixed(1),
+                opacity: ((1 - sp) * alpha).toFixed(2),
+              })
+            );
+            for (let i = 0; i < 6; i++) {
+              const ang = -Math.PI * 0.95 + (Math.PI * 0.9 * i) / 5;
+              const r1 = 24 + sp * 55;
+              const r2 = 52 + sp * 125;
+              gFx.appendChild(
+                svgEl("line", {
+                  x1: (cx - 34 + Math.cos(ang) * r1).toFixed(1),
+                  y1: (cy + 20 + Math.sin(ang) * r1).toFixed(1),
+                  x2: (cx - 34 + Math.cos(ang) * r2).toFixed(1),
+                  y2: (cy + 20 + Math.sin(ang) * r2).toFixed(1),
+                  stroke: i % 2 === 0 ? "#fff3a6" : "#ffae42",
+                  "stroke-width": 10,
+                  "stroke-linecap": "round",
+                  opacity: ((1 - sp) * alpha).toFixed(2),
+                })
+              );
+            }
+          }
+
+          // Swinging hammer pivoted near handle grip
+          const hg = svgEl("g", {
+            transform: `translate(${(cx + 66).toFixed(1)},${(cy + 46).toFixed(1)}) rotate(${deg.toFixed(1)})`,
+            opacity: alpha.toFixed(2),
+          });
+          // Wooden shaft
+          hg.appendChild(
+            svgEl("rect", {
+              x: -16,
+              y: -154,
+              width: 32,
+              height: 162,
+              rx: 10,
+              fill: "#9c622e",
+              stroke: "#261608",
+              "stroke-width": 7,
+            })
+          );
+          // Forged steel hammer head (flat poll left + curved peen right)
+          hg.appendChild(
+            svgEl("path", {
+              d: "M -92 -176 L 56 -176 L 82 -148 L 56 -120 L -92 -120 Z",
+              fill: "#cfd9e6",
+              stroke: "#1b2430",
+              "stroke-width": 8,
+              "stroke-linejoin": "round",
+            })
+          );
+          // Steel metallic highlight & striking face accent
+          hg.appendChild(
+            svgEl("rect", {
+              x: -88,
+              y: -170,
+              width: 24,
+              height: 44,
+              rx: 4,
+              fill: "#f0f6ff",
+            })
+          );
+          hg.appendChild(
+            svgEl("line", {
+              x1: -54,
+              y1: -162,
+              x2: 46,
+              y2: -162,
+              stroke: "#ffffff",
+              "stroke-width": 6,
+              opacity: 0.78,
+            })
+          );
+          gFx.appendChild(hg);
+        };
+
+        const drawFlamesBurst = (cx, cy, prog) => {
+          const alpha = prog > 0.78 ? Math.max(0, (1 - prog) / 0.22) : 1;
+          const flick = Math.sin(prog * Math.PI * 10) * 14;
+          const fg = svgEl("g", { opacity: alpha.toFixed(2) });
+          fg.appendChild(
+            svgEl("circle", {
+              cx,
+              cy,
+              r: (42 + prog * 190).toFixed(1),
+              fill: `rgba(255, 82, 24, ${(0.28 * (1 - prog)).toFixed(2)})`,
+              stroke: "#ff6b2b",
+              "stroke-width": Math.max(3, 18 * (1 - prog)).toFixed(1),
+            })
+          );
+          // Outer crimson flame
+          fg.appendChild(
+            svgEl("path", {
+              d: `M ${cx} ${cy - 145 - flick} C ${cx + 76} ${cy - 65}, ${cx + 88} ${cy + 36}, ${cx} ${cy + 72} C ${cx - 88} ${cy + 36}, ${cx - 76} ${cy - 65}, ${cx} ${cy - 145 - flick} Z`,
+              fill: "#e6361c",
+              stroke: "#4a0c06",
+              "stroke-width": 7,
+            })
+          );
+          // Mid amber flame
+          fg.appendChild(
+            svgEl("path", {
+              d: `M ${cx + 8} ${cy - 98 + flick * 0.6} C ${cx + 52} ${cy - 34}, ${cx + 54} ${cy + 28}, ${cx} ${cy + 58} C ${cx - 54} ${cy + 28}, ${cx - 52} ${cy - 34}, ${cx + 8} ${cy - 98 + flick * 0.6} Z`,
+              fill: "#ff9b26",
+            })
+          );
+          // Inner bright yellow core
+          fg.appendChild(
+            svgEl("path", {
+              d: `M ${cx} ${cy - 48} C ${cx + 28} ${cy - 6}, ${cx + 26} ${cy + 24}, ${cx} ${cy + 44} C ${cx - 26} ${cy + 24}, ${cx - 28} ${cy - 6}, ${cx} ${cy - 48} Z`,
+              fill: "#fff394",
+            })
+          );
+          gFx.appendChild(fg);
+        };
+
+        const drawBoatRipple = (cx, cy, prog, success) => {
+          const alpha = prog > 0.8 ? Math.max(0, (1 - prog) / 0.2) : 1;
+          for (let k = 0; k < 2; k++) {
+            const rp = Math.max(0, Math.min(1, prog * 1.25 - k * 0.22));
+            gFx.appendChild(
+              svgEl("circle", {
+                cx,
+                cy,
+                r: (34 + rp * 180).toFixed(1),
+                fill: "none",
+                stroke: success ? "#5ce1ff" : "#ff7e6b",
+                "stroke-width": Math.max(3, 14 * (1 - rp)).toFixed(1),
+                opacity: (1 - rp).toFixed(2),
+              })
+            );
+          }
+          const bx = cx - 72 + prog * 144;
+          const bob = Math.sin(prog * Math.PI * 5) * 10;
+          const bg = svgEl("g", { transform: `translate(${bx.toFixed(1)},${(cy + bob).toFixed(1)})`, opacity: alpha.toFixed(2) });
+          // Wooden ferry hull + sail
+          bg.appendChild(
+            svgEl("path", {
+              d: "M -74 10 L 74 10 L 52 46 L -52 46 Z",
+              fill: "#8f5624",
+              stroke: "#241306",
+              "stroke-width": 7,
+              "stroke-linejoin": "round",
+            })
+          );
+          bg.appendChild(svgEl("line", { x1: 0, y1: 10, x2: 0, y2: -76, stroke: "#f4d28b", "stroke-width": 8 }));
+          bg.appendChild(
+            svgEl("path", {
+              d: "M 4 -72 L 58 -12 L 4 -4 Z",
+              fill: success ? "#fff4d2" : "#ffb5a8",
+              stroke: "#4a3214",
+              "stroke-width": 5,
+            })
+          );
+          gFx.appendChild(bg);
+        };
+
+        if (pTo) {
+          if (anim.kind === "air_strike" || anim.kind === "air_recon") {
+            const isStrike = anim.kind === "air_strike";
+            const pc = computeAirCurveControl(pFrom, pTo);
+            // Warplane flying along curved arc (t: 0 -> 0.56)
+            if (t < 0.6 && anim.fromHex !== anim.toHex) {
+              const ft = Math.min(1, t / 0.52);
+              const pos = getQuadBezierPoint(pFrom, pc, pTo, ft);
+              const deg = (pos.ang * 180) / Math.PI;
+              const pg = svgEl("g", { transform: `translate(${pos.x.toFixed(1)},${pos.y.toFixed(1)}) rotate(${deg.toFixed(1)})` });
+              pg.appendChild(
+                svgEl("line", { x1: -140, y1: 0, x2: -24, y2: 0, stroke: isStrike ? "#ff9852" : "#80e8ff", "stroke-width": 14, opacity: 0.72, "stroke-linecap": "round" })
+              );
+              pg.appendChild(
+                svgEl("path", {
+                  d: "M 54 0 L 12 -12 L -16 -56 L -30 -52 L -14 -10 L -48 -8 L -62 -24 L -72 -20 L -60 0 L -72 20 L -62 24 L -48 8 L -14 10 L -30 52 L -16 56 L 12 12 Z",
+                  fill: isStrike ? "#ffe4b5" : "#d9f6ff",
+                  stroke: isStrike ? "#9c1e14" : "#0e4d78",
+                  "stroke-width": 6,
+                  "stroke-linejoin": "round",
+                })
+              );
+              gFx.appendChild(pg);
+            }
+            // Impact explosion / aerial magnifying-glass radar sweep (t >= 0.4)
+            if (t >= 0.4) {
+              const imp = Math.min(1, (t - 0.4) / 0.6);
+              if (isStrike) {
+                const colRing = anim.dmg > 0 ? "#ff6b2b" : "#ffd54f";
+                gFx.appendChild(
+                  svgEl("circle", {
+                    cx: pTo.x,
+                    cy: pTo.y,
+                    r: (42 + imp * 230).toFixed(1),
+                    fill: anim.dmg > 0 ? `rgba(255, 92, 36, ${(0.38 * (1 - imp)).toFixed(2)})` : "none",
+                    stroke: colRing,
+                    "stroke-width": Math.max(3, 22 * (1 - imp)).toFixed(1),
+                    opacity: (1 - imp).toFixed(2),
+                  })
+                );
+                if (anim.dmg > 0 && imp < 0.65) {
+                  const blastR = 65 + imp * 160;
+                  const pts = [];
+                  for (let i = 0; i < 16; i++) {
+                    const ang = (Math.PI * 2 * i) / 16;
+                    const rr = i % 2 === 0 ? blastR : blastR * 0.46;
+                    pts.push(`${(pTo.x + Math.cos(ang) * rr).toFixed(1)},${(pTo.y + Math.sin(ang) * rr).toFixed(1)}`);
+                  }
+                  gFx.appendChild(
+                    svgEl("polygon", {
+                      points: pts.join(" "),
+                      fill: "#ffca3a",
+                      stroke: "#d92b1e",
+                      "stroke-width": 8,
+                      opacity: (1 - imp / 0.65).toFixed(2),
+                    })
+                  );
+                }
+                drawFloatBadge(pTo.x, pTo.y, anim.badgeText || "✈ 空襲轟炸", anim.dmg > 0 ? "#a61c14" : "#3a3228", "#ffe082", imp);
+              } else {
+                for (let k = 0; k < 2; k++) {
+                  const rp = Math.max(0, Math.min(1, imp * 1.2 - k * 0.2));
+                  gFx.appendChild(
+                    svgEl("circle", {
+                      cx: pTo.x,
+                      cy: pTo.y,
+                      r: (38 + rp * 210).toFixed(1),
+                      fill: "none",
+                      stroke: "#6be8ff",
+                      "stroke-width": Math.max(3, 18 * (1 - rp)).toFixed(1),
+                      opacity: (1 - rp).toFixed(2),
+                    })
+                  );
+                }
+                drawMagnifyingGlass(pTo.x, pTo.y, imp, "#8ef0ff");
+                drawFloatBadge(pTo.x, pTo.y, anim.badgeText || "✈ 高空偵照", "#134d73", "#8ef0ff", imp);
+              }
+            }
+          } else if (anim.kind === "recon" || anim.kind === "infiltrate") {
+            const p = Math.min(1, t);
+            const ringCol =
+              anim.outcome === "fail" ? "#c2b49a" : anim.outcome === "intel" ? "#ffb74d" : "#66f2a6";
+            if (anim.fromHex !== anim.toHex && p < 0.4) {
+              const bp = p / 0.4;
+              const bx = pFrom.x + (pTo.x - pFrom.x) * bp;
+              const by = pFrom.y + (pTo.y - pFrom.y) * bp;
+              gFx.appendChild(svgEl("circle", { cx: bx, cy: by, r: 28, fill: "#ffe680", stroke: "#18120c", "stroke-width": 6 }));
+            }
+            gFx.appendChild(
+              svgEl("circle", {
+                cx: pTo.x,
+                cy: pTo.y,
+                r: (42 + p * 220).toFixed(1),
+                fill: "none",
+                stroke: ringCol,
+                "stroke-width": Math.max(3, 18 * (1 - p)).toFixed(1),
+                opacity: (1 - p).toFixed(2),
+              })
+            );
+            // Bespoke scanning magnifying glass animation!
+            drawMagnifyingGlass(pTo.x, pTo.y, p, ringCol);
+            drawFloatBadge(
+              pTo.x,
+              pTo.y,
+              anim.badgeText || "🔎 偵查掃雷",
+              anim.outcome === "fail" ? "#453a2e" : anim.outcome === "intel" ? "#7a4e10" : "#1c633b",
+              ringCol,
+              p
+            );
+          } else if (anim.kind === "build_pillbox" || anim.kind === "build_pontoon" || anim.kind === "repair_bridge") {
+            const p = Math.min(1, t);
+            const ok = anim.kind !== "repair_bridge" || anim.success !== false;
+            const ringCol = ok ? "#ffd86b" : "#b8aa96";
+            gFx.appendChild(
+              svgEl("circle", {
+                cx: pTo.x,
+                cy: pTo.y,
+                r: (45 + p * 185).toFixed(1),
+                fill: ok ? `rgba(244, 198, 92, ${(0.22 * (1 - p)).toFixed(2)})` : "none",
+                stroke: ringCol,
+                "stroke-width": Math.max(3, 16 * (1 - p)).toFixed(1),
+                opacity: (1 - p).toFixed(2),
+              })
+            );
+            // Bespoke swinging construction hammer + golden sparks!
+            drawHammerBuild(pTo.x, pTo.y, p, ringCol);
+            drawFloatBadge(
+              pTo.x,
+              pTo.y,
+              anim.badgeText || "🔨 構築工程",
+              ok ? "#694612" : "#453a2e",
+              ringCol,
+              p
+            );
+          } else if (anim.kind === "burn_bridge" || anim.kind === "burn_baggage") {
+            const p = Math.min(1, t);
+            drawFlamesBurst(pTo.x, pTo.y, p);
+            drawFloatBadge(pTo.x, pTo.y, anim.badgeText || "🔥 焚毀破壞", "#8f1912", "#ffbe5c", p);
+          } else if (anim.kind === "hide_fog") {
+            const p = Math.min(1, t);
+            const alpha = p > 0.75 ? (1 - p) / 0.25 : 1;
+            const fg = svgEl("g", { opacity: Math.max(0, alpha).toFixed(2) });
+            // Expanding billowing fog clouds around hex
+            const cloudOffs = [
+              [-90, -35, 66],
+              [92, -30, 62],
+              [-55, 58, 70],
+              [64, 54, 68],
+              [0, -76, 60],
+            ];
+            for (const [dx, dy, rr] of cloudOffs) {
+              const distMult = 0.45 + p * 0.95;
+              fg.appendChild(
+                svgEl("circle", {
+                  cx: (pTo.x + dx * distMult).toFixed(1),
+                  cy: (pTo.y + dy * distMult).toFixed(1),
+                  r: (rr * (0.85 + p * 0.45)).toFixed(1),
+                  fill: "rgba(232, 224, 208, 0.52)",
+                  stroke: "rgba(255, 248, 232, 0.72)",
+                  "stroke-width": 4,
+                })
+              );
+            }
+            // Flipping "?" emblem in center
+            const flipScaleX = Math.max(0.12, Math.abs(Math.cos(p * Math.PI * 2)));
+            const stc = COUNTER_STYLES[anim.color] || COUNTER_STYLES.red;
+            const cg = svgEl("g", {
+              transform: `translate(${pTo.x.toFixed(1)},${pTo.y.toFixed(1)}) scale(${flipScaleX.toFixed(2)},1)`,
+            });
+            cg.appendChild(
+              svgEl("rect", { x: -56, y: -56, width: 112, height: 112, rx: 16, fill: stc.fill, stroke: "#ffe082", "stroke-width": 8 })
+            );
+            const qt = svgEl("text", { x: 0, y: 22, "text-anchor": "middle", fill: stc.ink, "font-size": 66, "font-weight": 900, "font-family": "Songti TC, serif" });
+            qt.textContent = "？";
+            cg.appendChild(qt);
+            fg.appendChild(cg);
+            gFx.appendChild(fg);
+            drawFloatBadge(pTo.x, pTo.y, anim.badgeText || "🌫 隱匿佈霧", "#3b342b", "#f4d28b", p);
+          } else if (anim.kind === "flip_real" || anim.kind === "flip_blank") {
+            const p = Math.min(1, t);
+            const isReal = anim.kind === "flip_real";
+            const stc = COUNTER_STYLES[anim.color] || COUNTER_STYLES.red;
+            const flipX = Math.max(0.1, Math.abs(Math.cos(Math.min(1, p * 1.4) * Math.PI)));
+            const rise = isReal ? 0 : p * 90;
+            const alpha = p > 0.78 ? (1 - p) / 0.22 : 1;
+            gFx.appendChild(
+              svgEl("circle", {
+                cx: pTo.x,
+                cy: pTo.y,
+                r: (42 + p * 205).toFixed(1),
+                fill: "none",
+                stroke: isReal ? "#ffe082" : "#cfd8e6",
+                "stroke-width": Math.max(3, 18 * (1 - p)).toFixed(1),
+                opacity: (1 - p).toFixed(2),
+              })
+            );
+            const cg = svgEl("g", {
+              transform: `translate(${pTo.x.toFixed(1)},${(pTo.y - rise).toFixed(1)}) scale(${flipX.toFixed(2)},1)`,
+              opacity: Math.max(0, alpha).toFixed(2),
+            });
+            cg.appendChild(
+              svgEl("rect", {
+                x: -60,
+                y: -60,
+                width: 120,
+                height: 120,
+                rx: 18,
+                fill: isReal ? stc.fill : "#efe8d8",
+                stroke: isReal ? "#ffe27a" : "#7d6d54",
+                "stroke-width": 8,
+              })
+            );
+            const lbl = svgEl("text", {
+              x: 0,
+              y: 16,
+              "text-anchor": "middle",
+              fill: isReal ? "#fff9e6" : "#3a2e20",
+              "font-size": 42,
+              "font-weight": 900,
+            });
+            lbl.textContent = isReal ? "真身" : "空白";
+            cg.appendChild(lbl);
+            gFx.appendChild(cg);
+            drawFloatBadge(pTo.x, pTo.y, anim.badgeText || "🃏 主動翻牌", isReal ? "#8f2218" : "#423a2f", "#ffe082", p);
+          } else if (anim.kind === "split_unit" || anim.kind === "merge_units") {
+            const p = Math.min(1, t);
+            const isSplit = anim.kind === "split_unit";
+            const stc = COUNTER_STYLES[anim.color] || COUNTER_STYLES.red;
+            const sep = isSplit ? p * 128 : (1 - p) * 128;
+            const alpha = p > 0.8 ? (1 - p) / 0.2 : 1;
+            gFx.appendChild(
+              svgEl("circle", {
+                cx: pTo.x,
+                cy: pTo.y,
+                r: (38 + p * 195).toFixed(1),
+                fill: "none",
+                stroke: "#ffe082",
+                "stroke-width": Math.max(3, 16 * (1 - p)).toFixed(1),
+                opacity: (1 - p).toFixed(2),
+              })
+            );
+            for (const dir of [-1, 1]) {
+              const sg = svgEl("g", { opacity: Math.max(0, alpha).toFixed(2) });
+              sg.appendChild(
+                svgEl("rect", {
+                  x: (pTo.x + dir * sep - 44).toFixed(1),
+                  y: (pTo.y - 44).toFixed(1),
+                  width: 88,
+                  height: 88,
+                  rx: 14,
+                  fill: stc.fill,
+                  stroke: "#ffe082",
+                  "stroke-width": 7,
+                })
+              );
+              const sym = svgEl("text", {
+                x: (pTo.x + dir * sep).toFixed(1),
+                y: (pTo.y + 16).toFixed(1),
+                "text-anchor": "middle",
+                fill: stc.ink,
+                "font-size": 44,
+                "font-weight": 900,
+              });
+              sym.textContent = stc.emblem;
+              sg.appendChild(sym);
+              gFx.appendChild(sg);
+            }
+            drawFloatBadge(pTo.x, pTo.y, anim.badgeText || (isSplit ? "✂ 拆分縱隊" : "🤝 會合整編"), "#5c3d12", "#ffe082", p);
+          } else if (anim.kind === "seize_boats") {
+            const p = Math.min(1, t);
+            drawBoatRipple(pTo.x, pTo.y, p, anim.success !== false);
+            drawFloatBadge(pTo.x, pTo.y, anim.badgeText || "⛵ 奪取渡船", anim.success !== false ? "#145773" : "#5e241d", "#80e8ff", p);
+          } else if (anim.kind === "zhaxi_reorg" || anim.kind === "town_recruit" || anim.kind === "reinforce" || anim.kind === "declare_objective") {
+            const p = Math.min(1, t);
+            const ok = anim.kind !== "reinforce" || anim.arrived !== false;
+            const ringCol =
+              anim.kind === "declare_objective"
+                ? "#ffe066"
+                : anim.side === "red"
+                ? "#ff7a66"
+                : "#6bb8ff";
+            for (let k = 0; k < 2; k++) {
+              const rp = Math.max(0, Math.min(1, p * 1.25 - k * 0.22));
+              gFx.appendChild(
+                svgEl("circle", {
+                  cx: pTo.x,
+                  cy: pTo.y,
+                  r: (42 + rp * 225).toFixed(1),
+                  fill: "none",
+                  stroke: ok ? ringCol : "#a89d8a",
+                  "stroke-width": Math.max(3, 18 * (1 - rp)).toFixed(1),
+                  opacity: (1 - rp).toFixed(2),
+                })
+              );
+            }
+            const alpha = p > 0.78 ? (1 - p) / 0.22 : 1;
+            if (anim.kind === "town_recruit") {
+              // Rising wooden troop cube (+1)
+              const stc = COUNTER_STYLES[anim.color] || COUNTER_STYLES.red;
+              const cy = pTo.y - p * 95;
+              const cg = svgEl("g", { opacity: Math.max(0, alpha).toFixed(2) });
+              cg.appendChild(svgEl("rect", { x: pTo.x - 42, y: cy - 42, width: 84, height: 84, rx: 14, fill: stc.fill, stroke: "#ffe082", "stroke-width": 8 }));
+              const pt = svgEl("text", { x: pTo.x, y: cy + 16, "text-anchor": "middle", fill: stc.ink, "font-size": 44, "font-weight": 900 });
+              pt.textContent = "＋1";
+              cg.appendChild(pt);
+              gFx.appendChild(cg);
+            } else if (anim.kind === "zhaxi_reorg") {
+              // Upward speed chevrons symbolizing shedding baggage
+              for (let k = 0; k < 3; k++) {
+                const cy = pTo.y + 40 - k * 42 - p * 90;
+                gFx.appendChild(
+                  svgEl("path", {
+                    d: `M ${pTo.x - 58} ${cy + 28} L ${pTo.x} ${cy - 18} L ${pTo.x + 58} ${cy + 28}`,
+                    fill: "none",
+                    stroke: "#ffe082",
+                    "stroke-width": 16,
+                    "stroke-linecap": "round",
+                    "stroke-linejoin": "round",
+                    opacity: Math.max(0, alpha).toFixed(2),
+                  })
+                );
+              }
+            } else if (anim.kind === "declare_objective") {
+              // Golden vertical triumph pillar
+              gFx.appendChild(
+                svgEl("rect", {
+                  x: pTo.x - 48 * (1 - p * 0.4),
+                  y: pTo.y - 320,
+                  width: 96 * (1 - p * 0.4),
+                  height: 360,
+                  rx: 40,
+                  fill: "rgba(255, 224, 112, 0.32)",
+                  opacity: Math.max(0, 1 - p).toFixed(2),
+                })
+              );
+            }
+            drawFloatBadge(pTo.x, pTo.y, anim.badgeText || "🚩 戰場行動", ok ? "#7a2318" : "#423a2f", ok ? "#ffe082" : "#bfb29c", p);
+          } else if (anim.kind === "deploy_scout") {
+            const p = Math.min(1, t);
+            const sCol = anim.side === "red" ? "#ff8a75" : "#6be0ff";
+            if (anim.fromHex !== anim.toHex && p < 0.5) {
+              const sp = p / 0.5;
+              const bx = pFrom.x + (pTo.x - pFrom.x) * sp;
+              const by = pFrom.y + (pTo.y - pFrom.y) * sp;
+              gFx.appendChild(
+                svgEl("image", {
+                  href: `assets/markers/${anim.side === "red" ? "scout_red.png" : "scout_kmt.png"}?v=4.8`,
+                  x: bx - 48,
+                  y: by - 48,
+                  width: 96,
+                  height: 96,
+                })
+              );
+            }
+            for (let k = 0; k < 2; k++) {
+              const rp = Math.max(0, Math.min(1, p * 1.3 - k * 0.25));
+              gFx.appendChild(
+                svgEl("circle", {
+                  cx: pTo.x,
+                  cy: pTo.y,
+                  r: (38 + rp * 205).toFixed(1),
+                  fill: "none",
+                  stroke: anim.spotted > 0 ? "#ffd54f" : sCol,
+                  "stroke-width": Math.max(3, 16 * (1 - rp)).toFixed(1),
+                  opacity: (1 - rp).toFixed(2),
+                })
+              );
+            }
+            drawFloatBadge(pTo.x, pTo.y, anim.badgeText || "🔭 偵察佈哨", anim.spotted > 0 ? "#7a4e10" : "#1d4a5c", "#ffe082", p);
+          } else if (anim.kind === "leader_skill") {
+            const canShowHex = Boolean(anim.hexPublic || viewer === "god" || viewer === anim.side);
+            if (canShowHex) {
+              const p = Math.min(1, t);
+              const alpha = p > 0.8 ? (1 - p) / 0.2 : 1;
+              // Radiant golden 8-pointed commander starburst
+              const starR = 72 + Math.sin(Math.min(1, p * 1.4) * Math.PI) * 90;
+              const pts = [];
+              for (let i = 0; i < 16; i++) {
+                const ang = (Math.PI * 2 * i) / 16 + p * 0.7;
+                const rr = i % 2 === 0 ? starR : starR * 0.48;
+                pts.push(`${(pTo.x + Math.cos(ang) * rr).toFixed(1)},${(pTo.y + Math.sin(ang) * rr).toFixed(1)}`);
+              }
+              gFx.appendChild(
+                svgEl("polygon", {
+                  points: pts.join(" "),
+                  fill: "rgba(255, 224, 112, 0.34)",
+                  stroke: "#ffe082",
+                  "stroke-width": 7,
+                  opacity: Math.max(0, alpha).toFixed(2),
+                })
+              );
+              if (anim.subEffect === "search") drawMagnifyingGlass(pTo.x, pTo.y, p, "#ffe082");
+              else if (anim.subEffect === "build") drawHammerBuild(pTo.x, pTo.y, p, "#ffe082");
+              else if (anim.subEffect === "burn") drawFlamesBurst(pTo.x, pTo.y, p);
+              else if (anim.subEffect === "boats") drawBoatRipple(pTo.x, pTo.y, p, true);
+              else if (anim.leaderImg) {
+                // Circular framed commander portrait medallion
+                const clipId = `skclip-${anim.seq}`;
+                const defs = svgEl("defs");
+                const cp = svgEl("clipPath", { id: clipId });
+                cp.appendChild(svgEl("circle", { cx: pTo.x, cy: pTo.y, r: 66 }));
+                defs.appendChild(cp);
+                gFx.appendChild(defs);
+                const mg = svgEl("g", { opacity: Math.max(0, alpha).toFixed(2) });
+                mg.appendChild(svgEl("circle", { cx: pTo.x, cy: pTo.y, r: 72, fill: "#1d140a", stroke: "#ffe27a", "stroke-width": 9 }));
+                mg.appendChild(
+                  svgEl("image", {
+                    href: `assets/portraits/${encodeURIComponent(anim.leaderImg)}?v=1.0`,
+                    x: pTo.x - 66,
+                    y: pTo.y - 66,
+                    width: 132,
+                    height: 132,
+                    preserveAspectRatio: "xMidYMin slice",
+                    "clip-path": `url(#${clipId})`,
+                  })
+                );
+                gFx.appendChild(mg);
+              }
+              drawFloatBadge(pTo.x, pTo.y, anim.badgeText || "★ 將領特技發動", anim.side === "red" ? "#8c1e16" : "#184685", "#ffe082", p);
+            }
+          } else if (anim.kind === "ambush") {
+            const p = Math.min(1, t);
+            if (p < 0.7) {
+              const sOp = (1 - p / 0.7).toFixed(2);
+              const span = 140 * Math.min(1, p / 0.28);
+              gFx.appendChild(
+                svgEl("line", {
+                  x1: pTo.x - span,
+                  y1: pTo.y - span,
+                  x2: pTo.x + span,
+                  y2: pTo.y + span,
+                  stroke: "#ff5c47",
+                  "stroke-width": 22,
+                  "stroke-linecap": "round",
+                  opacity: sOp,
+                })
+              );
+              gFx.appendChild(
+                svgEl("line", {
+                  x1: pTo.x + span,
+                  y1: pTo.y - span,
+                  x2: pTo.x - span,
+                  y2: pTo.y + span,
+                  stroke: "#ffd54f",
+                  "stroke-width": 16,
+                  "stroke-linecap": "round",
+                  opacity: sOp,
+                })
+              );
+            }
+            gFx.appendChild(
+              svgEl("circle", {
+                cx: pTo.x,
+                cy: pTo.y,
+                r: (40 + p * 220).toFixed(1),
+                fill: "none",
+                stroke: "#ff725c",
+                "stroke-width": Math.max(3, 18 * (1 - p)).toFixed(1),
+                opacity: (1 - p).toFixed(2),
+              })
+            );
+            drawFloatBadge(pTo.x, pTo.y, anim.badgeText || "🌲 黑游擊伏擊", "#781e18", "#ffd875", p);
+          } else {
+            // battle_start / battle_clash shockwave
+            const p = Math.min(1, t);
+            for (let k = 0; k < 2; k++) {
+              const rp = Math.max(0, Math.min(1, p * 1.25 - k * 0.22));
+              gFx.appendChild(
+                svgEl("circle", {
+                  cx: pTo.x,
+                  cy: pTo.y,
+                  r: (48 + rp * 250).toFixed(1),
+                  fill: "none",
+                  stroke: k === 0 ? "#ff5240" : "#ffe082",
+                  "stroke-width": Math.max(3, 22 * (1 - rp)).toFixed(1),
+                  opacity: (1 - rp).toFixed(2),
+                })
+              );
+            }
+            drawFloatBadge(pTo.x, pTo.y, anim.badgeText || "⚔ 圍殲開戰！", "#9c1a12", "#ffe082", p);
+          }
+        }
+      }
+    }
+    return anyActive;
   }
 
   // ==================== CLICK HANDLERS ====================
@@ -1426,16 +3004,17 @@
               ? `<div class="unit-skill-desc"><b>${ld.name}（${ld.role}｜戰術 ${tac >= 0 ? "+" : ""}${tac}）</b>：${ld.desc}</div>`
               : "";
 
+          const uPort = getUnitPortraitInfo(u);
           return `
             <div class="unit-card${selCls}${elimCls}" data-uid="${u.id}">
               <div class="unit-card-top">
-                ${ld && ld.img ? `<img class="unit-portrait" src="assets/portraits/${encodeURIComponent(ld.img)}?v=1.0" alt="${ld.name}" />` : ""}
+                ${uPort && uPort.src ? `<img class="unit-portrait" src="${uPort.src}" alt="${uPort.alt}" />` : ""}
                 <div class="unit-meta">
                   <div class="unit-name-row">
-                    <span class="unit-name">${u.name}${u.isSecurityCorps ? "（保安團）" : ""}</span>
+                    <span class="unit-name">${u.name}${u.isSecurityCorps && !u.name.includes("保安團") ? "（保安團）" : ""}</span>
                     ${badge}
                   </div>
-                  <div class="unit-sub">${u.leaders.join("、") || "地方指揮官"}（戰術 ${tac >= 0 ? "+" : ""}${tac}）｜${u.cubes} 塊（約 ${ENG.getTroopHeadcount(
+                  <div class="unit-sub">${u.leaders.join("、") || getUnitRoleFallbackLabel(u)}（戰術 ${tac >= 0 ? "+" : ""}${tac}）｜${u.cubes} 塊（約 ${ENG.getTroopHeadcount(
                     u
                   ).toLocaleString()} 人）${u.evasive > 0 ? `｜迴避×${u.evasive}` : ""}</div>
                 </div>
@@ -1605,13 +3184,13 @@
     const piecesHtml = [
       ...realsHere.map((u) => {
         const isEnemy = u.side !== side;
-        const ld = u.leaders && u.leaders[0] ? DATA.leaders[u.leaders[0]] : null;
+        const uPort = getUnitPortraitInfo(u);
         return `
           <div class="hex-counter-row${isEnemy ? " enemy" : ""}">
             <div style="display:flex;align-items:center;gap:8px;">
-              ${ld && ld.img ? `<img src="assets/portraits/${encodeURIComponent(ld.img)}?v=1.0" alt="${ld.name}" style="width:36px;height:36px;border-radius:6px;object-fit:cover;object-position:top;border:1.5px solid var(--brass);" />` : ""}
+              ${uPort && uPort.src ? `<img src="${uPort.src}" alt="${uPort.alt}" style="width:36px;height:36px;border-radius:6px;object-fit:cover;object-position:top;border:1.5px solid var(--brass);" />` : ""}
               <div>
-                <b>${u.name}</b>（${u.leaders.join("、") || "地方將領"}・真身暴露）<br/>
+                <b>${u.name}</b>（${u.leaders.join("、") || getUnitRoleFallbackLabel(u)}・真身暴露）<br/>
                 <span style="font-size:12px;color:var(--muted);">${u.cubes} 塊・移動力 ${ENG.getUnitMP(u)}・戰術 ${ENG.getTacticalVal(u) >= 0 ? "+" : ""}${ENG.getTacticalVal(u)}</span>
               </div>
             </div>
@@ -1623,7 +3202,7 @@
         const isEnemy = c.side !== side;
         const showTruth = canSeeCounterTruth(st, c);
         const realU = showTruth && c.isReal ? ENG.getUnit(c.realUnitId) : null;
-        const realLd = realU && realU.leaders && realU.leaders[0] ? DATA.leaders[realU.leaders[0]] : null;
+        const realPort = realU ? getUnitPortraitInfo(realU) : null;
         const canReconThis =
           isHumanTurn(st) &&
           !st.moveDraft &&
@@ -1636,7 +3215,7 @@
         return `
           <div class="hex-counter-row${isEnemy ? " enemy" : ""}${c.intel ? " intel" : ""}">
             <div style="display:flex;align-items:center;gap:8px;">
-              ${realLd && realLd.img ? `<img src="assets/portraits/${encodeURIComponent(realLd.img)}?v=1.0" alt="${realLd.name}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;object-position:top;border:1.5px solid var(--brass);" />` : ""}
+              ${realPort && realPort.src ? `<img src="${realPort.src}" alt="${realPort.alt}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;object-position:top;border:1.5px solid var(--brass);" />` : ""}
               <div>
                 <b>${COUNTER_STYLES[c.color].label} 問號（？）</b>${c.intel ? " 🏷 <b>情報</b>" : ""}<br/>
                 <span style="font-size:12px;color:var(--muted);">${
@@ -2833,20 +4412,38 @@
       curEl.classList.add("hidden");
     }
 
+    // Capture newly finished battle summary so closing fatal fire animation ALWAYS plays inside Battle Modal!
+    if (
+      st.mode !== "fast" &&
+      !st.battle &&
+      st.lastBattleSummary &&
+      st.lastBattleSummary.seq > UI.battleFinishedSummarySeq
+    ) {
+      UI.battleFinishedSummarySeq = st.lastBattleSummary.seq;
+      UI.battleClosingSummary = st.lastBattleSummary;
+    }
+
     // Active Blank Return Allocation Modal (when enemy swept a human player's blank & 2+ same-color corps have space!)
-    if (st.pendingBlankReturn && isHumanTurn(st)) {
+    if (st.pendingBlankReturn && isHumanTurn(st) && !UI.battleClosingSummary) {
       renderBlankReturnModal(st);
       return;
     }
 
-    // Active Battle Modal (for human modes)
-    if (st.battle && isHumanTurn(st)) {
-      renderBattleModal(st);
+    // Active Battle Modal (opens automatically in Solitaire, Hotseat, AND Spectator modes!)
+    if (st.battle && st.mode !== "fast" && (isHumanTurn(st) || st.mode === "spectator")) {
+      renderBattleModal(st, null);
       return;
     }
 
-    // Active SI / VforI Modal (for human modes)
+    // Closing Battle Replay Modal (keeps Battle Board visible to show closing attack animation & final result!)
+    if (UI.battleClosingSummary && st.mode !== "fast") {
+      renderBattleModal(st, UI.battleClosingSummary);
+      return;
+    }
+
+    // Active SI / VforI Modal (for human modes, respecting brief unobstructed map FX reveal window!)
     if (st.pendingInitiative && isHumanTurn(st)) {
+      if (UI.initModalHoldUntil > performance.now()) return;
       renderInitiativeModal(st);
       return;
     }
@@ -3143,40 +4740,216 @@
     mountModalAdvisor(st, p.ownerSide, { closeModalFirst: true });
   }
 
-  function renderBattleModal(st) {
-    const b = st.battle;
-    const redU = ENG.getCombatant(b.redId);
-    const kmtU = ENG.getCombatant(b.kmtId);
-    const zones = [0, 1, 2];
-    const zoneNames = ["遠區（極遠／遠距）", "近區（交火中堅）", "貼近區（白刃衝鋒）"];
+  function renderBattleModal(st, summaryOverride = null) {
+    const isFinished = Boolean(summaryOverride);
+    const b = summaryOverride || st.battle;
+    if (!b) return;
 
-    const zonesHtml = zones
-      .map((z) => {
-        const rChips = b.redEchelons
-          .filter((e) => e.cubes > 0 && e.zone === z)
-          .map((e) => {
-            const scr = ENG.isEchelonScreened(e, b.redEchelons) ? " 🛡遮蔽" : "";
-            const cov = e.cover > 0 ? ` 煙掩−${e.cover}` : "";
-            const flag = e.hasLeader ? " ★旗艦" : "";
-            return `<div class="ech-chip ech-red">🔴 ${e.name}（${e.cubes}塊${flag}${scr}${cov}）</div>`;
-          })
+    const redU = isFinished
+      ? {
+          id: b.redId,
+          name: b.redName,
+          color: b.redColor || "red",
+          cubes: b.redCubes,
+          maxCubes: b.redMaxCubes || 10,
+          leaders: b.redLeaders || [],
+          isGarrison: false,
+          evasive: 0,
+        }
+      : ENG.getCombatant(b.redId);
+    const kmtU = isFinished
+      ? {
+          id: b.kmtId,
+          name: b.kmtName,
+          color: b.kmtColor || "blue",
+          cubes: b.kmtCubes,
+          maxCubes: b.kmtMaxCubes || 10,
+          leaders: b.kmtLeaders || [],
+          isGarrison: Boolean(b.kmtIsGarrison),
+          evasive: 0,
+        }
+      : ENG.getCombatant(b.kmtId);
+
+    const fireAnim = b.lastFireAnim || null;
+    const manAnim = !isFinished && b.lastManeuverAnim ? b.lastManeuverAnim : null;
+    const isSpec = st.mode === "spectator";
+    const modalKey = [
+      isFinished ? "FIN" : "LIVE",
+      b.battleId || 0,
+      b.round,
+      b.phase || "done",
+      fireAnim ? fireAnim.seq : 0,
+      manAnim ? manAnim.seq : 0,
+      b.redEchelons.map((e) => `${e.id}:${e.cubes}:${e.zone}:${e.targetId || ""}`).join(","),
+      b.kmtEchelons.map((e) => `${e.id}:${e.cubes}:${e.zone}:${e.targetId || ""}`).join(","),
+      isSpec ? (UI.specPlaying ? "sp1" : "sp0") : "hum",
+      UI.advisorEnabled ? "adv1" : "adv0",
+    ].join("|");
+
+    // Guard against duplicate renderAll() wiping an in-flight attack animation!
+    if (UI.battleModalKey === modalKey && !$("modalBackdrop").classList.contains("hidden")) {
+      return;
+    }
+    UI.battleModalKey = modalKey;
+
+    const redLd = redU.leaders && redU.leaders[0] ? DATA.leaders[redU.leaders[0]] : null;
+    const kmtLd = kmtU.leaders && kmtU.leaders[0] ? DATA.leaders[kmtU.leaders[0]] : null;
+    const redTac = isFinished ? b.redTac : ENG.getTacticalVal(redU);
+    const kmtTac = isFinished ? b.kmtTac : ENG.getTacticalVal(kmtU);
+    const redCritPen = (b.criticalBreakPen && b.criticalBreakPen.red) || 0;
+    const kmtCritPen = (b.criticalBreakPen && b.criticalBreakPen.kmt) || 0;
+
+    const myHumanSide = st.mode === "hotseat" ? st.initiative : st.playerSide;
+    const canRetargetEnemy = !isFinished && !isSpec && b.phase === "fire";
+    const enemySideForHuman = myHumanSide === "red" ? "kmt" : "red";
+    const myEchsForHuman = myHumanSide === "red" ? b.redEchelons : b.kmtEchelons;
+    const focusedEnemyIds = new Set(myEchsForHuman.filter((e) => e.cubes > 0 && e.targetId).map((e) => e.targetId));
+
+    const showRoundFireLost = Boolean(
+      fireAnim &&
+        fireAnim.round === b.round &&
+        (b.phase === "maneuver" || (isFinished && !String(b.reason || "").includes("脫離")))
+    );
+
+    const buildEchCardHtml = (e, sideEchelons, sideKey) => {
+      const preC =
+        showRoundFireLost && fireAnim && fireAnim.preCubes && fireAnim.preCubes[e.id] != null
+          ? fireAnim.preCubes[e.id]
+          : e.cubes;
+      const showCard = e.cubes > 0 || (showRoundFireLost && preC > 0);
+      if (!showCard) return "";
+
+      const justKilled = e.cubes <= 0 && showRoundFireLost && preC > 0;
+      const lostThisRound = showRoundFireLost ? Math.max(0, preC - e.cubes) : 0;
+      const scr = !isFinished && e.cubes > 0 && ENG.isEchelonScreened(e, sideEchelons);
+      const ownerU = isFinished ? (sideKey === "red" ? redU : kmtU) : ENG.getCombatant(e.ownerId) || (sideKey === "red" ? redU : kmtU);
+      const echPort = e.hasLeader && ownerU ? getUnitPortraitInfo(ownerU) : null;
+      const justMoved =
+        Boolean(manAnim && manAnim.seq > UI.battleLastPlayedManSeq && manAnim.prevZones && manAnim.prevZones[e.id] !== undefined && manAnim.prevZones[e.id] !== e.zone);
+      const isClickableEnemy = canRetargetEnemy && sideKey === enemySideForHuman && e.cubes > 0 && !scr;
+      const isFocusedTarget = canRetargetEnemy && sideKey === enemySideForHuman && focusedEnemyIds.has(e.id);
+
+      const cubePips = [];
+      for (let i = 0; i < e.cubes; i++) cubePips.push(`<span class="ech-cube c-${e.color}"></span>`);
+      for (let i = 0; i < lostThisRound; i++) cubePips.push(`<span class="ech-cube c-lost" title="本輪損耗"></span>`);
+
+      const tags = [];
+      if (e.hasLeader) tags.push(`<span class="ech-tag tag-flag">★旗艦</span>`);
+      if (scr) tags.push(`<span class="ech-tag tag-screen">🛡前衛遮蔽</span>`);
+      if (e.cover > 0)
+        tags.push(`<span class="ech-tag"><img src="assets/markers/cover.png?v=4.8" alt="掩護" />掩護 −${e.cover}</span>`);
+      if (!isFinished && b.round >= 2 && e.lastTargetId && !justKilled)
+        tags.push(`<span class="ech-tag"><img src="assets/markers/target_lock.png?v=4.8" alt="標定" />標定射界</span>`);
+      if (e.flankUsed)
+        tags.push(`<span class="ech-tag"><img src="assets/markers/grenade_used.png?v=4.8" alt="穿插已用" />穿插已用</span>`);
+      if (justKilled) tags.push(`<span class="ech-tag tag-killed">☠ 本輪擊潰</span>`);
+
+      let aimHtml = "";
+      if (!isFinished && b.phase === "fire" && e.cubes > 0 && e.targetId) {
+        const oppList = sideKey === "red" ? b.kmtEchelons : b.redEchelons;
+        const tgtObj = oppList.find((x) => x.id === e.targetId);
+        if (tgtObj) aimHtml = `<div class="ech-aim-line">🎯 瞄準 ➔ ${tgtObj.name}</div>`;
+      }
+
+      const cls = [
+        "ech-card",
+        `ech-${e.color}`,
+        justKilled ? "ech-just-killed" : "",
+        justMoved ? "ech-moved" : "",
+        isClickableEnemy ? "ech-clickable" : "",
+        isFocusedTarget ? "ech-targeted" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+
+      return `
+        <div class="${cls}" data-ech-id="${e.id}" data-ech-side="${sideKey}" ${isClickableEnemy ? `data-retarget-ech="${e.id}" title="點擊集中火力射擊此敵方梯隊"` : ""}>
+          <div class="ech-top">
+            ${echPort && echPort.src ? `<img class="ech-mini-port" src="${echPort.src}" alt="${echPort.alt}" />` : ""}
+            <div class="ech-name">${e.name}</div>
+          </div>
+          <div class="ech-cubes-row">${cubePips.join("")}<span class="ech-cube-num">${justKilled ? `0 / ${preC} 塊` : `${e.cubes} 塊`}</span></div>
+          ${tags.length ? `<div class="ech-badges">${tags.join("")}</div>` : ""}
+          ${aimHtml}
+        </div>
+      `;
+    };
+
+    const zoneMeta = [
+      { idx: 0, title: "遠區（0）", sub: "極遠 3 骰取低 2 ／ 遠距 2 骰", cls: "" },
+      { idx: 1, title: "近區（1）", sub: "中堅交火 2 骰（藍遠距＋1失效）", cls: "" },
+      { idx: 2, title: "貼近區（2）", sub: "白刃 3 骰取高 2 ／ 手榴彈穿插", cls: " zone-close" },
+    ];
+
+    const zonesHtml = zoneMeta
+      .map((zm) => {
+        const rCards = b.redEchelons
+          .filter((e) => e.zone === zm.idx)
+          .map((e) => buildEchCardHtml(e, b.redEchelons, "red"))
+          .filter(Boolean)
           .join("");
-        const kChips = b.kmtEchelons
-          .filter((e) => e.cubes > 0 && e.zone === z)
-          .map((e) => {
-            const scr = ENG.isEchelonScreened(e, b.kmtEchelons) ? " 🛡遮蔽" : "";
-            const cov = e.cover > 0 ? ` 碉掩−${e.cover}` : "";
-            const flag = e.hasLeader ? " ★旗艦" : "";
-            return `<div class="ech-chip ech-kmt">🔵 ${e.name}（${e.cubes}塊${flag}${scr}${cov}）</div>`;
-          })
+        const kCards = b.kmtEchelons
+          .filter((e) => e.zone === zm.idx)
+          .map((e) => buildEchCardHtml(e, b.kmtEchelons, "kmt"))
+          .filter(Boolean)
           .join("");
-        return `<div class="b-zone"><div class="b-zone-title">${zoneNames[z]}</div>${rChips}${kChips || (rChips ? "" : `<div style="color:var(--muted);text-align:center;font-size:12px;">—</div>`)}</div>`;
+        return `
+          <div class="b-zone${zm.cls}">
+            <div class="b-zone-hdr">
+              <div class="b-zone-title">${zm.title}</div>
+              <div class="b-zone-sub">${zm.sub}</div>
+            </div>
+            <div class="b-side-slot slot-red">
+              <div class="b-slot-tag tag-red"><span>🔴 紅方陣線</span></div>
+              ${rCards || `<div style="color:rgba(255,210,200,0.35);text-align:center;font-size:12px;margin:auto 0;">無梯隊</div>`}
+            </div>
+            <div class="b-zone-midline">⚔ 交火射界 ⚔</div>
+            <div class="b-side-slot slot-kmt">
+              <div class="b-slot-tag tag-kmt"><span>🔵 藍方陣線</span></div>
+              ${kCards || `<div style="color:rgba(190,220,255,0.35);text-align:center;font-size:12px;margin:auto 0;">無梯隊</div>`}
+            </div>
+          </div>
+        `;
       })
       .join("");
 
+    // Round progress pips
+    const roundPipsHtml = Array.from({ length: b.maxRounds || 3 }, (_, idx) => {
+      const rn = idx + 1;
+      const cls = rn < b.round ? "done" : rn === b.round ? "active" : "";
+      return `<span class="battle-round-pip ${cls}">${rn}</span>`;
+    }).join("");
+
+    const phaseLabel = isFinished
+      ? "🏁 激戰結束・戰果確認"
+      : b.phase === "fire"
+      ? `🔥 第 ${b.round} 輪・齊射交火`
+      : b.phase === "maneuver"
+      ? `🧭 第 ${b.round} 輪・機動調位`
+      : `💨 第 ${b.round} 輪・脫離檢定`;
+
+    // Controls section (Finished Replay vs Spectator vs Human)
     let ctrlHtml = "";
-    const canCloseAssault = ENG.canRedCloseAssault(b);
-    if (b.phase === "fire") {
+    if (isFinished) {
+      ctrlHtml = `
+        <div class="battle-result-banner" style="width:100%;">
+          🏁 <b>${H.hexLabel(b.hexId)} 圍殲野戰結束（${b.reason}）</b><br/>
+          <span style="font-size:13.5px;color:#ffe6a8;">🔴 ${redU.name} 餘 <b>${redU.cubes} 塊</b> ｜ 🔵 ${kmtU.name} 餘 <b>${kmtU.cubes} 塊</b></span>
+        </div>
+        <button class="btn-brass" id="btnBattleCloseFinish" style="padding:12px 26px;font-size:15.5px;">🏁 確認戰果・${
+          st.ended ? "查看終局結算" : st.pendingInitiative ? "進入雙方爭權" : "返回戰場地圖"
+        }</button>
+        ${fireAnim && fireAnim.events && fireAnim.events.length ? `<button class="btn-outline" id="btnBattleReplayAnim" style="padding:11px 16px;">🎬 重播致命一輪攻擊動畫</button>` : ""}
+      `;
+    } else if (isSpec) {
+      ctrlHtml = `
+        <span style="color:var(--brass-bright);font-weight:800;font-size:13.5px;">👁 觀戰電腦野戰推演中（${phaseLabel}）</span>
+        <button class="btn-brass" id="btnSpecBattleStep" style="padding:9px 16px;">⏭ 單步執行本階段</button>
+        <button class="btn-outline" id="btnSpecBattleToggle" style="padding:9px 16px;">${UI.specPlaying ? "⏸ 暫停自動推演" : "▶ 繼續自動推演"}</button>
+        ${fireAnim && fireAnim.events && fireAnim.events.length ? `<button class="btn-outline" id="btnBattleReplayAnim" style="padding:9px 14px;">🎬 重播上輪攻擊動畫</button>` : ""}
+      `;
+    } else if (b.phase === "fire") {
+      const canCloseAssault = ENG.canRedCloseAssault(b);
       ctrlHtml = `
         <button class="btn-crimson" id="btnBattleFire" style="padding:12px 20px;font-size:15px;">🔥 執行第 ${b.round} 輪梯隊齊射交火</button>
         ${
@@ -3184,10 +4957,10 @@
             ? `<button class="btn-brass" id="btnBattleFireAssault" style="padding:12px 18px;font-size:15px;">💣 齊射 ＋ 紅軍近戰穿插手榴彈突擊（無視掩護！）</button>`
             : ""
         }
+        ${fireAnim && fireAnim.events && fireAnim.events.length ? `<button class="btn-outline" id="btnBattleReplayAnim" style="padding:10px 14px;">🎬 重播上輪攻擊動畫</button>` : ""}
       `;
     } else if (b.phase === "maneuver") {
-      const mySide = st.mode === "hotseat" ? st.initiative : st.playerSide;
-      const myIsGarr = mySide === "kmt" && kmtU.isGarrison;
+      const myIsGarr = myHumanSide === "kmt" && kmtU.isGarrison;
       ctrlHtml = myIsGarr
         ? `
         <div style="width:100%;text-align:center;font-size:12.5px;color:var(--brass-bright);margin-bottom:4px;">🛡 【${kmtU.name}】固守機場城防，不可前後機動</div>
@@ -3204,9 +4977,8 @@
         <button class="btn-outline" id="btnManHoldCover" style="padding:10px 14px;">🛡 原區施放山地掩護（敵火 −1）</button>
       `;
     } else {
-      const mySide = st.mode === "hotseat" ? st.initiative : st.playerSide;
-      const myU = mySide === "red" ? redU : kmtU;
-      const critPen = (b.criticalBreakPen && b.criticalBreakPen[mySide]) || 0;
+      const myU = myHumanSide === "red" ? redU : kmtU;
+      const critPen = (b.criticalBreakPen && b.criticalBreakPen[myHumanSide]) || 0;
       ctrlHtml = myU.isGarrison
         ? `<button class="btn-crimson" id="btnBrkContinue" style="padding:10px 18px;">🛡 警備團死守機場・進入下一輪交火</button>`
         : `
@@ -3216,62 +4988,151 @@
       `;
     }
 
-    const redLd = redU.leaders && redU.leaders[0] ? DATA.leaders[redU.leaders[0]] : null;
-    const kmtLd = kmtU.leaders && kmtU.leaders[0] ? DATA.leaders[kmtU.leaders[0]] : null;
-    const redTac = ENG.getTacticalVal(redU);
-    const kmtTac = ENG.getTacticalVal(kmtU);
+    const defaultBannerMsg = fireAnim
+      ? `🔥 第 ${fireAnim.round} 輪交火結果：紅方損 <b>${fireAnim.redLoss} 塊</b> ｜ 藍方損 <b>${fireAnim.kmtLoss} 塊</b>`
+      : b.surprise && b.round === 1
+      ? `⚡ 【快軍奇襲先攻】${b.attackerSide === "red" ? "紅軍" : "藍軍"}第 1 輪率先開火並立即移除敵損，殘存守軍方能還擊！`
+      : canRetargetEnemy
+      ? "🎯 提示：可點擊敵方無遮蔽梯隊切換集火目標，再按下方執行齊射交火！"
+      : "⚔ 三區山地梯隊野戰板就緒・統一 9～11 打 1 塊、12 以上打 2 塊（雙六或 14 以上觸發致命重創）！";
 
-    openModal(`
+    const redCubeStrip = `<div class="cube-pips">${Array.from({ length: Math.max(0, redU.cubes) }, () => `<span class="cube-pip pip-${redU.color || "red"}"></span>`).join("")}</div>`;
+    const kmtCubeStrip = `<div class="cube-pips" style="justify-content:flex-end;">${Array.from({ length: Math.max(0, kmtU.cubes) }, () => `<span class="cube-pip pip-${kmtU.color || "blue"}"></span>`).join("")}</div>`;
+
+    const redPort = getUnitPortraitInfo(redU);
+    const kmtPort = getUnitPortraitInfo(kmtU);
+
+    openModal(
+      `
       <div class="modal-hdr">
-        <h2>⚔ ${H.hexLabel(b.hexId)} 三區梯隊山地野戰（第 ${b.round}/${b.maxRounds} 輪）</h2>
-        <span style="color:var(--brass-bright);font-weight:800;">紅 ${redU.cubes} 塊 對 藍 ${kmtU.cubes} 塊</span>
+        <h2>⚔ ${H.hexLabel(b.hexId)} 三區山地野戰戰鬥板</h2>
+        <div class="battle-hdr-right">
+          ${b.surprise ? `<span class="unit-badge badge-revealed">⚡ 奇襲先攻</span>` : ""}
+          ${b.hasPillbox ? `<span class="unit-badge badge-hidden">🏰 碉堡 −1</span>` : ""}
+          <div class="battle-round-track" title="交戰輪次進度">
+            <img src="assets/markers/battle_round.png?v=4.8" alt="輪次" style="width:18px;height:18px;border-radius:4px;" />
+            <span>輪次</span>${roundPipsHtml}
+          </div>
+          <span class="battle-phase-pill${isFinished ? " phase-finished" : ""}">${phaseLabel}</span>
+        </div>
       </div>
       <div class="modal-body">
         <div class="battle-commanders">
           <div class="battle-cmd-box">
-            ${redLd && redLd.img ? `<img src="assets/portraits/${encodeURIComponent(redLd.img)}?v=1.0" alt="${redLd.name}" />` : ""}
+            ${redPort && redPort.src ? `<img src="${redPort.src}" alt="${redPort.alt}" />` : ""}
             <div>
-              <div style="font-weight:800;color:#ffd0c8;">🔴 ${redU.name}（${redU.cubes} 塊）</div>
-              <div style="font-size:12px;color:var(--muted);">${redU.leaders.join("、") || "紅方指揮"}｜戰術 ${redTac >= 0 ? "+" : ""}${redTac}</div>
+              <div style="font-weight:800;color:#ffd0c8;font-size:15px;">🔴 ${redU.name}（${redU.cubes} 塊）</div>
+              <div style="font-size:12px;color:var(--muted);">${(redU.leaders && redU.leaders.join("、")) || getUnitRoleFallbackLabel(redU)}｜戰術 ${redTac >= 0 ? "+" : ""}${redTac}</div>
+              ${redCubeStrip}
+              ${redCritPen > 0 ? `<div class="battle-crit-badge"><img src="assets/markers/crit_damage.png?v=4.8" alt="重創" />致命重創・脫離 −${redCritPen}</div>` : ""}
             </div>
           </div>
-          <div style="font-weight:900;color:var(--brass-bright);font-size:16px;">對陣</div>
+          <div style="font-weight:900;color:var(--brass-bright);font-size:18px;text-align:center;">對陣</div>
           <div class="battle-cmd-box kmt">
             <div>
-              <div style="font-weight:800;color:#cfe5ff;">🔵 ${kmtU.name}（${kmtU.isGarrison ? "🟦".repeat(Math.max(0, kmtU.cubes)) + ` ${kmtU.cubes} 塊` : `${kmtU.cubes} 塊`}）</div>
-              <div style="font-size:12px;color:var(--muted);">${kmtU.isGarrison ? "機場預設城防警備守軍（城防 −1・死守不退）" : `${kmtU.leaders.join("、") || "藍方指揮"}｜戰術 ${kmtTac >= 0 ? "+" : ""}${kmtTac}`}</div>
+              <div style="font-weight:800;color:#cfe5ff;font-size:15px;">🔵 ${kmtU.name}（${kmtU.cubes} 塊）</div>
+              <div style="font-size:12px;color:var(--muted);">${kmtU.isGarrison ? "機場預設城防警備守軍（城防 −1・死守不退）" : `${(kmtU.leaders && kmtU.leaders.join("、")) || getUnitRoleFallbackLabel(kmtU)}｜戰術 ${kmtTac >= 0 ? "+" : ""}${kmtTac}`}</div>
+              ${kmtCubeStrip}
+              ${kmtCritPen > 0 ? `<div class="battle-crit-badge"><img src="assets/markers/crit_damage.png?v=4.8" alt="重創" />致命重創・脫離 −${kmtCritPen}</div>` : ""}
             </div>
-            ${kmtLd && kmtLd.img ? `<img src="assets/portraits/${encodeURIComponent(kmtLd.img)}?v=1.0" alt="${kmtLd.name}" />` : ""}
+            ${kmtPort && kmtPort.src ? `<img src="${kmtPort.src}" alt="${kmtPort.alt}" />` : ""}
           </div>
         </div>
-        <div class="battle-zones">${zonesHtml}</div>
+
+        <div id="battleDiceBanner" class="battle-dice-banner">
+          <span>${defaultBannerMsg}</span>
+        </div>
+
+        <div id="battleBoardStage" class="battle-board-stage">
+          <div class="battle-zones">${zonesHtml}</div>
+          <svg id="battleFxSvg" class="battle-fx-svg"></svg>
+          <div id="battleFloatLayer" class="battle-float-layer"></div>
+          <div class="battle-range-legend">
+            <span>🎯 <b>9～11</b> 打 1 塊</span>
+            <span>💥 <b>12 以上</b> 打 2 塊</span>
+            <span>🔥 <b>自然雙六或 ≥14</b> 致命重創多損 1 塊＋敵脫離 −2</span>
+            <span>💣 <b>紅軍穿插手榴彈</b> 無視掩護（10 打 1／11+ 打 2）</span>
+          </div>
+        </div>
+
         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:12px 0;">${ctrlHtml}</div>
-        <div class="hex-card" style="max-height:160px;overflow-y:auto;">
-          ${b.roundLog.map((l) => `<div style="margin-bottom:4px;">${l}</div>`).join("")}
+
+        <div class="hex-card" style="max-height:142px;overflow-y:auto;">
+          ${(b.roundLog || []).map((l) => `<div style="margin-bottom:4px;">${l}</div>`).join("")}
         </div>
         <div id="modalAdvisorWrap" class="modal-advisor-wrap"></div>
       </div>
-    `);
+    `,
+      "battle-modal-card"
+    );
+
+    if (manAnim && manAnim.seq > UI.battleLastPlayedManSeq) {
+      UI.battleLastPlayedManSeq = manAnim.seq;
+    }
+
+    // Trigger attack projectile/explosion animations when a new fire salvo occurred!
+    const stageEl = $("battleBoardStage");
+    if (fireAnim && fireAnim.seq > UI.battleLastPlayedFireSeq && stageEl) {
+      UI.battleLastPlayedFireSeq = fireAnim.seq;
+      playBattleAttackAnimation(fireAnim, stageEl);
+    }
+
+    // Bind replay button
+    if ($("btnBattleReplayAnim") && fireAnim && stageEl) {
+      $("btnBattleReplayAnim").onclick = () => playBattleAttackAnimation(fireAnim, stageEl);
+    }
+
+    // Bind enemy echelon target click during fire phase
+    if (canRetargetEnemy) {
+      document.querySelectorAll("[data-retarget-ech]").forEach((cardEl) => {
+        cardEl.onclick = () => {
+          const tgtId = cardEl.getAttribute("data-retarget-ech");
+          for (const me of myEchsForHuman) {
+            if (me.cubes > 0) ENG.setBattleEchelonTarget(me.id, tgtId);
+          }
+          renderAll();
+        };
+      });
+    }
+
+    if (isFinished) {
+      const advW = $("modalAdvisorWrap");
+      if (advW) advW.style.display = "none";
+      if ($("btnBattleCloseFinish")) {
+        $("btnBattleCloseFinish").onclick = () => {
+          UI.battleClosingSummary = null;
+          closeModal();
+          renderAll();
+          if (ENG.state && ENG.state.ended) openDebriefModal();
+        };
+      }
+      return;
+    }
+
+    if (isSpec) {
+      const advW = $("modalAdvisorWrap");
+      if (advW) advW.style.display = "none";
+      if ($("btnSpecBattleStep")) $("btnSpecBattleStep").onclick = () => stepSpecOnce();
+      if ($("btnSpecBattleToggle")) $("btnSpecBattleToggle").onclick = () => toggleSpecPlay();
+      return;
+    }
 
     if ($("btnBattleFire")) {
       $("btnBattleFire").onclick = () => {
         ENG.resolveBattleFireRound(false);
-        if (!ENG.state.battle) closeModal();
         renderAll();
       };
     }
     if ($("btnBattleFireAssault")) {
       $("btnBattleFireAssault").onclick = () => {
         ENG.resolveBattleFireRound(true);
-        if (!ENG.state.battle) closeModal();
         renderAll();
       };
     }
     if ($("btnManClose") || $("btnManHold")) {
-      const mySide = st.mode === "hotseat" ? st.initiative : st.playerSide;
       if ($("btnManClose")) {
         $("btnManClose").onclick = () => {
-          ENG.resolveBattleManeuver(mySide === "red" ? 1 : 0, mySide === "kmt" ? 1 : -1);
+          ENG.resolveBattleManeuver(myHumanSide === "red" ? 1 : 0, myHumanSide === "kmt" ? 1 : -1);
           renderAll();
         };
       }
@@ -3283,34 +5144,31 @@
       }
       if ($("btnManFar")) {
         $("btnManFar").onclick = () => {
-          ENG.resolveBattleManeuver(mySide === "red" ? -1 : 1, mySide === "kmt" ? -1 : 0);
+          ENG.resolveBattleManeuver(myHumanSide === "red" ? -1 : 1, myHumanSide === "kmt" ? -1 : 0);
           renderAll();
         };
       }
       if ($("btnManHoldCover")) {
         $("btnManHoldCover").onclick = () => {
-          ENG.resolveBattleManeuver(0, 0, mySide === "red" ? { redCover: true } : { kmtCover: true });
+          ENG.resolveBattleManeuver(0, 0, myHumanSide === "red" ? { redCover: true } : { kmtCover: true });
           renderAll();
         };
       }
     }
     if ($("btnBrkContinue")) {
-      const mySide = st.mode === "hotseat" ? st.initiative : st.playerSide;
       $("btnBrkContinue").onclick = () => {
         ENG.resolveBattleBreakaway(null, false);
         renderAll();
       };
       if ($("btnBrkRoll")) {
         $("btnBrkRoll").onclick = () => {
-          ENG.resolveBattleBreakaway(mySide, false);
-          if (!ENG.state.battle) closeModal();
+          ENG.resolveBattleBreakaway(myHumanSide, false);
           renderAll();
         };
       }
       if ($("btnBrkEvade")) {
         $("btnBrkEvade").onclick = () => {
-          ENG.resolveBattleBreakaway(mySide, true);
-          if (!ENG.state.battle) closeModal();
+          ENG.resolveBattleBreakaway(myHumanSide, true);
           renderAll();
         };
       }
@@ -3336,6 +5194,286 @@
         }
       },
     });
+  }
+
+  // ==================== BATTLE BOARD ATTACK ANIMATION ENGINE ====================
+
+  function playBattleAttackAnimation(fireAnim, stageEl) {
+    clearBattleAnimTimers();
+    const fxSvg = $("battleFxSvg");
+    const floatLayer = $("battleFloatLayer");
+    const diceBanner = $("battleDiceBanner");
+    if (!fxSvg || !floatLayer || !stageEl || !fireAnim || !Array.isArray(fireAnim.events) || fireAnim.events.length === 0) {
+      return;
+    }
+    fxSvg.innerHTML = "";
+    floatLayer.innerHTML = "";
+
+    const getCardCenter = (echId) => {
+      const card = stageEl.querySelector(`[data-ech-id="${CSS.escape(String(echId))}"]`);
+      if (!card) return null;
+      const sr = stageEl.getBoundingClientRect();
+      const cr = card.getBoundingClientRect();
+      return {
+        card,
+        x: cr.left - sr.left + cr.width / 2,
+        y: cr.top - sr.top + cr.height / 2,
+      };
+    };
+
+    const spawnFloatPop = (x, y, text, cls) => {
+      const pop = document.createElement("div");
+      pop.className = `battle-float-pop ${cls}`;
+      pop.style.left = `${x.toFixed(1)}px`;
+      pop.style.top = `${y.toFixed(1)}px`;
+      pop.textContent = text;
+      floatLayer.appendChild(pop);
+      const tClean = setTimeout(() => pop.remove(), 1450);
+      UI.battleAnimTimers.push(tClean);
+    };
+
+    const triggerCardClass = (card, cls, durMs = 620) => {
+      if (!card) return;
+      card.classList.remove(cls);
+      void card.offsetWidth;
+      card.classList.add(cls);
+      const tRem = setTimeout(() => card.classList.remove(cls), durMs);
+      UI.battleAnimTimers.push(tRem);
+    };
+
+    const animateProjectileAndImpact = (ev, p1, p2) => {
+      const isRed = ev.side === "red";
+      const isGrenade = Boolean(ev.grenade);
+      const mainCol = isGrenade ? "#ffb74d" : isRed ? "#ff624d" : "#5eb4ff";
+      const coreCol = isGrenade ? "#fff3c2" : isRed ? "#ffe4b5" : "#e3f4ff";
+
+      // Control point curves gracefully so simultaneous cross-fire never overlaps identically
+      const mx = (p1.x + p2.x) / 2;
+      const my = (p1.y + p2.y) / 2;
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const curveSide = isRed ? 1 : -1;
+      const pc = isGrenade
+        ? { x: mx + curveSide * 24, y: Math.min(p1.y, p2.y) - Math.max(68, dist * 0.34) }
+        : { x: mx - (dy / dist) * 32 * curveSide, y: my + (dx / dist) * 32 * curveSide };
+
+      const gShot = svgEl("g");
+      const fullArcD = `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} Q ${pc.x.toFixed(1)} ${pc.y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+      // Persistent subtle firing trajectory arc so the player clearly sees who fired at whom!
+      const gGuide = svgEl("g", { opacity: "0.72" });
+      gGuide.appendChild(
+        svgEl("path", {
+          d: fullArcD,
+          fill: "none",
+          stroke: mainCol,
+          "stroke-width": isGrenade ? 4 : 3.5,
+          "stroke-dasharray": isGrenade ? "10 7" : "8 6",
+          "stroke-linecap": "round",
+          class: "map-arc-flow",
+        })
+      );
+      const endPt = getQuadBezierPoint(p1, pc, p2, 0.94);
+      gGuide.appendChild(
+        svgEl("polygon", {
+          points: buildArrowHeadPoly(endPt.x, endPt.y, endPt.ang, 15),
+          fill: coreCol,
+          stroke: mainCol,
+          "stroke-width": 1.8,
+        })
+      );
+      fxSvg.appendChild(gGuide);
+      const tFadeGuide = setTimeout(() => {
+        if (gGuide.isConnected) {
+          gGuide.style.transition = "opacity 0.55s ease";
+          gGuide.style.opacity = "0";
+        }
+      }, flyDur + 520);
+      const tKillGuide = setTimeout(() => {
+        if (gGuide.isConnected) gGuide.remove();
+      }, flyDur + 1150);
+      UI.battleAnimTimers.push(tFadeGuide, tKillGuide);
+
+      const trailHalo = svgEl("path", {
+        d: `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`,
+        fill: "none",
+        stroke: mainCol,
+        "stroke-width": isGrenade ? 9 : 8,
+        "stroke-linecap": "round",
+        opacity: 0.5,
+      });
+      const trailCore = svgEl("path", {
+        d: `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`,
+        fill: "none",
+        stroke: coreCol,
+        "stroke-width": isGrenade ? 4 : 3.5,
+        "stroke-linecap": "round",
+        "stroke-dasharray": isGrenade ? "8 6" : "",
+        opacity: 0.96,
+      });
+      const boltHead = isGrenade
+        ? svgEl("text", { x: p1.x, y: p1.y, "text-anchor": "middle", "dominant-baseline": "central", "font-size": 22 })
+        : svgEl("circle", { cx: p1.x, cy: p1.y, r: 7, fill: coreCol, stroke: mainCol, "stroke-width": 4 });
+      if (isGrenade) boltHead.textContent = "💣";
+
+      gShot.appendChild(trailHalo);
+      gShot.appendChild(trailCore);
+      gShot.appendChild(boltHead);
+      fxSvg.appendChild(gShot);
+
+      const flyDur = isGrenade ? 460 : 340;
+      let startTs = null;
+
+      const stepFlight = (now) => {
+        if (!fxSvg.isConnected) return;
+        if (startTs === null) startTs = now;
+        const p = Math.max(0, Math.min(1, (now - startTs) / flyDur));
+        const ease = 1 - Math.pow(1 - p, 2);
+        const tailStart = Math.max(0, ease - (isGrenade ? 0.45 : 0.36));
+        const samples = [];
+        for (let i = 0; i <= 8; i++) {
+          const stT = tailStart + ((ease - tailStart) * i) / 8;
+          const pt = getQuadBezierPoint(p1, pc, p2, stT);
+          samples.push(`${i === 0 ? "M" : "L"} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`);
+        }
+        const dStr = samples.join(" ");
+        trailHalo.setAttribute("d", dStr);
+        trailCore.setAttribute("d", dStr);
+        const headPt = getQuadBezierPoint(p1, pc, p2, ease);
+        if (isGrenade) {
+          boltHead.setAttribute("x", headPt.x.toFixed(1));
+          boltHead.setAttribute("y", headPt.y.toFixed(1));
+        } else {
+          boltHead.setAttribute("cx", headPt.x.toFixed(1));
+          boltHead.setAttribute("cy", headPt.y.toFixed(1));
+        }
+
+        if (p < 1) {
+          requestAnimationFrame(stepFlight);
+        } else {
+          gShot.remove();
+          renderImpactBurst(ev, p2);
+        }
+      };
+      requestAnimationFrame(stepFlight);
+    };
+
+    const renderImpactBurst = (ev, p2) => {
+      if (!fxSvg.isConnected) return;
+      const hit = ev.actualLost > 0;
+      const isBig = Boolean(ev.critical || (ev.grenade && hit));
+
+      // Hit shake & floating combat text on target card
+      if (hit) {
+        triggerCardClass(p2.card, isBig ? "ech-crit-shake" : "ech-hit-shake", isBig ? 700 : 540);
+        const popText = ev.grenade
+          ? `💣 穿插爆破 −${ev.actualLost} 塊！`
+          : ev.critical
+          ? `💥 致命重創 −${ev.actualLost} 塊！`
+          : `−${ev.actualLost} 塊`;
+        const popCls = ev.grenade ? "pop-grenade" : ev.critical ? "pop-crit" : "pop-hit";
+        spawnFloatPop(p2.x, p2.y - 16, popText, popCls);
+        if (ev.targetRemaining === 0) {
+          const tKill = setTimeout(() => spawnFloatPop(p2.x, p2.y - 42, "☠ 梯隊擊潰！", "pop-crit"), 240);
+          UI.battleAnimTimers.push(tKill);
+        }
+      } else {
+        spawnFloatPop(p2.x, p2.y - 12, `未命中（總和 ${ev.total}）`, "pop-miss");
+      }
+
+      // SVG explosion starburst + expanding shockwave ring
+      const gImp = svgEl("g");
+      const ring = svgEl("circle", {
+        cx: p2.x,
+        cy: p2.y,
+        r: 10,
+        fill: hit ? (isBig ? "rgba(255, 112, 36, 0.42)" : "rgba(255, 86, 56, 0.34)") : "none",
+        stroke: hit ? (isBig ? "#ffe478" : "#ff7052") : "#c2b49a",
+        "stroke-width": hit ? (isBig ? 7 : 5) : 3,
+      });
+      gImp.appendChild(ring);
+
+      let star = null;
+      if (hit) {
+        star = svgEl("polygon", {
+          points: "",
+          fill: isBig ? "#ffe26a" : "#ff9b42",
+          stroke: "#c91c12",
+          "stroke-width": 2.5,
+        });
+        gImp.appendChild(star);
+      }
+      fxSvg.appendChild(gImp);
+
+      const impDur = hit ? (isBig ? 580 : 440) : 300;
+      let startTs = null;
+      const stepImp = (now) => {
+        if (!fxSvg.isConnected) return;
+        if (startTs === null) startTs = now;
+        const p = Math.max(0, Math.min(1, (now - startTs) / impDur));
+        const maxR = hit ? (isBig ? 64 : 44) : 24;
+        ring.setAttribute("r", (10 + p * maxR).toFixed(1));
+        ring.setAttribute("opacity", (1 - p).toFixed(2));
+        if (star) {
+          const spikes = isBig ? 14 : 10;
+          const outerR = (14 + Math.sin(p * Math.PI) * (isBig ? 42 : 28));
+          const innerR = outerR * 0.45;
+          const pts = [];
+          for (let i = 0; i < spikes * 2; i++) {
+            const ang = (Math.PI * i) / spikes;
+            const r = i % 2 === 0 ? outerR : innerR;
+            pts.push(`${(p2.x + Math.cos(ang) * r).toFixed(1)},${(p2.y + Math.sin(ang) * r).toFixed(1)}`);
+          }
+          star.setAttribute("points", pts.join(" "));
+          star.setAttribute("opacity", Math.max(0, 1 - p * 1.15).toFixed(2));
+        }
+        if (p < 1) requestAnimationFrame(stepImp);
+        else gImp.remove();
+      };
+      requestAnimationFrame(stepImp);
+    };
+
+    // Group events by ordered waves (0 = surprise attacker / simultaneous salvo, 1 = surprise defender return, 2 = grenades)
+    const waves = [0, 1, 2]
+      .map((w) => fireAnim.events.filter((ev) => (ev.wave || 0) === w))
+      .filter((arr) => arr.length > 0);
+
+    let waveStartMs = 130;
+    waves.forEach((evList) => {
+      evList.forEach((ev, idx) => {
+        const tLaunch = setTimeout(() => {
+          if (!stageEl.isConnected) return;
+          const p1 = getCardCenter(ev.attackerId);
+          const p2 = getCardCenter(ev.targetId);
+          if (diceBanner) {
+            diceBanner.className = `battle-dice-banner ${ev.grenade ? "active-grenade" : ev.side === "red" ? "active-red" : "active-kmt"}`;
+            diceBanner.innerHTML = `
+              <span><b>【${ev.stepTag}】</b>${ev.attackerName} ➔ ${ev.targetName}［${ev.rangeLabel}］</span>
+              <span style="display:inline-flex;align-items:center;gap:6px;">${ev.diceHtml || ""} <b>總和 ${ev.total}</b></span>
+            `;
+          }
+          if (!p1) return;
+          if (ev.warlordShirk) {
+            triggerCardClass(p1.card, "ech-shirk-shake", 650);
+            spawnFloatPop(p1.x, p1.y - 16, "⚠ 雙 1 保存實力・後撤！", "pop-shirk");
+            return;
+          }
+          triggerCardClass(p1.card, ev.side === "red" ? "ech-firing-red" : "ech-firing-kmt", 480);
+          if (p2) animateProjectileAndImpact(ev, p1, p2);
+        }, waveStartMs + idx * 130);
+        UI.battleAnimTimers.push(tLaunch);
+      });
+      waveStartMs += Math.max(760, evList.length * 140 + 520);
+    });
+
+    // Restore clean summary banner after all waves finish
+    const tDone = setTimeout(() => {
+      if (diceBanner && diceBanner.isConnected) {
+        diceBanner.className = "battle-dice-banner";
+        diceBanner.innerHTML = `<span>🔥 第 <b>${fireAnim.round}</b> 輪交火結算完成：紅方共損 <b>${fireAnim.redLoss} 塊</b> ｜ 藍方共損 <b>${fireAnim.kmtLoss} 塊</b></span>`;
+      }
+    }, waveStartMs + 500);
+    UI.battleAnimTimers.push(tDone);
   }
 
   function renderInitiativeModal(st) {
@@ -3571,7 +5709,18 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第二版修訂八（全新升級【五代遠見佈局・兩階段分層前瞻】白箱雙腦與【🎖 五代參謀團作戰室】・破除四大盲點、跨代總對決勝率 66.7%）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第二版修訂十（全套行動動態特效補完・新增四色拆分／無將領縱隊復古軍旅算子）</h3>
+        <ul>
+          <li><strong>全新繪製四色無將領／拆分縱隊專屬復古軍旅算子</strong>：依與二十二位史實將領完全一致之 1935 年水墨線描肖像畫風，親繪<b>紅色正規軍、黑色游擊隊、藍色正規軍、白色保安團</b>四款專屬軍旅算子，全面套用於拆分分隊與無將領縱隊之<b>地圖真身牌、己方問號圓形角標、行軍滑行殘影、左側縱隊名冊、右側格內檢視器與三區山地戰鬥板</b>！</li>
+          <li><strong>全套行動專屬地圖動畫全覆蓋（一動一景、嚴格零作弊）</strong>：偵查掃雷與滲透新增<b>🔍 動態放大鏡巡迴搜尋</b>（空軍偵照同步搭配戰機航線與雷達放大鏡）；構築碉堡、架設浮橋與工兵搶修斷橋新增<b>🔨 揮動鐵鎚敲擊與金光火花</b>；破壞橋渡／焚橋／焚船／火燒輜重顯示<b>🔥 烈焰焚毀</b>；並全面補齊<b>🌫 隱匿佈霧翻湧迷霧、🃏 主動翻牌與示牌歸隊、✂ 拆分分離、🤝 會合整編、⛵ 跨江奪船、🚩 扎西輕裝與城鎮擴紅整補、📯 劇本增援、🔭 偵察兵潛行佈哨、🏆 亮牌宣告光柱、★ 二十二位將領特技頭像橫幅與 ⚡ 主動權易主脈衝</b>！</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第二版修訂九（新增戰場移動與戰鬥軌跡動畫・升級彈出式三區山地戰鬥板與全套攻擊彈道動畫）</h3>
+        <ul>
+          <li><strong>戰場地圖移動軌跡與動態滑行特效</strong>：每次行軍移動後，地圖自動繪製各組行軍路線的流光虛線軌跡、起點環、方向箭頭與格數標籤，並播放算子沿路平順滑行與落點波紋動畫（敵方未翻開問號嚴格保密、絕不洩密）；遭遇鏡頭外動向時自動平順平移追蹤！</li>
+          <li><strong>空襲、偵照、偵查掃雷與黑游擊伏擊戰鬥軌跡動畫</strong>：國軍空襲與高空偵照由最近可用機場劃出拋物線戰機航線飛赴目標格，搭配戰機航跡、轟炸衝擊爆破／雷達掃描波紋與即時浮動戰果標籤；黑游擊伏擊與圍殲開戰同步顯示雙弧斬擊、開戰脈衝與激戰信標！</li>
+          <li><strong>全面升級彈出式「三區山地野戰戰鬥板」與逐輪攻擊動畫</strong>：不論單人對局、雙人同機或觀戰模式，開戰皆自動彈出真實川黔山岳底紋三區戰鬥板（含輪次軌、將領頭像、立體木塊、前衛遮蔽／掩護／標定射界徽章與點擊切換集火目標）；每次齊射交火即時於戰鬥板發射紅藍曳光彈道、紅軍近戰穿插拋物線手榴彈、命中震動爆裂星芒、浮動扣塊數字與致命重創特效，並於致命終輪保留結算畫面供完整觀賞與一鍵重播！</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第二版修訂八（全新升級【五代遠見佈局・兩階段分層前瞻】白箱雙腦與【🎖 五代參謀團作戰室】・破除四大盲點、跨代總對決勝率 66.7%）</h3>
         <ul>
           <li><strong>三大底層架構升級，徹底治癒單步反射與原地掃雷偏見</strong>：新增<b> 28 維白箱局面勝率評估器＋零作弊二至三步公開前瞻</b>（即時推演我方連招、對手最強反制與下拍跟進，並改採時序差分演員－評論家架構）、<b>最大值池化兩階段分層決策</b>（24 維五大平等戰略支柱 ➔ 90 維空間遠見戰術頭，消除候選數量淹沒），以及<b>圖論競速步數差、卡橋封喉、兩翼展開、三步佈霧脫身連招</b>！</li>
           <li><strong>凍結實測雙重創紀錄</strong>：五代遠見冠軍腦歷經千二局跨代對稱聯賽自主習得（開局全六頭嚴格全零），於 60 局全十二劇本凍結自弈達成 <b>紅 48.3% 對 藍 51.7%、上限和局 0.0%（100% 自然決勝）</b>；紅方蓋牌率暴增 <b>2.4 倍</b>（4.5% ➔ 11.0%）、藍方無腦掃雷率自 <b>25.1% 劇降至 0.3%</b>！於 192 局嚴格同種子跨四代對決中豪取 <b>128 勝 64 敗 0 和（總勝率 66.7%）</b>，正面以 <b>68.8%</b> 擊潰四代心理腦、<b>81.3%</b> 擊潰二代讀心腦！</li>
@@ -4328,6 +6477,13 @@
 
   function stepSpecOnce() {
     const st = ENG.state;
+    if (UI.battleClosingSummary) {
+      UI.battleClosingSummary = null;
+      closeModal();
+      renderAll();
+      if (st && st.ended) openDebriefModal();
+      return;
+    }
     if (!st || st.ended) {
       UI.specPlaying = false;
       renderAll();
@@ -4342,14 +6498,41 @@
     clearTimeout(UI.specTimer);
     if (UI.specPlaying) {
       const loop = () => {
-        if (!UI.specPlaying || !ENG.state || ENG.state.ended) {
+        if (!UI.specPlaying || !ENG.state) {
           UI.specPlaying = false;
           renderAll();
           return;
         }
+        if (UI.battleClosingSummary) {
+          UI.battleClosingSummary = null;
+          closeModal();
+          if (ENG.state.ended) {
+            UI.specPlaying = false;
+            renderAll();
+            openDebriefModal();
+            return;
+          }
+          renderAll();
+          UI.specTimer = setTimeout(loop, Math.max(650, UI.specSpeedMs * 0.6));
+          return;
+        }
+        if (ENG.state.ended) {
+          UI.specPlaying = false;
+          renderAll();
+          return;
+        }
+        const hadBattleFire = Boolean(ENG.state.battle && ENG.state.battle.phase === "fire");
         AI.step(ENG);
         renderAll();
-        UI.specTimer = setTimeout(loop, ENG.state.mode === "fast" ? 100 : UI.specSpeedMs);
+        const extraDelay =
+          ENG.state.mode === "fast"
+            ? 100
+            : UI.battleClosingSummary
+            ? Math.max(2100, UI.specSpeedMs + 850)
+            : hadBattleFire
+            ? Math.max(1950, UI.specSpeedMs + 700)
+            : UI.specSpeedMs;
+        UI.specTimer = setTimeout(loop, extraDelay);
       };
       loop();
     }
@@ -4358,10 +6541,15 @@
 
   function runInstantFinish() {
     stopAllTimers();
+    UI.battleClosingSummary = null;
+    closeModal();
     let guard = 0;
     while (ENG.state && !ENG.state.ended && guard < 220) {
       AI.step(ENG);
       guard++;
+    }
+    if (ENG.state && ENG.state.lastBattleSummary) {
+      UI.battleFinishedSummarySeq = ENG.state.lastBattleSummary.seq;
     }
     renderAll();
     openDebriefModal();
@@ -4370,7 +6558,7 @@
   function scheduleSolitaireAiIfNeeded(st) {
     clearTimeout(UI.aiTimer);
     const toast = $("thinkingToast");
-    if (UI.lobbyOpen || !st || st.ended || st.mode !== "solitaire" || isHumanTurn(st)) {
+    if (UI.lobbyOpen || !st || st.ended || st.mode !== "solitaire" || isHumanTurn(st) || UI.battleClosingSummary) {
       if (toast) toast.classList.add("hidden");
       return;
     }
@@ -4382,7 +6570,7 @@
       if (toast) toast.classList.add("hidden");
       AI.step(ENG);
       renderAll();
-    }, 650);
+    }, 780);
   }
 
   // ==================== MOBILE TABS & MASTER RENDER ====================
@@ -4448,6 +6636,7 @@
     renderTopHud(st);
     renderLeftRoster(st);
     renderBoardSvg(st);
+    triggerMapAnimations(st);
     renderHexInspector(st);
     renderBattleLog(st);
     renderActionDock(st);
@@ -4491,10 +6680,12 @@
     };
 
     $("btnZoomIn").onclick = () => {
+      cancelCamPan();
       UI.cam.scale = Math.min(1.15, UI.cam.scale * 1.25);
       applyCamera();
     };
     $("btnZoomOut").onclick = () => {
+      cancelCamPan();
       UI.cam.scale = Math.max(0.09, UI.cam.scale * 0.8);
       applyCamera();
     };
