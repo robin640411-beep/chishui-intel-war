@@ -1,13 +1,13 @@
 // -*- coding: utf-8 -*-
 /**
- * 《赤水情報戰》千二局白箱神經網路・雙腦心智預判指揮官 (ai_commander.js)
+ * 《赤水情報戰》六千局五代白箱神經網路・遠見佈局分層前瞻雙腦指揮官 (ai_commander.js)
  *
- * 全面以「零人工分數偏見、全零白紙起步、連打 1,200 局自主習得」之雙層白箱神經網路取代傳統手寫規則腳本：
- *  - 預設啟用【心智預判白箱（1,200 局換邊讀心）】：64 維主戰略 ＋ 19 維奪爭權 ＋ 6 維空白歸隊 ＋ 16 維山地野戰，
- *    紅方內建前世藍方千二局凍結大腦、藍方內建前世紅方千二局凍結大腦，僅憑公開盤面即時推演對手下一拍意圖！
- *  - 亦可單邊切換【直覺白箱（1,200 局自主習得）】：56 維主戰略 ＋ 16 維奪爭權純直覺自學大腦。
- *  - 內建三檔「思維彈性（溫度）」：沉穩精算（0.65）、靈活奇謀（預設 1.00，兼顧棋力與適度跳脫思維變招）、大膽變招（1.20）。
- *  - 嚴格零作弊紅線：全決策與心智預判僅讀取 eng.getPublicSnapshot(side)，絕不窺視敵方問號底牌，亦絕不依移動力反推敵真偽！
+ * 全面以「零人工分數偏見、全零白紙起步、五代累計 6,000 局自主演化」之白箱神經網路驅動紅藍總參謀與五代參謀團：
+ *  - 預設啟用【五代遠見佈局（90 維兩階段分層前瞻）】：24 維五大戰略支柱 ＋ 90 維空間遠見戰術 ＋ 28 維局面勝率評估 ＋ 27 維奪爭權，
+ *    具備嚴格零作弊 2～3 步公開前瞻推演、圖論競速步數差、咽喉卡橋、三步佈霧脫身連招，破除單步反射與原地掃雷偏見！
+ *  - 同時完整保留一代直覺（56 維）、二代一階讀心（64 維）、三代反反陽謀（70 維）、四代以真亂假（76 維）供紅藍任意混搭。
+ *  - 內建三檔「思維彈性」：沉穩精算（0.65）、靈活奇謀（預設 1.00，兼顧棋力與適度跳脫思維變招）、大膽變招（1.20）。
+ *  - 嚴格零作弊紅線：全決策、前瞻推演與五代參謀團僅讀取 eng.getPublicSnapshot(side)，絕不窺視敵方問號底牌！
  */
 (function (root) {
   "use strict";
@@ -178,6 +178,120 @@
   const V2_PSYCH_MAIN_FEATURE_NAMES = [...V2_TOM2_MAIN_FEATURE_NAMES, ...V2_PSYCH_MAIN_EXTRA];
   const V2_PSYCH_INIT_FEATURE_NAMES = [...V2_TOM2_INIT_FEATURE_NAMES, ...V2_PSYCH_INIT_EXTRA];
 
+  const V5_PILLAR_NAMES = [
+    "機動佈局",
+    "隱匿佈霧與備霧",
+    "圍殲斬將與達標",
+    "情報掃雷與偵察",
+    "整編工程與節奏",
+  ];
+
+  const V5_VALUE_FEATURE_NAMES = [
+    "局面：己方總兵力木塊佔比優勢",
+    "局面：積分劇本戰損領先差",
+    "局面：己方離劇本目標最優競速接近度",
+    "局面：敵方離劇本目標競速威脅度",
+    "局面：雙方達標競速步數領先差",
+    "局面：己方已暴露縱隊比例",
+    "局面：敵方已暴露縱隊比例",
+    "局面：己方暴露單位身處敵打擊圈風險",
+    "局面：敵方暴露單位落入我方打擊圈機會",
+    "局面：己方最高統帥暴露遇險警訊",
+    "局面：敵方最高統帥暴露可斬首機會",
+    "局面：己方最高統帥安全隱蔽優勢",
+    "局面：己方瀕臨全色清場或破霧敗北風險",
+    "局面：敵方瀕臨全色清場或破霧勝利機會",
+    "局面：己方真身格平均厚霧掩護度",
+    "局面：己方本隊空白儲備再隱匿彈藥充裕度",
+    "局面：剛完成隱匿佈霧待立即轉移脫身",
+    "局面：己方全色高速移動傘完整度",
+    "局面：己方扼守關鍵橋渡與戰略咽喉比例",
+    "局面：己方多軸線展開包抄度",
+    "局面：國軍運作中機場比例優勢",
+    "局面：當前掌握主動權優勢",
+    "局面：主動權失敗計數對己方節奏影響",
+    "局面：己方迴避標記儲備量",
+    "局面：本局對局動數進度",
+    "局面：劇本屬積分戰型態",
+    "局面：劇本屬破霧戰型態（我追正我守負）",
+    "局面：劇本屬目標抵達或集結型態（我攻正我防負）",
+  ];
+
+  const V5_MACRO_FEATURE_NAMES = [
+    "支柱：選擇【機動佈局】大方向",
+    "支柱：選擇【隱匿佈霧與備霧】大方向",
+    "支柱：選擇【圍殲斬將與達標】大方向",
+    "支柱：選擇【情報掃雷與偵察】大方向",
+    "支柱：選擇【整編工程與節奏】大方向",
+    "支柱遠見：本支柱最優動作之單步勝率增幅",
+    "支柱遠見：本支柱最優動作之二至三步前瞻淨增幅",
+    "支柱遠見：本支柱開通高價值多步連招或即時達標",
+    "支柱評分：本支柱內戰術頭最優評分訊號",
+    "局勢驅動：雙方空間競速落後須急起直追或卡位",
+    "局勢驅動：己方暴露主力或統帥處於立即遇險圈",
+    "局勢驅動：己方瀕臨全色清場或破霧敗北危機",
+    "局勢驅動：己方有暴露隊待補空白再蓋霧之連招條件",
+    "局勢驅動：剛完成隱匿佈霧亟需立即帶霧轉移脫身",
+    "節奏驅動：己方已連續多拍原地未行軍停滯度",
+    "節奏驅動：己方連續重複掃雷疲勞度",
+    "戰機驅動：敵方暴露真身或統帥可立即圍殲空襲",
+    "戰機驅動：敵方瀕臨全色清場或破霧致勝窗口",
+    "戰機驅動：本拍具直接亮牌達標或癱瘓機場機會",
+    "讀心驅動：預判敵下拍將衝目標或搶機場威脅度",
+    "讀心驅動：預判敵下拍將圍殲空襲斬首威脅度",
+    "讀心驅動：預判敵下拍將大舉掃雷破霧威脅度",
+    "佈局驅動：己方缺乏未暴露輕裝高速移動傘",
+    "局勢驅動：對局進入中後盤決勝緊迫度",
+  ];
+
+  const V5_MAIN_EXTRA = [
+    "空間競速：我方離劇本終點最優競速步數縮短幅度",
+    "空間卡位：迫使敵方衝線步數拉長或封斷咽喉橋渡",
+    "咽喉扼守：搶佔或破壞高樞紐度關鍵橋渡與隘口",
+    "多軸展開：兩翼分進合擊展開度（避免擠成一團）",
+    "暴露危窗：即時化解己方暴露主力或統帥遭斬首空襲危機",
+    "機動節奏：打破連續原地停滯並啟動大踏步機動",
+    "連招步一：為暴露或零儲備主力示牌回收空白備妥厚霧彈藥",
+    "連招步二：攜帶本隊厚霧儲備將暴露真身翻回問號面重張迷霧",
+    "連招步三：剛完成隱匿佈霧後立刻帶霧行軍脫離原格金蟬脫殼",
+    "高速傘佈局：拆出輕騎或蓋回輕裝隊以重張全色高速移動傘",
+    "防呆掃雷：連續原地重複掃雷未推進之疲勞感測",
+    "遠見單步：執行後白箱局面勝率單步淨增幅",
+    "遠見多步：二至三步連招與對手反制前瞻後之淨局面勝率增幅",
+    "遠見開窗：本動作開通下拍立即達標、斬首或帶霧脫身連招",
+  ];
+
+  const V5_INIT_EXTRA = [
+    "遠見搶權：搶回主動權後我方立即擁有高勝率達標或斬首連招",
+    "遠見搶權：若讓對手續握主動權，二步推演我方將遭重創或失守",
+    "遠見搶權：我方空間競速落後，須搶權搶回機動佈局節奏",
+  ];
+
+  const V5_MAIN_FEATURE_NAMES = [...V2_PSYCH_MAIN_FEATURE_NAMES, ...V5_MAIN_EXTRA];
+  const V5_INIT_FEATURE_NAMES = [...V2_PSYCH_INIT_FEATURE_NAMES, ...V5_INIT_EXTRA];
+
+  function mapCandidateToPillar(cand) {
+    const k = cand.kind;
+    if (k === "move") return 0;
+    if (k === "hide" || k === "recall_blank") return 1;
+    if (k === "leader_skill" && (cand.skillType === "all_hide" || cand.skillType === "clear_intel")) return 1;
+    if (
+      k === "engage" ||
+      k === "objective" ||
+      k === "air_strike" ||
+      k === "guerrilla_ambush" ||
+      k === "zhaxi" ||
+      k === "boats" ||
+      k === "burn_baggage" ||
+      k === "flip_real"
+    ) {
+      return 2;
+    }
+    if (k === "recon" || k === "air_recon" || k === "infiltrate" || k === "scout") return 3;
+    if (k === "leader_skill" && (cand.skillType === "reveal_intel" || cand.skillType === "xue_net")) return 3;
+    return 4;
+  }
+
   const V2_MACRO_NAMES = [
     "達標亮牌整編",
     "推進目標與機場",
@@ -226,8 +340,13 @@
   const CORE_META = {
     base: { id: "base", name: "一代直覺白箱", desc: "56 維千二局純直覺自學大腦（零人工數值基準）" },
     tom: { id: "tom", name: "二代一階讀心", desc: "64 維千二局換邊讀心大腦（內建前世對手模型即時預判）" },
-    tom2: { id: "tom2", name: "三代反反陽謀", desc: "70 維二階遞迴讀心宗師腦（錦標賽稱王・重兵明牌陽謀與聲東擊西）" },
+    tom2: { id: "tom2", name: "三代反反陽謀", desc: "70 維二階遞迴讀心宗師腦（重兵明牌陽謀與聲東擊西）" },
     psych: { id: "psych", name: "四代以真亂假", desc: "76 維認知心理博弈大腦（逆向空城直插危區・孤影搶權絕殺・反陰險破霧）" },
+    foresight: {
+      id: "foresight",
+      name: "五代遠見佈局",
+      desc: "24 維五大支柱＋90 維空間遠見＋28 維勝率評估＋2～3 步公開前瞻",
+    },
   };
 
   const FEATURE_NAMES_BY_CORE = {
@@ -235,6 +354,7 @@
     tom: { main: V2_TOM_MAIN_FEATURE_NAMES, init: V2_TOM_INIT_FEATURE_NAMES },
     tom2: { main: V2_TOM2_MAIN_FEATURE_NAMES, init: V2_TOM2_INIT_FEATURE_NAMES },
     psych: { main: V2_PSYCH_MAIN_FEATURE_NAMES, init: V2_PSYCH_INIT_FEATURE_NAMES },
+    foresight: { main: V5_MAIN_FEATURE_NAMES, init: V5_INIT_FEATURE_NAMES },
   };
 
   function clamp(v, lo = -1, hi = 1) {
@@ -418,16 +538,75 @@
     }
   }
 
+  /**
+   * 輕量級白箱局面勝率評估器（輸出介於負一至正一，並支援權重透明檢視）
+   */
+  class WhiteBoxValueInferenceHead {
+    constructor(featureNames, snap) {
+      this.featureNames = featureNames;
+      this.D = snap ? snap.D : featureNames.length;
+      this.H = snap ? snap.H : 16;
+      this.wLin = new Float64Array(this.D);
+      this.v = new Float64Array(this.H);
+      this.b = new Float64Array(this.H);
+      this.U = new Float64Array(this.H * this.D);
+      if (snap) {
+        if (snap.wLin) this.wLin.set(snap.wLin);
+        if (snap.v) this.v.set(snap.v);
+        if (snap.b) this.b.set(snap.b);
+        if (snap.U) this.U.set(snap.U);
+      }
+    }
+
+    evaluate(phi) {
+      const D = this.D;
+      const H = this.H;
+      let zLin = 0.0;
+      for (let d = 0; d < D; d++) {
+        const xd = phi[d];
+        if (xd !== 0) zLin += this.wLin[d] * xd;
+      }
+      let zHid = 0.0;
+      for (let h = 0; h < H; h++) {
+        const vh = this.v[h];
+        if (vh === 0) continue;
+        const off = h * D;
+        let sum = this.b[h];
+        for (let d = 0; d < D; d++) {
+          const xd = phi[d];
+          if (xd !== 0) sum += this.U[off + d] * xd;
+        }
+        zHid += vh * Math.tanh(sum);
+      }
+      const raw = zLin + zHid;
+      return { val: Math.tanh(raw), raw, zLin, zHid };
+    }
+
+    getTopWeights(topPos = 3, topNeg = 2) {
+      const all = [];
+      for (let d = 0; d < this.D; d++) {
+        all.push({ idx: d, name: this.featureNames[d] || `特徵${d}`, w: this.wLin[d] });
+      }
+      all.sort((a, b) => b.w - a.w);
+      return {
+        positive: all.slice(0, topPos),
+        negative: all.slice(-topNeg).reverse(),
+      };
+    }
+  }
+
   class FrozenBrainBundle {
     constructor(coreId, snap) {
       this.coreId = coreId;
       this.isToM = coreId !== "base";
       this.gamesLearned = (snap && snap.gamesLearned) || 1200;
-      const fn = FEATURE_NAMES_BY_CORE[coreId] || FEATURE_NAMES_BY_CORE.tom;
+      const fn = FEATURE_NAMES_BY_CORE[coreId] || FEATURE_NAMES_BY_CORE.foresight;
       this.mainHead = new WhiteBoxInferenceHead(fn.main, snap && snap.main);
       this.initHead = new WhiteBoxInferenceHead(fn.init, snap && snap.init);
       this.blankHead = new WhiteBoxInferenceHead(BLANK_FEATURE_NAMES, snap && snap.blank);
       this.battleHead = new WhiteBoxInferenceHead(BATTLE_FEATURE_NAMES, snap && snap.battle);
+      this.macroHead = snap && snap.macro ? new WhiteBoxInferenceHead(V5_MACRO_FEATURE_NAMES, snap.macro) : null;
+      this.valueHead = snap && snap.value ? new WhiteBoxValueInferenceHead(V5_VALUE_FEATURE_NAMES, snap.value) : null;
     }
   }
 
@@ -436,7 +615,8 @@
     if (core === "tom" || core === "tree") return "tom";
     if (core === "tom2") return "tom2";
     if (core === "psych") return "psych";
-    return "tom2";
+    if (core === "foresight" || core === "v5") return "foresight";
+    return "foresight";
   }
 
   class IntelAI {
@@ -461,6 +641,10 @@
           red: new FrozenBrainBundle("psych", W && W.v2_psych && W.v2_psych.red),
           kmt: new FrozenBrainBundle("psych", W && W.v2_psych && W.v2_psych.kmt),
         },
+        foresight: {
+          red: new FrozenBrainBundle("foresight", W && W.v5_foresight && W.v5_foresight.red),
+          kmt: new FrozenBrainBundle("foresight", W && W.v5_foresight && W.v5_foresight.kmt),
+        },
       };
 
       // 一階換邊心智預判器（二代用）
@@ -468,7 +652,7 @@
         red: this.brains.base.kmt,
         kmt: this.brains.base.red,
       };
-      // 二階遞迴心智預判器（三代／四代用）：先推演「對手體內一代腦眼中的我」，再推演「二代讀心敵腦實際反應」
+      // 二階遞迴心智預判器（三代／四代／五代用）：先推演「對手體內一代腦眼中的我」，再推演「二代讀心敵腦實際反應」
       this.oppGen2Brain = {
         red: this.brains.tom.kmt,
         kmt: this.brains.tom.red,
@@ -477,14 +661,14 @@
         red: this.brains.base.red,
         kmt: this.brains.base.kmt,
       };
-      // 四代內嵌三代敵腦特徵（偵測三代對表面熱點之戒心與明牌強壓傾向）
+      // 四代／五代內嵌三代敵腦特徵（偵測三代對表面熱點之戒心與明牌強壓傾向）
       this.oppGen3Brain = {
         red: this.brains.tom2.kmt,
         kmt: this.brains.tom2.red,
       };
 
-      // 預設雙方啟用四代實測最銳利平衡的【四代以真亂假】＋【靈活奇謀】（亦可自由切換一代／二代／三代／四代任意混搭！）
-      this.coreBySide = { red: "psych", kmt: "psych" };
+      // 預設雙方啟用第五代【五代遠見佈局】＋【靈活奇謀】（亦可自由切換一至五代任意混搭！）
+      this.coreBySide = { red: "foresight", kmt: "foresight" };
       this.styleBySide = { red: "creative", kmt: "creative" };
       this.doctrineBySide = { red: { id: "", name: "" }, kmt: { id: "", name: "" } };
       this.syncDoctrineLabel("red");
@@ -497,15 +681,21 @@
         keepStreak: 0,
         toggledUnitIds: new Set(),
         scoutRelocatedThisStreak: false,
+        recalledBlankThisStreak: false,
       };
       this.lastPredictionByObserver = { red: null, kmt: null };
       this.recentSelfMacroHistory = { red: [], kmt: [] };
       this.recentPsychHistory = { red: [], kmt: [] };
       this.activeBaitUnitId = { red: null, kmt: null };
+      this.nonMoveStreak = { red: 0, kmt: 0 };
+      this.reconStreak = { red: 0, kmt: 0 };
+      this.justHidHex = { red: null, kmt: null };
+      this.distMapCache = new Map();
+      this.chokepointCache = new Map();
     }
 
     syncDoctrineLabel(side) {
-      const c = CORE_META[this.coreBySide[side]] || CORE_META.psych;
+      const c = CORE_META[this.coreBySide[side]] || CORE_META.foresight;
       const s = STYLE_META[this.styleBySide[side]] || STYLE_META.creative;
       this.doctrineBySide[side] = {
         id: `${c.id}_${s.id}`,
@@ -527,7 +717,7 @@
     }
 
     getCoreLabel(side) {
-      return this.doctrineBySide[side] ? this.doctrineBySide[side].name : "四代以真亂假・靈活奇謀";
+      return this.doctrineBySide[side] ? this.doctrineBySide[side].name : "五代遠見佈局・靈活奇謀";
     }
 
     getTemp(side) {
@@ -544,6 +734,8 @@
       const core = this.coreBySide[side];
       const brain = this.getActiveBrain(side);
       const top = brain.mainHead.getTopWeights(4, 3);
+      const macroTop = brain.macroHead ? brain.macroHead.getTopWeights(3, 2) : null;
+      const valTop = brain.valueHead ? brain.valueHead.getTopWeights(3, 2) : null;
       return {
         side,
         core,
@@ -554,8 +746,14 @@
         gamesLearned: brain.gamesLearned,
         dimMain: brain.mainHead.D,
         dimInit: brain.initHead.D,
+        dimMacro: brain.macroHead ? brain.macroHead.D : 0,
+        dimValue: brain.valueHead ? brain.valueHead.D : 0,
         topPositive: top.positive,
         topNegative: top.negative,
+        macroTopPositive: macroTop ? macroTop.positive : [],
+        macroTopNegative: macroTop ? macroTop.negative : [],
+        valueTopPositive: valTop ? valTop.positive : [],
+        valueTopNegative: valTop ? valTop.negative : [],
       };
     }
 
@@ -576,11 +774,15 @@
           keepStreak: 0,
           toggledUnitIds: new Set(),
           scoutRelocatedThisStreak: false,
+          recalledBlankThisStreak: false,
         };
         this.lastPredictionByObserver = { red: null, kmt: null };
         this.recentSelfMacroHistory = { red: [], kmt: [] };
         this.recentPsychHistory = { red: [], kmt: [] };
         this.activeBaitUnitId = { red: null, kmt: null };
+        this.nonMoveStreak = { red: 0, kmt: 0 };
+        this.reconStreak = { red: 0, kmt: 0 };
+        this.justHidHex = { red: null, kmt: null };
       }
     }
 
@@ -928,6 +1130,7 @@
           const modStr = mod.totalMod >= 0 ? `＋${mod.totalMod}` : `－${Math.abs(mod.totalMod)}`;
           candidates.push({
             kind: tableKind === "air" ? "air_recon" : tableKind === "infiltrate" ? "infiltrate" : "recon",
+            reconMod: mod.totalMod,
             label: `${tableKind}偵查@${tc.hex}`,
             actionName: actLabel,
             tacticTag: triggersWipe ? "破霧清場掃雷" : kindTag,
@@ -1486,6 +1689,7 @@
           candidates.push({
             kind: "move",
             moveTag: labelTag,
+            movePlans: plans,
             label: `行軍(${col}/${labelTag}):${plans.length}枚`,
             actionName: "2. 行軍移動",
             tacticTag: labelTag,
@@ -1567,6 +1771,7 @@
           candidates.push({
             kind: "move",
             moveTag: `明牌${tag}`,
+            movePlans: [{ tokenId: `U:${ru.id}`, path }],
             label: `明牌行軍(${ru.name}/${tag})`,
             actionName: "2. 行軍移動",
             tacticTag: `明牌${tag}`,
@@ -2646,6 +2851,7 @@
               kind: "move",
               moveTag: "真假聯動聲東擊西",
               tom2Kind: "linked_feint",
+              movePlans: plans,
               label: `行軍(${col}/真假聯動聲東擊西)@${targetForLabel || enemyExpectedMeHex}`,
               actionName: "2. 行軍移動",
               tacticTag: "真假聯動聲東擊西",
@@ -2689,6 +2895,7 @@
                 kind: "move",
                 moveTag: "棄熱打冷突襲",
                 tom2Kind: "cold_pivot",
+                movePlans: plans,
                 label: `行軍(${col}/棄熱打冷突襲)@${endLabel}`,
                 actionName: "2. 行軍移動",
                 tacticTag: "棄熱打冷突襲",
@@ -2734,6 +2941,7 @@
                 kind: "move",
                 moveTag: "反讀心金蟬脫殼",
                 tom2Kind: "cicada_escape",
+                movePlans: plans,
                 label: `行軍(${col}/金蟬脫殼)@${bestH}`,
                 actionName: "2. 行軍移動",
                 tacticTag: "反讀心金蟬脫殼",
@@ -2770,6 +2978,7 @@
                 kind: "move",
                 moveTag: "空城反口袋護帥",
                 tom2Kind: "counter_pocket",
+                movePlans: plans,
                 label: `行軍(${col}/空城反口袋護帥)@${myCmd.hex}`,
                 actionName: "2. 行軍移動",
                 tacticTag: "空城反口袋護帥",
@@ -2809,6 +3018,7 @@
               psychKind: "lone_real_infiltrate",
               psychSafe: !isCmd && !nearWipeThisColor,
               psychRealUnitId: rc.realUnitId,
+              movePlans: [{ tokenId: rc.id, path: [...p] }],
               label: `行軍(${col}/抽真留假孤影穿插)@${endH}`,
               actionName: "2. 行軍移動",
               tacticTag: "以真亂假・孤影穿插",
@@ -2861,6 +3071,7 @@
               psychKind: "reverse_feint",
               psychSafe: !isCmd && !nearWipeThisColor,
               psychRealUnitId: rc.realUnitId,
+              movePlans: plans,
               label: `行軍(${col}/逆向以真亂假)@${endH}`,
               actionName: "2. 行軍移動",
               tacticTag: "以真亂假・逆向聲東擊西",
@@ -2897,6 +3108,7 @@
                   psychKind: "heavy_bait",
                   psychSafe: !nearWipeThisColor,
                   psychRealUnitId: heavyReal.realUnitId,
+                  movePlans: [{ tokenId: heavyReal.id, path: [...p] }],
                   label: `行軍(${col}/重兵孤影釣掃雷)@${endH}`,
                   actionName: "2. 行軍移動",
                   tacticTag: "以真亂假・重兵釣掃雷",
@@ -2942,6 +3154,7 @@
                   psychKind: "bold_danger_zone",
                   psychSafe: !nearWipeThisColor,
                   psychRealUnitId: boldReal.realUnitId,
+                  movePlans: [{ tokenId: boldReal.id, path: [...p] }],
                   label: `行軍(${col}/逆向空城闖危區)@${endH}`,
                   actionName: "2. 行軍移動",
                   tacticTag: "以真亂假・逆向空城闖危區",
@@ -3078,11 +3291,1156 @@
       return { candidates: upgraded, prediction: pred };
     }
 
+    // ==================== 第五代「遠見佈局・兩階段分層前瞻」純公開空間與連招引擎 ====================
+
+    getMultiSourceDistMap(eng, side, targetHexes, brokenSet) {
+      const brokenKey = brokenSet && brokenSet.size > 0 ? [...brokenSet].sort().join(",") : "";
+      const goalKey = [...targetHexes].sort().join(",");
+      const key = `${side}|${goalKey}|${brokenKey}`;
+      if (this.distMapCache.has(key)) return this.distMapCache.get(key);
+
+      const HEXES = root.INTEL_GAME_DATA.hexes;
+      const helpers = root.INTEL_HELPERS;
+      const dist = new Map();
+      const queue = [];
+      for (const h of targetHexes) {
+        if (HEXES[h]) {
+          dist.set(h, 0);
+          queue.push(h);
+        }
+      }
+      let head = 0;
+      while (head < queue.length) {
+        const cur = queue[head++];
+        const cd = dist.get(cur);
+        const hObj = HEXES[cur];
+        if (!hObj) continue;
+        for (const nb of hObj.nb || []) {
+          if (dist.has(nb)) continue;
+          const ek = helpers.edgeKey(cur, nb);
+          if (brokenSet && brokenSet.has(ek)) continue;
+          const leg = eng.checkStepLegality(side, nb, cur);
+          if (!leg.ok) continue;
+          dist.set(nb, cd + 1);
+          queue.push(nb);
+        }
+      }
+      if (this.distMapCache.size > 96) this.distMapCache.clear();
+      this.distMapCache.set(key, dist);
+      return dist;
+    }
+
+    getBridgeChokepointHexes(eng, oppSide, oppGoals, brokenSet) {
+      const DATA = root.INTEL_GAME_DATA;
+      const FERRIES = DATA.ferries || {};
+      const HEXES = DATA.hexes;
+      const brokenKey = brokenSet && brokenSet.size > 0 ? [...brokenSet].sort().join(",") : "";
+      const goalKey = [...oppGoals].sort().join(",");
+      const key = `choke|${oppSide}|${goalKey}|${brokenKey}`;
+      if (this.chokepointCache.has(key)) return this.chokepointCache.get(key);
+
+      const oppDist = this.getMultiSourceDistMap(eng, oppSide, oppGoals, brokenSet);
+      const chokeScores = new Map();
+      for (const [ek, f] of Object.entries(FERRIES)) {
+        if (brokenSet && brokenSet.has(ek)) continue;
+        const [h1, h2] = ek.split("-");
+        const d1 = oppDist.get(h1);
+        const d2 = oppDist.get(h2);
+        if (d1 === undefined && d2 === undefined) continue;
+        const minD = Math.min(d1 ?? 20, d2 ?? 20);
+        if (minD <= 7) {
+          const score = clamp((8 - minD) / 7, 0.2, 1.0) * (f.breakout ? 1.15 : 1.0);
+          chokeScores.set(h1, Math.max(chokeScores.get(h1) || 0, score));
+          chokeScores.set(h2, Math.max(chokeScores.get(h2) || 0, score));
+        }
+      }
+      for (const [hx, hObj] of Object.entries(HEXES)) {
+        if (!hObj.pass) continue;
+        const d = oppDist.get(hx);
+        if (d !== undefined && d <= 6) {
+          const score = clamp((7 - d) / 7, 0.2, 0.9);
+          chokeScores.set(hx, Math.max(chokeScores.get(hx) || 0, score));
+        }
+      }
+      if (this.chokepointCache.size > 48) this.chokepointCache.clear();
+      this.chokepointCache.set(key, chokeScores);
+      return chokeScores;
+    }
+
+    buildPublicAbstractState(eng, pub, side) {
+      const oppSide = side === "red" ? "kmt" : "red";
+      const DATA = root.INTEL_GAME_DATA;
+      const myLiving = pub.friendlyUnits.filter((u) => !u.eliminated && !u.completed);
+      const oppLiving = pub.enemyUnitsPublic.filter((u) => !u.eliminated && !u.completed);
+      const myGoals = [
+        ...new Set([...eng.getScenarioTargetHexes(side), ...(side === "red" && !pub.zhaxiDone ? ["1206"] : [])]),
+      ];
+      const oppGoals = [...new Set(eng.getScenarioTargetHexes(oppSide))];
+      const broken = new Set(pub.markers.burnedFerries || []);
+
+      const oppQByHex = new Map();
+      for (const c of pub.enemyCountersPublic) {
+        if (!oppQByHex.has(c.hex)) oppQByHex.set(c.hex, { count: 0, colors: new Set(), hasIntel: false });
+        const e = oppQByHex.get(c.hex);
+        e.count++;
+        e.colors.add(c.color);
+        if (c.intel) e.hasIntel = true;
+      }
+
+      const activeAirbases = new Set((DATA.meta.airbases || []).filter((ab) => eng.isAirbaseActive(ab)));
+
+      return {
+        side,
+        oppSide,
+        vInfo: parseVictoryInfo(pub.victory, side),
+        myGoals,
+        oppGoals,
+        broken,
+        activeAirbases,
+        airGrounded: Boolean(pub.weather && pub.weather.airGrounded),
+        initSide: pub.initiative,
+        failureCount: pub.failureCount,
+        actionCount: pub.actionCount,
+        myVP: side === "red" ? pub.vp.red : pub.vp.kmt,
+        oppVP: side === "red" ? pub.vp.kmt : pub.vp.red,
+        justHidHex: this.justHidHex[side],
+        myUnits: myLiving.map((u) => ({
+          id: u.id,
+          name: u.name,
+          color: u.color,
+          hex: u.hex,
+          cubes: u.cubes,
+          mp: u.mp,
+          revealed: u.revealed,
+          isCmd: isSupremeCommanderUnit(u),
+          hasLeader: Boolean(u.leaders && u.leaders.length > 0),
+          blankReserve: u.blankReserve || 0,
+          blankCap: u.blankCap || 0,
+          evasive: u.evasive || 0,
+        })),
+        myCounters: pub.friendlyCounters.map((c) => ({
+          id: c.id,
+          color: c.color,
+          hex: c.hex,
+          isReal: c.isReal,
+          realUnitId: c.realUnitId,
+        })),
+        oppRevUnits: oppLiving
+          .filter((u) => u.revealed && u.hex)
+          .map((u) => ({
+            id: u.id,
+            color: u.color,
+            hex: u.hex,
+            cubes: u.cubes,
+            mp: u.mp || 3,
+            isCmd: isSupremeCommanderUnit(u),
+            hasLeader: Boolean(u.leaders && u.leaders.length > 0),
+          })),
+        oppHiddenCountByColor: (() => {
+          const m = { red: 0, black: 0, blue: 0, white: 0 };
+          for (const u of oppLiving) if (!u.revealed) m[u.color] = (m[u.color] || 0) + 1;
+          return m;
+        })(),
+        oppTotalLiving: oppLiving.length,
+        oppTotalCubes: oppLiving.reduce((s, u) => s + u.cubes, 0),
+        oppQByHex,
+      };
+    }
+
+    cloneAbs(abs) {
+      const oppQByHex = new Map();
+      for (const [h, v] of abs.oppQByHex.entries()) {
+        oppQByHex.set(h, { count: v.count, colors: new Set(v.colors), hasIntel: v.hasIntel });
+      }
+      return {
+        ...abs,
+        broken: new Set(abs.broken),
+        activeAirbases: new Set(abs.activeAirbases),
+        myUnits: abs.myUnits.map((u) => ({ ...u })),
+        myCounters: abs.myCounters.map((c) => ({ ...c })),
+        oppRevUnits: abs.oppRevUnits.map((u) => ({ ...u })),
+        oppHiddenCountByColor: { ...abs.oppHiddenCountByColor },
+        oppQByHex,
+      };
+    }
+
+    computeRaceMetrics(eng, abs) {
+      const helpers = root.INTEL_HELPERS;
+      const myDistMap = abs.myGoals.length > 0 ? this.getMultiSourceDistMap(eng, abs.side, abs.myGoals, abs.broken) : null;
+      const oppDistMap = abs.oppGoals.length > 0 ? this.getMultiSourceDistMap(eng, abs.oppSide, abs.oppGoals, abs.broken) : null;
+
+      let myMinTurns = 8;
+      if (myDistMap && abs.myUnits.length > 0) {
+        for (const u of abs.myUnits) {
+          const d = myDistMap.get(u.hex);
+          if (d !== undefined) {
+            const turns = d / Math.max(2, u.mp || 4);
+            if (turns < myMinTurns) myMinTurns = turns;
+          }
+        }
+      }
+
+      let oppMinTurns = 8;
+      if (oppDistMap) {
+        for (const u of abs.oppRevUnits) {
+          const d = oppDistMap.get(u.hex);
+          if (d !== undefined) {
+            const turns = d / Math.max(2, u.mp || 3);
+            if (turns < oppMinTurns) oppMinTurns = turns;
+          }
+        }
+        for (const hx of abs.oppQByHex.keys()) {
+          const d = oppDistMap.get(hx);
+          if (d !== undefined) {
+            const turns = d / 3.5;
+            if (turns < oppMinTurns) oppMinTurns = turns;
+          }
+        }
+      }
+
+      const chokes =
+        abs.oppGoals.length > 0 ? this.getBridgeChokepointHexes(eng, abs.oppSide, abs.oppGoals, abs.broken) : new Map();
+      let chokeCtrl = 0;
+      const occupiedMyHexes = new Set();
+      for (const u of abs.myUnits) occupiedMyHexes.add(u.hex);
+      for (const c of abs.myCounters) occupiedMyHexes.add(c.hex);
+      for (const hx of occupiedMyHexes) {
+        const cs = chokes.get(hx) || 0;
+        if (cs > 0) chokeCtrl += cs;
+      }
+
+      const hxArr = [...occupiedMyHexes];
+      let spread = 0;
+      if (hxArr.length >= 2) {
+        let sumD = 0;
+        let pairs = 0;
+        for (let i = 0; i < Math.min(hxArr.length, 6); i++) {
+          for (let j = i + 1; j < Math.min(hxArr.length, 6); j++) {
+            sumD += helpers.hexDistance(hxArr[i], hxArr[j]);
+            pairs++;
+          }
+        }
+        spread = pairs > 0 ? clamp(sumD / pairs / 5.0, 0, 1) : 0;
+      }
+
+      return { myMinTurns, oppMinTurns, chokeCtrl: clamp(chokeCtrl / 2.5, 0, 1), spread };
+    }
+
+    extractValueFeatures(eng, abs) {
+      const HEXES = root.INTEL_GAME_DATA.hexes;
+      const helpers = root.INTEL_HELPERS;
+      const x = new Float64Array(V5_VALUE_FEATURE_NAMES.length);
+
+      const myCubes = abs.myUnits.reduce((s, u) => s + u.cubes, 0);
+      const oppCubes = abs.oppTotalCubes;
+      const race = this.computeRaceMetrics(eng, abs);
+
+      const myRev = abs.myUnits.filter((u) => u.revealed);
+      const myCmd = abs.myUnits.find((u) => u.isCmd) || null;
+      const oppCmd = abs.oppRevUnits.find((u) => u.isCmd) || null;
+
+      const isAirThreat = (hx) => {
+        if (abs.side !== "red" || abs.airGrounded) return false;
+        const hObj = HEXES[hx];
+        if (hObj && hObj.fog) return false;
+        for (const ab of abs.activeAirbases) {
+          if (helpers.hexDistance(hx, ab) <= 3) return true;
+        }
+        return false;
+      };
+
+      const isUnitInDanger = (u) => {
+        if (!u.revealed) return false;
+        if (isAirThreat(u.hex)) return true;
+        for (const e of abs.oppRevUnits) {
+          if (helpers.hexDistance(u.hex, e.hex) <= 1 && e.cubes >= u.cubes * 0.7) return true;
+        }
+        return false;
+      };
+
+      let myDangerCnt = 0;
+      for (const u of myRev) if (isUnitInDanger(u)) myDangerCnt++;
+
+      let oppKillOppCnt = 0;
+      for (const e of abs.oppRevUnits) {
+        const canAir = abs.side === "kmt" && !abs.airGrounded && !(HEXES[e.hex] && HEXES[e.hex].fog) && eng.isWithinAirRange(e.hex);
+        const canEng = abs.myUnits.some((u) => u.hex === e.hex && u.cubes >= e.cubes * 0.8);
+        if (canAir || canEng) oppKillOppCnt++;
+      }
+
+      let myNearWipe = 0;
+      for (const col of ["red", "black", "blue", "white"]) {
+        const us = abs.myUnits.filter((u) => u.color === col);
+        if (us.length > 0 && us.filter((u) => !u.revealed).length <= 1 && us.some((u) => u.revealed)) {
+          myNearWipe = 1;
+        }
+      }
+      let oppNearWipe = 0;
+      for (const col of ["red", "black", "blue", "white"]) {
+        if ((abs.oppHiddenCountByColor[col] || 0) === 1) oppNearWipe = 1;
+      }
+
+      const myHiddenReals = abs.myCounters.filter((c) => c.isReal);
+      let fogThickSum = 0;
+      for (const rc of myHiddenReals) {
+        const stackN = abs.myCounters.filter((c) => c.hex === rc.hex).length;
+        fogThickSum += clamp((stackN - 1) / 3, 0, 1);
+      }
+      const avgFogThick = myHiddenReals.length > 0 ? fogThickSum / myHiddenReals.length : 0;
+
+      let resSum = 0;
+      let resCap = 0;
+      for (const u of abs.myUnits) {
+        resSum += u.blankReserve;
+        resCap += u.blankCap;
+      }
+
+      const myColors = [...new Set(abs.myUnits.map((u) => u.color))];
+      let fastUmbrellaOk = 0;
+      for (const col of myColors) {
+        if (abs.myUnits.some((u) => u.color === col && !u.revealed && u.mp >= 5)) fastUmbrellaOk++;
+      }
+
+      const totalAirbases = (root.INTEL_GAME_DATA.meta.airbases || []).length || 5;
+      const airRatio = abs.activeAirbases.size / totalAirbases;
+
+      x[0] = myCubes + oppCubes > 0 ? clamp((myCubes - oppCubes) / (myCubes + oppCubes)) : 0;
+      x[1] = abs.vInfo.hasScore ? clamp((abs.myVP - abs.oppVP) / 8.0) : 0;
+      x[2] = abs.myGoals.length > 0 ? clamp(1.0 - race.myMinTurns / 6.0, -0.5, 1.0) : 0;
+      x[3] = abs.oppGoals.length > 0 ? -clamp(1.0 - race.oppMinTurns / 6.0, -0.5, 1.0) : 0;
+      x[4] = abs.myGoals.length > 0 || abs.oppGoals.length > 0 ? clamp((race.oppMinTurns - race.myMinTurns) / 5.0) : 0;
+      x[5] = abs.myUnits.length > 0 ? myRev.length / abs.myUnits.length : 0;
+      x[6] = abs.oppTotalLiving > 0 ? abs.oppRevUnits.length / abs.oppTotalLiving : 0;
+      x[7] = abs.myUnits.length > 0 ? clamp(myDangerCnt / Math.max(1, abs.myUnits.length), 0, 1) : 0;
+      x[8] = abs.oppTotalLiving > 0 ? clamp(oppKillOppCnt / Math.max(1, abs.oppTotalLiving), 0, 1) : 0;
+      x[9] = myCmd && isUnitInDanger(myCmd) ? 1.0 : myCmd && myCmd.revealed ? 0.55 : 0.0;
+      x[10] = oppCmd ? 1.0 : 0.0;
+      x[11] = myCmd && !myCmd.revealed ? 1.0 : 0.0;
+      x[12] = myNearWipe;
+      x[13] = oppNearWipe;
+      x[14] = avgFogThick;
+      x[15] = resCap > 0 ? resSum / resCap : 0;
+      x[16] = abs.justHidHex ? 1.0 : 0;
+      x[17] = myColors.length > 0 ? fastUmbrellaOk / myColors.length : 0;
+      x[18] = race.chokeCtrl;
+      x[19] = race.spread;
+      x[20] = abs.side === "kmt" ? airRatio : -airRatio;
+      x[21] = abs.initSide === abs.side ? 1.0 : -1.0;
+      x[22] = clamp(abs.failureCount / 5.0, 0, 1) * (abs.initSide === abs.side ? -1 : 1);
+      x[23] = clamp(abs.myUnits.reduce((s, u) => s + u.evasive, 0) / 3.0, 0, 1);
+      x[24] = clamp(abs.actionCount / 120.0, 0, 1);
+      x[25] = abs.vInfo.hasScore ? 1.0 : 0.0;
+      x[26] =
+        abs.vInfo.myFullRevColors.size > 0 && abs.vInfo.oppFullRevColors.size > 0
+          ? 0.5
+          : abs.vInfo.myFullRevColors.size > 0
+            ? 1.0
+            : abs.vInfo.oppFullRevColors.size > 0
+              ? -1.0
+              : 0.0;
+      x[27] =
+        abs.vInfo.myHasMapGoal && !abs.vInfo.oppHasMapGoal
+          ? 1.0
+          : !abs.vInfo.myHasMapGoal && abs.vInfo.oppHasMapGoal
+            ? -1.0
+            : abs.vInfo.myHasMapGoal
+              ? 0.5
+              : 0.0;
+
+      return { phi: x, race, myDangerCnt, myNearWipe, oppNearWipe };
+    }
+
+    projectActionOnAbs(eng, abs0, cand, side, pred) {
+      const abs = this.cloneAbs(abs0);
+      abs.actionCount++;
+      const k = cand.kind;
+
+      if (k === "hide" && cand.unitId) {
+        const u = abs.myUnits.find((x) => x.id === cand.unitId);
+        if (u) {
+          const addedBlanks = u.blankReserve;
+          if (u.revealed) {
+            u.revealed = false;
+            abs.myCounters.push({ id: `SIMR_${u.id}`, color: u.color, hex: u.hex, isReal: true, realUnitId: u.id });
+          }
+          for (let i = 0; i < addedBlanks; i++) {
+            abs.myCounters.push({ id: `SIMB_${u.id}_${i}`, color: u.color, hex: u.hex, isReal: false, realUnitId: null });
+          }
+          u.blankReserve = 0;
+          abs.justHidHex = u.hex;
+        }
+        abs.initSide = side;
+      } else if (k === "recall_blank" && cand.recvUnitId) {
+        const u = abs.myUnits.find((x) => x.id === cand.recvUnitId);
+        if (u && u.blankReserve < u.blankCap) u.blankReserve++;
+        if (cand.counterId) {
+          abs.myCounters = abs.myCounters.filter((c) => c.id !== cand.counterId);
+        }
+        abs.initSide = side;
+      } else if (k === "flip_real" && cand.unitId) {
+        const u = abs.myUnits.find((x) => x.id === cand.unitId);
+        if (u) {
+          u.revealed = true;
+          abs.myCounters = abs.myCounters.filter((c) => !(c.isReal && c.realUnitId === u.id));
+        }
+        abs.initSide = side;
+      } else if (k === "move" && cand.movePlans) {
+        for (const pl of cand.movePlans) {
+          const dest = pl.path[pl.path.length - 1];
+          if (!dest) continue;
+          if (String(pl.tokenId).startsWith("U:")) {
+            const uid = pl.tokenId.slice(2);
+            const u = abs.myUnits.find((x) => x.id === uid);
+            if (u) u.hex = dest;
+          } else {
+            const c = abs.myCounters.find((x) => x.id === pl.tokenId);
+            if (c) {
+              if (abs.justHidHex && c.hex === abs.justHidHex) abs.justHidHex = null;
+              c.hex = dest;
+              if (c.isReal && c.realUnitId) {
+                const u = abs.myUnits.find((x) => x.id === c.realUnitId);
+                if (u) u.hex = dest;
+              }
+            }
+          }
+        }
+        abs.initSide = abs.oppSide;
+        abs.failureCount = 0;
+      } else if (k === "recon" || k === "air_recon" || k === "infiltrate") {
+        const th = cand.targetHex;
+        if (th && abs.oppQByHex.has(th)) {
+          const q = abs.oppQByHex.get(th);
+          const modVal = cand.reconMod ?? 0;
+          const pHit = clamp((modVal + 4) / 10, 0.1, 0.92);
+          const sus = (pred && pred.suspicionByHex.get(th)) || 0.4;
+          if (pHit > 0.45) {
+            q.count = Math.max(0, q.count - 1);
+            if (q.count === 0) abs.oppQByHex.delete(th);
+            if (sus > 0.55) {
+              abs.oppRevUnits.push({
+                id: "SIM_OPP",
+                color: [...q.colors][0] || "red",
+                hex: th,
+                cubes: 5,
+                mp: 4,
+                isCmd: false,
+                hasLeader: true,
+              });
+            }
+          }
+          abs.initSide = pHit >= 0.65 ? side : abs.oppSide;
+        }
+      } else if (k === "engage" || k === "air_strike" || k === "guerrilla_ambush") {
+        const adv = cand.features ? cand.features[38] : 0;
+        if (cand.isAirbaseAssault && cand.targetHex && adv >= 0) {
+          abs.activeAirbases.delete(cand.targetHex);
+        } else if (adv >= 0) {
+          abs.oppTotalCubes = Math.max(0, abs.oppTotalCubes - 2);
+          if (abs.vInfo.hasScore) abs.myVP += 2;
+        } else {
+          if (abs.vInfo.hasScore) abs.oppVP += 1;
+        }
+        abs.initSide = k === "air_strike" ? side : abs.oppSide;
+      } else if (k === "objective" || k === "zhaxi") {
+        abs.myVP += 3;
+        abs.initSide = abs.oppSide;
+      } else if (k === "destroy_bridge" && cand.edgeKey) {
+        abs.broken.add(cand.edgeKey);
+        abs.initSide = abs.oppSide;
+      } else if (k === "split" && cand.unitId) {
+        const u = abs.myUnits.find((x) => x.id === cand.unitId);
+        if (u && u.cubes >= 3) {
+          u.cubes -= 1;
+          u.revealed = true;
+          abs.myUnits.push({
+            id: `SIM_SP_${u.id}`,
+            color: u.color,
+            hex: u.hex,
+            cubes: 1,
+            mp: u.color === "blue" ? 4 : u.color === "white" ? 5 : 6,
+            revealed: true,
+            isCmd: false,
+            hasLeader: false,
+            blankReserve: 2,
+            blankCap: 2,
+            evasive: 0,
+          });
+        }
+        abs.initSide = abs.oppSide;
+      } else if (k === "handover") {
+        abs.initSide = abs.oppSide;
+        abs.failureCount = 0;
+      }
+      return abs;
+    }
+
+    simulateBestOpponentReply(eng, abs1, pred) {
+      const abs2 = this.cloneAbs(abs1);
+      const HEXES = root.INTEL_GAME_DATA.hexes;
+      const helpers = root.INTEL_HELPERS;
+
+      const exposedMy = abs2.myUnits.filter((u) => u.revealed);
+      const myCmd = exposedMy.find((u) => u.isCmd);
+      const strikeTarget = myCmd || exposedMy.sort((a, b) => a.cubes - b.cubes)[0] || null;
+      if (strikeTarget) {
+        const canAir =
+          abs2.side === "red" &&
+          !abs2.airGrounded &&
+          !(HEXES[strikeTarget.hex] && HEXES[strikeTarget.hex].fog) &&
+          [...abs2.activeAirbases].some((ab) => helpers.hexDistance(strikeTarget.hex, ab) <= 3);
+        const canEng = abs2.oppRevUnits.some((e) => helpers.hexDistance(e.hex, strikeTarget.hex) <= 1);
+        if (canAir || canEng) {
+          strikeTarget.cubes = Math.max(0, strikeTarget.cubes - (canEng ? 2 : 1));
+          if (abs2.vInfo.hasScore) abs2.oppVP += canEng ? 2 : 1;
+          if (strikeTarget.cubes === 0) {
+            abs2.myUnits = abs2.myUnits.filter((u) => u.id !== strikeTarget.id);
+          }
+          abs2.initSide = abs2.side;
+          return { abs2, oppReplyName: myCmd ? "敵反手空襲圍獵統帥" : "敵趁隙打擊暴露縱隊" };
+        }
+      }
+
+      if (pred && pred.oppGoalThreat >= pred.oppReconThreat && abs2.oppGoals.length > 0) {
+        const dMap = this.getMultiSourceDistMap(eng, abs2.oppSide, abs2.oppGoals, abs2.broken);
+        const bestOpp = abs2.oppRevUnits[0] || null;
+        if (bestOpp && HEXES[bestOpp.hex]) {
+          let bestH = bestOpp.hex;
+          let bestD = dMap.get(bestH) ?? 99;
+          for (const nb of HEXES[bestOpp.hex].nb || []) {
+            const nd = dMap.get(nb);
+            if (nd !== undefined && nd < bestD) {
+              bestD = nd;
+              bestH = nb;
+            }
+          }
+          bestOpp.hex = bestH;
+        }
+        abs2.initSide = abs2.side;
+        return { abs2, oppReplyName: "敵順勢推進劇本目標" };
+      }
+
+      if (abs2.myCounters.length > 0) {
+        const counts = new Map();
+        for (const c of abs2.myCounters) counts.set(c.hex, (counts.get(c.hex) || 0) + 1);
+        let loneliest = null;
+        let minC = 99;
+        for (const c of abs2.myCounters) {
+          const n = counts.get(c.hex);
+          if (n < minC) {
+            minC = n;
+            loneliest = c;
+          }
+        }
+        if (loneliest && minC === 1) {
+          abs2.myCounters = abs2.myCounters.filter((c) => c.id !== loneliest.id);
+          if (loneliest.isReal && loneliest.realUnitId) {
+            const u = abs2.myUnits.find((x) => x.id === loneliest.realUnitId);
+            if (u) u.revealed = true;
+          }
+        }
+      }
+      abs2.initSide = abs2.side;
+      return { abs2, oppReplyName: "敵發動掃雷壓迫我方孤影" };
+    }
+
+    evaluateCandidateForesight(eng, abs0, v0, f0RaceTurns, cand, side, pred, valueHead) {
+      const abs1 = this.projectActionOnAbs(eng, abs0, cand, side, pred);
+      const f1 = this.extractValueFeatures(eng, abs1);
+      const v1 = valueHead.evaluate(f1.phi).val;
+      const valDelta1 = v1 - v0;
+
+      let bestLookaheadV = v1;
+      let comboUnlocked = 0;
+      let planText = "";
+
+      if (cand.keepsInit) {
+        if (cand.kind === "recall_blank" && cand.recvUnitId) {
+          const u = abs1.myUnits.find((x) => x.id === cand.recvUnitId);
+          if (u && (u.revealed || u.blankReserve > 0)) {
+            const abs2 = this.projectActionOnAbs(eng, abs1, { kind: "hide", unitId: u.id }, side, pred);
+            const abs3 = this.cloneAbs(abs2);
+            abs3.justHidHex = null;
+            abs3.initSide = abs3.oppSide;
+            const v3 = valueHead.evaluate(this.extractValueFeatures(eng, abs3).phi).val;
+            if (v3 >= bestLookaheadV) {
+              bestLookaheadV = v3;
+              comboUnlocked = u.revealed ? 1.0 : 0.6;
+              planText = "預想三步連招：先示牌收空白 ➔ 下拍免骰厚霧蓋牌 ➔ 隨即帶霧轉移脫身";
+            }
+          }
+        } else if (cand.kind === "hide" && cand.unitId) {
+          const u = abs1.myUnits.find((x) => x.id === cand.unitId);
+          if (u) {
+            const abs2 = this.cloneAbs(abs1);
+            abs2.justHidHex = null;
+            abs2.initSide = abs2.oppSide;
+            const { abs2: abs3 } = this.simulateBestOpponentReply(eng, abs2, pred);
+            const v3 = valueHead.evaluate(this.extractValueFeatures(eng, abs3).phi).val;
+            bestLookaheadV = Math.max(v1, v3);
+            comboUnlocked = 0.85;
+            planText = "預想連招：厚霧蓋回問號避開空襲圍殲 ➔ 下拍立即帶霧轉移原格";
+          }
+        } else if (cand.kind === "flip_real" && cand.unitId) {
+          const u = abs1.myUnits.find((x) => x.id === cand.unitId);
+          if (u) {
+            const sameEn = abs1.oppRevUnits.find((e) => e.hex === u.hex);
+            const onGoal = abs1.myGoals.includes(u.hex);
+            if (sameEn || onGoal) {
+              const follow = onGoal
+                ? { kind: "objective" }
+                : { kind: "engage", features: { 38: (u.cubes - sameEn.cubes) / 8 } };
+              const abs2 = this.projectActionOnAbs(eng, abs1, follow, side, pred);
+              const v2 = valueHead.evaluate(this.extractValueFeatures(eng, abs2).phi).val;
+              bestLookaheadV = Math.max(v1, v2);
+              comboUnlocked = 0.9;
+              planText = onGoal ? "預想連招：免骰亮出真身 ➔ 下拍立即宣告目標達標" : "預想連招：免骰翻真身 ➔ 緊接發動正面圍殲";
+            }
+          }
+        }
+      } else {
+        const { abs2, oppReplyName } = this.simulateBestOpponentReply(eng, abs1, pred);
+        const vAfterOpp = valueHead.evaluate(this.extractValueFeatures(eng, abs2).phi).val;
+
+        let v3 = vAfterOpp;
+        if (cand.kind === "move" && f1.race.myMinTurns <= 0.35) {
+          const abs3 = this.projectActionOnAbs(eng, abs2, { kind: "objective" }, side, pred);
+          v3 = Math.max(vAfterOpp, valueHead.evaluate(this.extractValueFeatures(eng, abs3).phi).val);
+          comboUnlocked = 0.95;
+          planText = `預想連招：大踏步搶進目標格 ➔ 頂住「${oppReplyName}」後下拍亮牌衝線`;
+        } else if (cand.kind === "move" && f1.race.myMinTurns < f0RaceTurns - 0.15) {
+          const abs3 = this.cloneAbs(abs2);
+          abs3.initSide = side;
+          const dMap = abs3.myGoals.length > 0 ? this.getMultiSourceDistMap(eng, side, abs3.myGoals, abs3.broken) : null;
+          if (dMap && abs3.myUnits.length > 0) {
+            const leadU = abs3.myUnits.reduce(
+              (best, u) => ((dMap.get(u.hex) ?? 99) < (dMap.get(best.hex) ?? 99) ? u : best),
+              abs3.myUnits[0]
+            );
+            const HEXES = root.INTEL_GAME_DATA.hexes;
+            let curH = leadU.hex;
+            for (let step = 0; step < Math.min(3, leadU.mp || 3); step++) {
+              const hObj = HEXES[curH];
+              if (!hObj) break;
+              let nxt = curH;
+              let bestD = dMap.get(curH) ?? 99;
+              for (const nb of hObj.nb || []) {
+                const nd = dMap.get(nb);
+                if (nd !== undefined && nd < bestD) {
+                  bestD = nd;
+                  nxt = nb;
+                }
+              }
+              if (nxt === curH) break;
+              curH = nxt;
+            }
+            leadU.hex = curH;
+          }
+          v3 = Math.max(vAfterOpp, valueHead.evaluate(this.extractValueFeatures(eng, abs3).phi).val);
+          comboUnlocked = Math.max(comboUnlocked, 0.55);
+          planText = `長遠佈局：大踏步壓縮競速步數 ➔ 扛住「${oppReplyName}」後下輪再進一步逼宮`;
+        } else if (cand.kind === "destroy_bridge" || cand.moveTag === "卡橋封喉") {
+          comboUnlocked = 0.7;
+          planText = `預想佈局：封鎖關鍵橋渡拉長敵軍繞路步數（防範「${oppReplyName}」）`;
+        } else {
+          planText = `二步推演：評估「${oppReplyName}」後之淨局勢價值`;
+        }
+        bestLookaheadV = 0.4 * v1 + 0.6 * v3;
+      }
+
+      return {
+        valDelta1: clamp(valDelta1, -1, 1),
+        valLookahead: clamp(bestLookaheadV - v0, -1, 1),
+        comboUnlocked: clamp(comboUnlocked, 0, 1),
+        planText,
+        abs1,
+        f1,
+      };
+    }
+
+    appendV5SpatialMoves(cands76, eng, pub, side, pred3, abs0) {
+      const HEXES = root.INTEL_GAME_DATA.hexes;
+      const helpers = root.INTEL_HELPERS;
+      const myLiving = pub.friendlyUnits.filter((u) => !u.eliminated && !u.completed);
+      const myGoals = abs0.myGoals;
+      const oppGoals = abs0.oppGoals;
+      const chokes = oppGoals.length > 0 ? this.getBridgeChokepointHexes(eng, abs0.oppSide, oppGoals, abs0.broken) : new Map();
+      const topChokes = [...chokes.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 4)
+        .map((e) => e[0]);
+
+      const refBase = cands76[0] ? cands76[0].features : new Float64Array(V2_PSYCH_MAIN_FEATURE_NAMES.length);
+      const mk76 = (featIdx, props = {}) => {
+        const x = new Float64Array(V2_PSYCH_MAIN_FEATURE_NAMES.length);
+        for (let i = 44; i <= 55; i++) x[i] = refBase[i];
+        x[featIdx] = 1.0;
+        x[24] = 1.0;
+        if (props.declaredMpNorm !== undefined) x[33] = clamp(props.declaredMpNorm);
+        if (props.moveRatio !== undefined) x[34] = clamp(props.moveRatio, 0, 1);
+        if (props.distDeltaNorm !== undefined) x[35] = clamp(props.distDeltaNorm);
+        if (props.decoyPureFlag !== undefined) x[36] = clamp(props.decoyPureFlag);
+        if (props.terrainSafety !== undefined) x[37] = clamp(props.terrainSafety);
+        if (props.guardCommander) x[41] = 1.0;
+        if (props.goalProgress) x[42] = clamp(props.goalProgress, 0, 1);
+        return x;
+      };
+
+      const extra = [];
+      const myColors = [...new Set(myLiving.map((u) => u.color))];
+
+      for (const col of myColors) {
+        const hiddenUnits = myLiving.filter((u) => u.color === col && !u.revealed);
+        const colCounters = pub.friendlyCounters.filter((c) => c.color === col);
+        if (hiddenUnits.length === 0 || colCounters.length === 0) continue;
+
+        const declUnit = [...hiddenUnits].sort((a, b) => b.mp - a.mp)[0];
+        const budget = declUnit.mp;
+        const isSec = Boolean(declUnit.isSecurityCorps);
+        const colName = (helpers.COLOR_META[col] && helpers.COLOR_META[col].name) || "己方";
+        const byHex = new Map();
+        for (const c of colCounters) {
+          if (!byHex.has(c.hex)) byHex.set(c.hex, []);
+          byHex.get(c.hex).push(c);
+        }
+
+        // (1) 【佈霧脫身機動】
+        const jh = this.justHidHex[side];
+        if (jh && byHex.has(jh)) {
+          const grp = byHex.get(jh);
+          const reach = this.bfsReachableHexes(eng, side, col, isSec, jh, budget);
+          let bestH = null;
+          let bestScore = -999;
+          for (const rh of reach.bestCost.keys()) {
+            if (rh === jh) continue;
+            const hObj = HEXES[rh];
+            let sc = (hObj && hObj.fog ? 2.0 : 0) + helpers.hexDistance(jh, rh) * 0.6;
+            if (myGoals.length > 0) {
+              const minGd = Math.min(...myGoals.map((g) => helpers.hexDistance(rh, g)));
+              sc -= minGd * 0.35;
+            }
+            if (side === "red" && eng.isWithinAirRange(rh) && !(hObj && hObj.fog)) sc -= 1.8;
+            if (sc > bestScore) {
+              bestScore = sc;
+              bestH = rh;
+            }
+          }
+          if (bestH) {
+            const path = reach.buildPath(bestH);
+            const plans = grp.map((c) => ({ tokenId: c.id, path: [...path] }));
+            extra.push({
+              kind: "move",
+              moveTag: "佈霧脫身",
+              label: `行軍(${col}/佈霧脫身):${plans.length}枚@${bestH}`,
+              actionName: "2. 行軍移動",
+              tacticTag: "佈霧脫身金蟬脫殼",
+              choiceText: `宣告${colName}【${declUnit.name}（移動力 ${budget}）】，剛完成隱匿佈霧即刻帶霧轉移至 ${helpers.hexLabel(bestH)} 擺脫鎖定並移交主動權。`,
+              targetHex: bestH,
+              movePlans: plans,
+              isPostHideEscape: true,
+              features: mk76(7, {
+                declaredMpNorm: (budget - 4) / 2,
+                moveRatio: plans.length / colCounters.length,
+                decoyPureFlag: grp.some((c) => c.isReal) ? -0.5 : 1.0,
+                terrainSafety: HEXES[bestH] && HEXES[bestH].fog ? 0.8 : 0.3,
+                guardCommander: grp.some((c) => c.isReal && abs0.myUnits.some((u) => u.id === c.realUnitId && u.isCmd)),
+              }),
+              exec: () => eng.executeMovePlan(col, declUnit.id, plans),
+            });
+          }
+        }
+
+        // (2) 【卡橋封喉機動】
+        if (topChokes.length > 0) {
+          const plans = [];
+          let destChoke = null;
+          for (const [hx, grp] of byHex.entries()) {
+            let bestC = null;
+            let bestD = 99;
+            for (const ch of topChokes) {
+              if (ch === hx) continue;
+              const d = helpers.hexDistance(hx, ch);
+              if (d < bestD) {
+                bestD = d;
+                bestC = ch;
+              }
+            }
+            if (bestC && bestD <= budget + 3) {
+              const p = this.planPathToward(eng, side, col, isSec, hx, bestC, budget);
+              if (p.length > 0) {
+                if (!destChoke) destChoke = p[p.length - 1];
+                for (const c of grp) plans.push({ tokenId: c.id, path: [...p] });
+              }
+            }
+          }
+          if (plans.length > 0 && destChoke) {
+            extra.push({
+              kind: "move",
+              moveTag: "卡橋封喉",
+              label: `行軍(${col}/卡橋封喉):${plans.length}枚@${destChoke}`,
+              actionName: "2. 行軍移動",
+              tacticTag: "卡橋封喉控咽喉",
+              choiceText: `宣告${colName}【${declUnit.name}（移動力 ${budget}）】，啟動 ${plans.length} 枚問號搶佔戰略咽喉 ${helpers.hexLabel(destChoke)} 封鎖通道並移交主動權。`,
+              targetHex: destChoke,
+              movePlans: plans,
+              isChokeMove: true,
+              features: mk76(4, {
+                declaredMpNorm: (budget - 4) / 2,
+                moveRatio: plans.length / colCounters.length,
+                distDeltaNorm: 0.6,
+                decoyPureFlag: 0.0,
+                goalProgress: 0.5,
+              }),
+              exec: () => eng.executeMovePlan(col, declUnit.id, plans),
+            });
+          }
+        }
+
+        // (3) 【兩翼展開機動】
+        const hexKeys = [...byHex.keys()];
+        if (hexKeys.length >= 2 && myGoals.length + topChokes.length >= 2) {
+          const pool = [...new Set([...myGoals, ...topChokes])];
+          const plans = [];
+          let firstDest = null;
+          hexKeys.forEach((hx, idx) => {
+            const tgt = pool[idx % pool.length];
+            if (tgt && tgt !== hx) {
+              const p = this.planPathToward(eng, side, col, isSec, hx, tgt, budget);
+              if (p.length > 0) {
+                if (!firstDest) firstDest = p[p.length - 1];
+                for (const c of byHex.get(hx)) plans.push({ tokenId: c.id, path: [...p] });
+              }
+            }
+          });
+          if (plans.length > 0 && firstDest) {
+            extra.push({
+              kind: "move",
+              moveTag: "兩翼展開",
+              label: `行軍(${col}/兩翼展開):${plans.length}枚@${firstDest}`,
+              actionName: "2. 行軍移動",
+              tacticTag: "兩翼分進合擊",
+              choiceText: `宣告${colName}【${declUnit.name}（移動力 ${budget}）】，啟動 ${plans.length} 枚問號採【兩翼展開】多軸分進合擊（主力指向 ${helpers.hexLabel(firstDest)}）並移交主動權。`,
+              targetHex: firstDest,
+              movePlans: plans,
+              isFlankSpread: true,
+              features: mk76(3, {
+                declaredMpNorm: (budget - 4) / 2,
+                moveRatio: plans.length / colCounters.length,
+                distDeltaNorm: 0.5,
+                goalProgress: 0.6,
+              }),
+              exec: () => eng.executeMovePlan(col, declUnit.id, plans),
+            });
+          }
+        }
+      }
+
+      return [...cands76, ...extra];
+    }
+
+    enumerateForesightCandidates(eng, pub, side, rng) {
+      const { candidates: cands76Raw, prediction: pred3 } = this.enumerateDeepMainCandidates(eng, pub, side, rng, true);
+      const abs0 = this.buildPublicAbstractState(eng, pub, side);
+      const f0 = this.extractValueFeatures(eng, abs0);
+      const brain = this.brains.foresight[side];
+      const v0 = brain.valueHead ? brain.valueHead.evaluate(f0.phi).val : 0;
+
+      const enrichedBase = cands76Raw
+        .map((c) => {
+          const mHex = String(c.label || "").match(/@(\d{4})/);
+          const targetHex = c.targetHex || (mHex ? mHex[1] : null);
+          let unitId = c.unitId || null;
+          let recvUnitId = c.recvUnitId || null;
+          if (!unitId && (c.kind === "hide" || c.kind === "flip_real" || c.kind === "split")) {
+            const u = abs0.myUnits.find((x) => c.label.includes(x.name));
+            if (u) unitId = u.id;
+          }
+          if (!recvUnitId && c.kind === "recall_blank") {
+            const u = abs0.myUnits.find((x) => c.label.includes(`->${x.name}`));
+            if (u) recvUnitId = u.id;
+          }
+          const edgeMatch = String(c.label || "").match(/@(\d{4}-\d{4})/);
+          const skillMeta = c.leaderName ? root.INTEL_GAME_DATA.leaders[c.leaderName] : null;
+          return {
+            ...c,
+            targetHex,
+            unitId,
+            recvUnitId,
+            edgeKey: edgeMatch ? edgeMatch[1] : null,
+            skillType: skillMeta ? skillMeta.skillType : null,
+            isAirbaseAssault: Boolean(c.kind === "engage" && c.features && c.features[43] > 0.5),
+          };
+        })
+        .filter((c) => {
+          if (c.keepsInit && this.turnGuard.keepStreak >= 2) return false;
+          if (c.kind === "recall_blank") {
+            if (this.turnGuard.recalledBlankThisStreak) return false;
+            const ru = abs0.myUnits.find((u) => u.id === c.recvUnitId);
+            if (!ru) return false;
+            if (ru.revealed) return true;
+            const sameHexStack = abs0.myCounters.filter((x) => x.hex === ru.hex).length;
+            return ru.blankReserve === 0 && sameHexStack <= 1;
+          }
+          if (c.kind === "flip_real") {
+            const u = abs0.myUnits.find((x) => x.id === c.unitId);
+            if (!u) return false;
+            const hasEnemyRevHere = abs0.oppRevUnits.some((e) => e.hex === u.hex);
+            const onGoalOrAir = abs0.myGoals.includes(u.hex) || abs0.activeAirbases.has(u.hex);
+            return hasEnemyRevHere || onGoalOrAir;
+          }
+          if (c.kind === "scout") {
+            if (c.keepsInit) {
+              const curScouts = (pub.scouts && pub.scouts[side] && pub.scouts[side].length) || 0;
+              if (curScouts >= (pub.scoutCap || 2)) return false;
+            } else if (c.targetHex) {
+              const enOnHex = pub.enemyCountersPublic.filter((ec) => ec.hex === c.targetHex);
+              const alreadyHasMyScout = ((pub.scouts && pub.scouts[side]) || []).some((s) => s.hex === c.targetHex);
+              if (alreadyHasMyScout || (enOnHex.length > 0 && enOnHex.every((ec) => ec.intel))) return false;
+            }
+          }
+          if (c.kind === "handover") return false;
+          return true;
+        });
+      const filtered76 = enrichedBase.length > 0 ? enrichedBase : cands76Raw;
+
+      const all76 = this.appendV5SpatialMoves(filtered76, eng, pub, side, pred3, abs0);
+      const chokes =
+        abs0.oppGoals.length > 0 ? this.getBridgeChokepointHexes(eng, abs0.oppSide, abs0.oppGoals, abs0.broken) : new Map();
+
+      const myColors = [...new Set(abs0.myUnits.map((u) => u.color))];
+      const colorsLackingFastUmbrella = new Set(
+        myColors.filter((col) => !abs0.myUnits.some((u) => u.color === col && !u.revealed && u.mp >= 5))
+      );
+
+      const nonMoveNorm = clamp(this.nonMoveStreak[side] / 4.0, 0, 1);
+      const reconStreakNorm = clamp(this.reconStreak[side] / 3.0, 0, 1);
+      const valWarmup = clamp((brain.gamesLearned || 1200) / 40.0, 0, 1);
+
+      const cands90 = all76.map((c) => {
+        const x = new Float64Array(V5_MAIN_FEATURE_NAMES.length);
+        x.set(c.features, 0);
+
+        const fore = brain.valueHead
+          ? this.evaluateCandidateForesight(eng, abs0, v0, f0.race.myMinTurns, c, side, pred3, brain.valueHead)
+          : { valDelta1: 0, valLookahead: 0, comboUnlocked: 0, planText: "", abs1: abs0, f1: f0 };
+        const raceMyGain = clamp((f0.race.myMinTurns - fore.f1.race.myMinTurns) / 2.5, -1, 1);
+        const raceOppDelay = clamp((fore.f1.race.oppMinTurns - f0.race.oppMinTurns) / 2.5, -1, 1);
+        const chokeGain = clamp(fore.f1.race.chokeCtrl - f0.race.chokeCtrl, -1, 1);
+        const spreadGain = clamp(fore.f1.race.spread - f0.race.spread, -1, 1);
+        const dangerDrop = clamp((f0.myDangerCnt - fore.f1.myDangerCnt) / Math.max(1, abs0.myUnits.length), -1, 1);
+
+        x[76] = raceMyGain;
+        x[77] = clamp(raceOppDelay + (c.kind === "destroy_bridge" || c.isChokeMove ? 0.45 : 0), -1, 1);
+        x[78] = clamp(chokeGain + (c.targetHex ? (chokes.get(c.targetHex) || 0) * 0.5 : 0), 0, 1);
+        x[79] = clamp(spreadGain + (c.isFlankSpread ? 0.45 : 0), -1, 1);
+        x[80] = clamp(dangerDrop + (c.kind === "hide" && f0.myDangerCnt > 0 ? 0.55 : 0), -1, 1);
+        if (nonMoveNorm > 0) {
+          x[81] = c.kind === "move" ? nonMoveNorm : c.kind === "engage" || c.kind === "objective" ? 0 : -nonMoveNorm * 0.6;
+        }
+        if (c.kind === "recall_blank" && c.recvUnitId) {
+          const ru = abs0.myUnits.find((u) => u.id === c.recvUnitId);
+          if (ru && (ru.revealed || ru.blankReserve === 0)) x[82] = ru.revealed ? 1.0 : 0.6;
+        }
+        if (c.kind === "hide" && c.unitId) {
+          const hu = abs0.myUnits.find((u) => u.id === c.unitId);
+          if (hu) {
+            if (hu.revealed && hu.blankReserve >= 1) x[83] = 1.0;
+            else if (hu.revealed) x[83] = 0.35;
+            else if (hu.blankReserve >= 1) x[83] = 0.5;
+          }
+        }
+        if (c.kind === "move" && (c.isPostHideEscape || (this.justHidHex[side] && fore.abs1.justHidHex === null))) {
+          x[84] = 1.0;
+        }
+        if (c.kind === "split" && c.unitId) {
+          const su = abs0.myUnits.find((u) => u.id === c.unitId);
+          if (su && colorsLackingFastUmbrella.has(su.color)) x[85] = 0.9;
+        } else if (c.kind === "hide" && c.unitId) {
+          const hu = abs0.myUnits.find((u) => u.id === c.unitId);
+          if (hu && hu.revealed && hu.mp >= 5 && colorsLackingFastUmbrella.has(hu.color)) x[85] = 1.0;
+        }
+        if ((c.kind === "recon" || c.kind === "air_recon" || c.kind === "infiltrate") && reconStreakNorm > 0) {
+          x[86] = reconStreakNorm;
+        }
+        x[87] = fore.valDelta1 * valWarmup;
+        x[88] = fore.valLookahead * valWarmup;
+        x[89] = fore.comboUnlocked;
+
+        const pillar = mapCandidateToPillar(c);
+        return {
+          ...c,
+          pillar,
+          features: x,
+          foresight: {
+            valDelta1: fore.valDelta1,
+            valLookahead: fore.valLookahead,
+            comboUnlocked: fore.comboUnlocked,
+            planText: fore.planText,
+          },
+        };
+      });
+
+      const byPillar = [[], [], [], [], []];
+      for (const c of cands90) byPillar[c.pillar].push(c);
+
+      const hasBlankComboReady = abs0.myUnits.some((u) => u.revealed && u.blankReserve < u.blankCap);
+      const hasImmediateGoal = cands90.some((c) => c.kind === "objective" || (c.kind === "engage" && c.isAirbaseAssault));
+      const oppExposedCanStrike = f0.phi[8];
+      const pillarCands = [];
+
+      for (let p = 0; p < 5; p++) {
+        const list = byPillar[p];
+        if (list.length === 0) continue;
+
+        let bestVal1 = -1;
+        let bestLook = -1;
+        let bestCombo = 0;
+        let bestTacLogit = -10;
+        for (const c of list) {
+          if (c.foresight.valDelta1 > bestVal1) bestVal1 = c.foresight.valDelta1;
+          if (c.foresight.valLookahead > bestLook) bestLook = c.foresight.valLookahead;
+          if (c.foresight.comboUnlocked > bestCombo) bestCombo = c.foresight.comboUnlocked;
+          const sc = brain.mainHead.scoreOne(c.features).logit;
+          if (sc > bestTacLogit) bestTacLogit = sc;
+        }
+
+        const mx = new Float64Array(V5_MACRO_FEATURE_NAMES.length);
+        mx[p] = 1.0;
+        mx[5] = clamp(bestVal1);
+        mx[6] = clamp(bestLook);
+        mx[7] = clamp(bestCombo, 0, 1);
+        mx[8] = Math.tanh(bestTacLogit * 0.5);
+        mx[9] = p === 0 ? clamp(-f0.phi[4], -0.5, 1) : 0;
+        mx[10] = p === 1 ? clamp(f0.phi[7] + f0.phi[9] * 0.8, 0, 1) : 0;
+        mx[11] = p === 1 ? f0.myNearWipe : 0;
+        mx[12] = p === 1 && hasBlankComboReady ? 1.0 : 0.0;
+        mx[13] = p === 0 && this.justHidHex[side] ? 1.0 : 0.0;
+        mx[14] = p === 0 ? nonMoveNorm : 0;
+        mx[15] = p === 3 ? reconStreakNorm : 0;
+        mx[16] = p === 2 ? oppExposedCanStrike : 0;
+        mx[17] = p === 3 ? f0.oppNearWipe : 0;
+        mx[18] = p === 2 && hasImmediateGoal ? 1.0 : 0.0;
+        mx[19] = p === 0 || p === 4 ? pred3.oppGoalThreat : 0;
+        mx[20] = p === 1 ? pred3.oppCombatThreat : 0;
+        mx[21] = p === 1 || p === 0 ? pred3.oppReconThreat : 0;
+        mx[22] = (p === 4 || p === 1) && colorsLackingFastUmbrella.size > 0 ? 1.0 : 0.0;
+        mx[23] = p === 0 ? f0.phi[24] : p === 2 ? f0.phi[24] * 0.6 : 0;
+
+        pillarCands.push({
+          pillar: p,
+          pillarName: V5_PILLAR_NAMES[p],
+          candidates: list,
+          features: mx,
+        });
+      }
+
+      return {
+        candidates: cands90,
+        pillarCands,
+        prediction: pred3,
+        abs0,
+        valPhi0: f0.phi,
+        v0,
+      };
+    }
+
+    scoreBestForesightDeterministic(brain, pillarCands, temp = 0.65) {
+      const P = pillarCands.length;
+      if (P === 0) return null;
+      const effTemp = Math.max(0.2, temp);
+      const invMacroT = 1.0 / effTemp;
+      const invInnerT = 1.0 / Math.max(0.18, effTemp * 0.65);
+
+      const pTotalLogits = new Float64Array(P);
+      const innerData = new Array(P);
+      let bestPillarIdx = 0;
+      let bestPTotal = -Infinity;
+      let maxPScaled = -Infinity;
+
+      for (let i = 0; i < P; i++) {
+        const pc = pillarCands[i];
+        const mLogit = brain.macroHead ? brain.macroHead.scoreOne(pc.features).logit : 0;
+        const list = pc.candidates;
+        const L = list.length;
+        const logits = new Float64Array(L);
+        let bestInIdx = 0;
+        let bestInLogit = -Infinity;
+        let secondInIdx = -1;
+        let secondInLogit = -Infinity;
+        for (let j = 0; j < L; j++) {
+          const lg = brain.mainHead.scoreOne(list[j].features).logit;
+          logits[j] = lg;
+          if (lg > bestInLogit) {
+            secondInLogit = bestInLogit;
+            secondInIdx = bestInIdx;
+            bestInLogit = lg;
+            bestInIdx = j;
+          } else if (lg > secondInLogit) {
+            secondInLogit = lg;
+            secondInIdx = j;
+          }
+        }
+        innerData[i] = { list, logits, bestInIdx, bestInLogit, secondInIdx };
+        const tot = mLogit + bestInLogit;
+        pTotalLogits[i] = tot;
+        if (tot > bestPTotal) {
+          bestPTotal = tot;
+          bestPillarIdx = i;
+        }
+        const sc = tot * invMacroT;
+        if (sc > maxPScaled) maxPScaled = sc;
+      }
+
+      let sumP = 0;
+      const pProbs = new Float64Array(P);
+      for (let i = 0; i < P; i++) {
+        const e = Math.exp(pTotalLogits[i] * invMacroT - maxPScaled);
+        pProbs[i] = e;
+        sumP += e;
+      }
+      for (let i = 0; i < P; i++) pProbs[i] /= sumP;
+
+      const inn = innerData[bestPillarIdx];
+      let sumIn = 0;
+      const innerProbs = new Float64Array(inn.list.length);
+      for (let j = 0; j < inn.list.length; j++) {
+        const e = Math.exp((inn.logits[j] - inn.bestInLogit) * invInnerT);
+        innerProbs[j] = e;
+        sumIn += e;
+      }
+      for (let j = 0; j < inn.list.length; j++) innerProbs[j] /= sumIn;
+
+      // 次選方案：先比支柱內次佳與次佳支柱的王牌
+      let secondCand = null;
+      let secondProb = 0;
+      if (inn.secondInIdx >= 0) {
+        secondCand = inn.list[inn.secondInIdx];
+        secondProb = pProbs[bestPillarIdx] * innerProbs[inn.secondInIdx];
+      }
+      for (let i = 0; i < P; i++) {
+        if (i === bestPillarIdx) continue;
+        const alt = innerData[i];
+        if (pProbs[i] > secondProb) {
+          secondCand = alt.list[alt.bestInIdx];
+          secondProb = pProbs[i];
+        }
+      }
+
+      return {
+        bestPillar: pillarCands[bestPillarIdx],
+        bestPillarProb: pProbs[bestPillarIdx],
+        best: inn.list[inn.bestInIdx],
+        bestProb: pProbs[bestPillarIdx] * innerProbs[inn.bestInIdx],
+        second: secondCand,
+        secondProb,
+      };
+    }
+
     /**
-     * 供零作弊代理陷阱驗證腳本直接呼叫之候選行動枚舉介面（涵蓋全部四代核心）
+     * 供零作弊代理陷阱驗證腳本直接呼叫之候選行動枚舉介面（涵蓋全部五代核心）
      */
     enumerateCandidates(eng, pub, side, _doc, coreOverride = null) {
       const core = coreOverride ? normalizeCoreId(coreOverride) : this.coreBySide[side];
+      if (core === "foresight") return this.enumerateForesightCandidates(eng, pub, side, eng.rng).candidates;
       if (core === "psych") return this.enumerateDeepMainCandidates(eng, pub, side, eng.rng, true).candidates;
       if (core === "tom2") return this.enumerateDeepMainCandidates(eng, pub, side, eng.rng, false).candidates;
       if (core === "tom") return this.enumerateToMMainCandidates(eng, pub, side, eng.rng).candidates;
@@ -3236,8 +4594,9 @@
       const pub = eng.getPublicSnapshot(side);
       const core = this.coreBySide[side];
       const isToM = core !== "base";
-      const isDeep = core === "tom2" || core === "psych";
-      const isPsych = core === "psych";
+      const isDeep = core === "tom2" || core === "psych" || core === "foresight";
+      const isPsych = core === "psych" || core === "foresight";
+      const isForesight = core === "foresight";
       const pred = isDeep
         ? this.predictRecursiveFromPublic(eng, pub, side)
         : isToM
@@ -3292,6 +4651,21 @@
         })
           ? 1.0
           : 0.0;
+      if (baitSprung) this.activeBaitUnitId[side] = null;
+
+      let myImmediateCombo = 0;
+      let dangerIfYield = 0;
+      let raceBehind = 0;
+      if (isForesight && brain.valueHead) {
+        const abs0 = this.buildPublicAbstractState(eng, pub, side);
+        const f0 = this.extractValueFeatures(eng, abs0);
+        myImmediateCombo = f0.race.myMinTurns <= 0.5 || f0.phi[10] > 0.5 || f0.phi[8] > 0.5 ? 1 : 0;
+        const { abs2: oppFreeAbs } = this.simulateBestOpponentReply(eng, abs0, pred);
+        const vNow = brain.valueHead.evaluate(f0.phi).val;
+        const vOppFree = brain.valueHead.evaluate(this.extractValueFeatures(eng, oppFreeAbs).phi).val;
+        dangerIfYield = clamp(vNow - vOppFree + f0.phi[7] * 0.5 + f0.phi[9] * 0.6, 0, 1);
+        raceBehind = clamp(-f0.phi[4], 0, 1);
+      }
 
       if (p.kind === "VforI") {
         const justSplit = String(p.reason || "").includes("拆分");
@@ -3317,6 +4691,11 @@
             if (isPsych) {
               x[22] = baitSprung;
               x[23] = loneRealNearGoal;
+            }
+            if (isForesight) {
+              x[24] = myImmediateCombo;
+              x[25] = dangerIfYield;
+              x[26] = raceBehind;
             }
           } else {
             x[4] = 1;
@@ -3392,6 +4771,11 @@
           if (isPsych) {
             x[22] = baitSprung;
             x[23] = loneRealNearGoal;
+          }
+          if (isForesight) {
+            x[24] = myImmediateCombo;
+            x[25] = dangerIfYield;
+            x[26] = raceBehind;
           }
         } else {
           x[1] = 1;
@@ -3488,34 +4872,144 @@
         this.turnGuard.keepStreak = 0;
         this.turnGuard.toggledUnitIds.clear();
         this.turnGuard.scoutRelocatedThisStreak = false;
+        this.turnGuard.recalledBlankThisStreak = false;
       }
 
       const pub = eng.getPublicSnapshot(side);
       const core = this.coreBySide[side];
       const isToM = core !== "base";
-      const isDeep = core === "tom2" || core === "psych";
+      const isDeep = core === "tom2" || core === "psych" || core === "foresight";
       const brain = this.getActiveBrain(side);
       const temp = this.getTemp(side);
 
-      let candidates;
+      let chosen = null;
+      let probPct = 100;
+      let isCreativeDeviate = false;
       let pred = null;
-      if (core === "psych") {
-        const resEnum = this.enumerateDeepMainCandidates(eng, pub, side, eng.rng, true);
-        candidates = resEnum.candidates;
+      let chosenPillar = null;
+      let v0 = null;
+      let abs0 = null;
+
+      if (core === "foresight") {
+        const resEnum = this.enumerateForesightCandidates(eng, pub, side, eng.rng);
         pred = resEnum.prediction;
-      } else if (core === "tom2") {
-        const resEnum = this.enumerateDeepMainCandidates(eng, pub, side, eng.rng, false);
-        candidates = resEnum.candidates;
-        pred = resEnum.prediction;
-      } else if (core === "tom") {
-        const resEnum = this.enumerateToMMainCandidates(eng, pub, side, eng.rng);
-        candidates = resEnum.candidates;
-        pred = resEnum.prediction;
+        v0 = resEnum.v0;
+        abs0 = resEnum.abs0;
+        const pillarCands = resEnum.pillarCands || [];
+        if (pillarCands.length > 0) {
+          const effTemp = Math.max(0.2, temp);
+          const invMacroT = 1.0 / effTemp;
+          const invInnerT = 1.0 / Math.max(0.18, effTemp * 0.65);
+
+          const P = pillarCands.length;
+          const pTotalLogits = new Float64Array(P);
+          const innerEval = new Array(P);
+          let bestPillarIdx = 0;
+          let bestPTot = -Infinity;
+          let maxPScaled = -Infinity;
+
+          for (let i = 0; i < P; i++) {
+            const pc = pillarCands[i];
+            const mLogit = brain.macroHead ? brain.macroHead.scoreOne(pc.features).logit : 0;
+            const list = pc.candidates;
+            const L = list.length;
+            const logits = new Float64Array(L);
+            let bestInIdx = 0;
+            let bestInLogit = -Infinity;
+            for (let j = 0; j < L; j++) {
+              const lg = brain.mainHead.scoreOne(list[j].features).logit;
+              logits[j] = lg;
+              if (lg > bestInLogit) {
+                bestInLogit = lg;
+                bestInIdx = j;
+              }
+            }
+            innerEval[i] = { list, logits, bestInIdx, bestInLogit };
+            const tot = mLogit + bestInLogit;
+            pTotalLogits[i] = tot;
+            if (tot > bestPTot) {
+              bestPTot = tot;
+              bestPillarIdx = i;
+            }
+            const sc = tot * invMacroT;
+            if (sc > maxPScaled) maxPScaled = sc;
+          }
+
+          const pProbs = new Float64Array(P);
+          let sumP = 0;
+          for (let i = 0; i < P; i++) {
+            const e = Math.exp(pTotalLogits[i] * invMacroT - maxPScaled);
+            pProbs[i] = e;
+            sumP += e;
+          }
+          for (let i = 0; i < P; i++) pProbs[i] /= sumP;
+
+          let r1 = eng.rng();
+          let chosenPillarIdx = P - 1;
+          for (let i = 0; i < P; i++) {
+            r1 -= pProbs[i];
+            if (r1 <= 0) {
+              chosenPillarIdx = i;
+              break;
+            }
+          }
+          chosenPillar = pillarCands[chosenPillarIdx];
+          const inn = innerEval[chosenPillarIdx];
+          const L = inn.list.length;
+          const innerProbs = new Float64Array(L);
+          let sumIn = 0;
+          for (let j = 0; j < L; j++) {
+            const e = Math.exp((inn.logits[j] - inn.bestInLogit) * invInnerT);
+            innerProbs[j] = e;
+            sumIn += e;
+          }
+          for (let j = 0; j < L; j++) innerProbs[j] /= sumIn;
+
+          let r2 = eng.rng();
+          let chosenInnerIdx = L - 1;
+          for (let j = 0; j < L; j++) {
+            r2 -= innerProbs[j];
+            if (r2 <= 0) {
+              chosenInnerIdx = j;
+              break;
+            }
+          }
+          chosen = inn.list[chosenInnerIdx];
+          probPct = Math.max(1, Math.round(pProbs[chosenPillarIdx] * innerProbs[chosenInnerIdx] * 100));
+          isCreativeDeviate =
+            (chosenPillarIdx !== bestPillarIdx &&
+              pProbs[bestPillarIdx] >= 0.2 &&
+              pProbs[chosenPillarIdx] < pProbs[bestPillarIdx] * 0.45) ||
+            (chosenInnerIdx !== inn.bestInIdx &&
+              innerProbs[inn.bestInIdx] >= 0.2 &&
+              innerProbs[chosenInnerIdx] < innerProbs[inn.bestInIdx] * 0.45);
+        }
       } else {
-        candidates = this.enumerateBaseMainCandidates(eng, pub, side, eng.rng);
+        let candidates;
+        if (core === "psych") {
+          const resEnum = this.enumerateDeepMainCandidates(eng, pub, side, eng.rng, true);
+          candidates = resEnum.candidates;
+          pred = resEnum.prediction;
+        } else if (core === "tom2") {
+          const resEnum = this.enumerateDeepMainCandidates(eng, pub, side, eng.rng, false);
+          candidates = resEnum.candidates;
+          pred = resEnum.prediction;
+        } else if (core === "tom") {
+          const resEnum = this.enumerateToMMainCandidates(eng, pub, side, eng.rng);
+          candidates = resEnum.candidates;
+          pred = resEnum.prediction;
+        } else {
+          candidates = this.enumerateBaseMainCandidates(eng, pub, side, eng.rng);
+        }
+        if (candidates && candidates.length > 0) {
+          const picked = brain.mainHead.select(candidates, eng.rng, temp);
+          chosen = picked.candidate;
+          probPct = Math.round(picked.prob * 100);
+          isCreativeDeviate = picked.isCreativeDeviate;
+        }
       }
 
-      if (!candidates || candidates.length === 0) {
+      if (!chosen) {
         st.lastCommentary = {
           side,
           doctrine: this.getCoreLabel(side),
@@ -3529,12 +5023,29 @@
         return { ok: true, action: "handover" };
       }
 
-      const picked = brain.mainHead.select(candidates, eng.rng, temp);
-      const chosen = picked.candidate;
-      const probPct = Math.round(picked.prob * 100);
       const baseTag = chosen.tacticTag || "";
-      const tag = picked.isCreativeDeviate ? (baseTag ? `奇謀變招・${baseTag}` : "跳脫思維變招") : baseTag;
+      const tag = isCreativeDeviate ? (baseTag ? `奇謀變招・${baseTag}` : "跳脫思維變招") : baseTag;
       if (tag) this.recordTactic(tag);
+
+      // 同步維護純公開節奏與連招記憶
+      if (chosen.kind === "move") {
+        this.nonMoveStreak[side] = 0;
+        this.reconStreak[side] = 0;
+        if (this.justHidHex[side]) this.justHidHex[side] = null;
+      } else {
+        this.nonMoveStreak[side] = Math.min(8, this.nonMoveStreak[side] + 1);
+        if (chosen.kind === "recon" || chosen.kind === "air_recon" || chosen.kind === "infiltrate") {
+          this.reconStreak[side] = Math.min(6, this.reconStreak[side] + 1);
+        } else {
+          this.reconStreak[side] = 0;
+        }
+        if (chosen.kind === "hide") {
+          const hu =
+            (abs0 && chosen.unitId ? abs0.myUnits.find((u) => u.id === chosen.unitId) : null) ||
+            pub.friendlyUnits.find((u) => !u.eliminated && !u.completed && String(chosen.label || "").includes(u.name));
+          if (hu) this.justHidHex[side] = hu.hex;
+        }
+      }
 
       const actualMacro = mapV2ActionToMacro(chosen.kind, chosen.moveTag || "");
       this.recentSelfMacroHistory[side].push(actualMacro);
@@ -3561,24 +5072,36 @@
         tomStr = `｜${isDeep ? "二階讀心" : "讀心"}預判敵下拍：【${pred.topMacroName}（${Math.round(pred.topMacroProb * 100)}%）】${hotStr}${recStr}`;
       }
 
+      let pillarLead = "";
+      let planTail = "";
+      if (core === "foresight" && chosenPillar) {
+        const winPct = Math.round(((v0 ?? 0) + 1) * 50);
+        pillarLead = `支柱【${chosenPillar.pillarName}・局面勝率評估 ${winPct}%】｜`;
+        if (chosen.foresight && chosen.foresight.planText) {
+          planTail = `｜${chosen.foresight.planText}`;
+        }
+      }
+
       st.lastCommentary = {
         side,
         doctrine: this.getCoreLabel(side),
         core: CORE_META[core].name,
         tacticTag: tag,
         actionName: chosen.actionName || chosen.label,
-        choiceText: `${chosen.choiceText || chosen.label}（白箱選中機率 ${probPct}%${picked.isCreativeDeviate ? "・跳脫慣性變招" : ""}）`,
-        purposeText: `${reasonStr ? `白箱主因：${reasonStr}` : "白箱隱層綜合戰局判斷"}${tomStr}`,
+        choiceText: `${chosen.choiceText || chosen.label}（白箱選中機率 ${probPct}%${isCreativeDeviate ? "・跳脫慣性變招" : ""}）`,
+        purposeText: `${pillarLead}${reasonStr ? `白箱主因：${reasonStr}` : "白箱隱層綜合戰局判斷"}${planTail}${tomStr}`,
       };
 
       if (chosen.keepsInit) {
         this.turnGuard.keepStreak++;
         if (chosen.onExecTag) this.turnGuard.toggledUnitIds.add(chosen.onExecTag);
         if (chosen.isScoutReloc) this.turnGuard.scoutRelocatedThisStreak = true;
+        if (chosen.kind === "recall_blank") this.turnGuard.recalledBlankThisStreak = true;
       } else {
         this.turnGuard.keepStreak = 0;
         this.turnGuard.toggledUnitIds.clear();
         this.turnGuard.scoutRelocatedThisStreak = false;
+        this.turnGuard.recalledBlankThisStreak = false;
       }
 
       const res = chosen.exec();
@@ -3588,14 +5111,15 @@
       return { ok: true, action: chosen.kind, tacticTag: tag, res };
     }
 
-    // ==================== 四代參謀團即時獻策引擎（嚴格零作弊・不更動對局狀態與隨機數） ====================
+    // ==================== 五代參謀團即時獻策引擎（嚴格零作弊・不更動對局狀態與隨機數） ====================
 
     getAdvisorCatalog() {
       return [
         { id: "base", shortName: "一代直覺", fullName: "一代直覺參謀", badge: "56維基本功", color: "#b6956c" },
         { id: "tom", shortName: "二代讀心", fullName: "二代讀心參謀", badge: "64維換邊讀心", color: "#5fa0e6" },
-        { id: "tom2", shortName: "三代陽謀", fullName: "三代陽謀參謀", badge: "70維二階稱王", color: "#e87868" },
+        { id: "tom2", shortName: "三代陽謀", fullName: "三代陽謀參謀", badge: "70維二階反推", color: "#e87868" },
         { id: "psych", shortName: "四代心理", fullName: "四代心理參謀", badge: "76維以真亂假", color: "#62cf8b" },
+        { id: "foresight", shortName: "五代遠見", fullName: "五代遠見參謀", badge: "90維分層前瞻", color: "#f0b849" },
       ];
     }
 
@@ -3687,10 +5211,10 @@
     }
 
     /**
-     * 供人類玩家隨時呼叫四代參謀團即時獻策（支援主行動、奪權／爭權、空白歸隊、山地野戰）
+     * 供人類玩家隨時呼叫五代參謀團即時獻策（支援主行動、奪權／爭權、空白歸隊、山地野戰）
      * 嚴格只讀取 eng.getPublicSnapshot(side)，絕不窺視敵方問號底牌，亦不消耗 eng.rng！
      */
-    consultAdvisors(eng, side, enabledCoreIds = ["base", "tom", "tom2", "psych"]) {
+    consultAdvisors(eng, side, enabledCoreIds = ["base", "tom", "tom2", "psych", "foresight"]) {
       const st = eng && eng.state;
       if (!st || st.ended) {
         return { ok: false, phase: "ended", opinions: [], consensus: { level: "none", text: "本局已結束。" } };
@@ -3815,16 +5339,35 @@
           // 先算出共用預判（一階與二階各只需算一次，速度極快！）
           const pred1 = activeIds.includes("tom") ? this.predictOpponentFromPublic(eng, pub, side) : null;
           const predDeep =
-            activeIds.includes("tom2") || activeIds.includes("psych") ? this.predictRecursiveFromPublic(eng, pub, side) : null;
+            activeIds.includes("tom2") || activeIds.includes("psych") || activeIds.includes("foresight")
+              ? this.predictRecursiveFromPublic(eng, pub, side)
+              : null;
 
           const opinions = activeIds.map((cid) => {
             const meta = catalog.find((c) => c.id === cid);
             const brain = this.brains[cid][side];
             const isToM = cid !== "base";
-            const isDeep = cid === "tom2" || cid === "psych";
-            const isPsych = cid === "psych";
+            const isDeep = cid === "tom2" || cid === "psych" || cid === "foresight";
+            const isPsych = cid === "psych" || cid === "foresight";
+            const isForesight = cid === "foresight";
             const pred = isDeep ? predDeep : isToM ? pred1 : null;
             const dim = brain.initHead.D;
+
+            let myImmediateCombo = 0;
+            let dangerIfYield = 0;
+            let raceBehind = 0;
+            let foresightInitText = "";
+            if (isForesight && brain.valueHead) {
+              const abs0 = this.buildPublicAbstractState(eng, pub, side);
+              const f0 = this.extractValueFeatures(eng, abs0);
+              myImmediateCombo = f0.race.myMinTurns <= 0.5 || f0.phi[10] > 0.5 || f0.phi[8] > 0.5 ? 1 : 0;
+              const { abs2: oppFreeAbs } = this.simulateBestOpponentReply(eng, abs0, pred);
+              const vNow = brain.valueHead.evaluate(f0.phi).val;
+              const vOppFree = brain.valueHead.evaluate(this.extractValueFeatures(eng, oppFreeAbs).phi).val;
+              dangerIfYield = clamp(vNow - vOppFree + f0.phi[7] * 0.5 + f0.phi[9] * 0.6, 0, 1);
+              raceBehind = clamp(-f0.phi[4], 0, 1);
+              foresightInitText = `遠見局面勝率評估 ${Math.round((vNow + 1) * 50)}%${dangerIfYield > 0.35 ? "・讓權二步風險偏高" : ""}`;
+            }
 
             const oppTopHot = isDeep && pred && pred.topHotspotHexes[0] ? pred.topHotspotHexes[0] : null;
             const myHexesAtOppHot = oppTopHot ? pub.friendlyCounters.filter((c) => c.hex === oppTopHot) : [];
@@ -3870,6 +5413,11 @@
                   if (isPsych) {
                     x[22] = baitSprung;
                     x[23] = loneRealNearGoal;
+                  }
+                  if (isForesight) {
+                    x[24] = myImmediateCombo;
+                    x[25] = dangerIfYield;
+                    x[26] = raceBehind;
                   }
                 } else {
                   x[4] = 1;
@@ -3924,6 +5472,11 @@
                   if (isPsych) {
                     x[22] = baitSprung;
                     x[23] = loneRealNearGoal;
+                  }
+                  if (isForesight) {
+                    x[24] = myImmediateCombo;
+                    x[25] = dangerIfYield;
+                    x[26] = raceBehind;
                   }
                 } else {
                   x[1] = 1;
@@ -3991,6 +5544,7 @@
               confidencePct: Math.round(res.bestProb * 100),
               reasons,
               predictionText: predTxt,
+              foresightText: foresightInitText,
               targetHex: null,
               canAdopt: true,
               exec: best.exec,
@@ -4114,43 +5668,71 @@
         };
       }
 
-      // 嚴格複用共用基礎候選與預判，讓四位參謀在數毫秒內同步給出獻策！
+      // 嚴格複用共用基礎候選與預判，讓五位參謀在數毫秒內同步給出獻策！
       const baseCands56 = this.enumerateBaseMainCandidates(eng, pub, side, localRng);
       const needTom1 = activeIds.includes("tom");
-      const needDeep = activeIds.includes("tom2") || activeIds.includes("psych");
+      const needDeep = activeIds.includes("tom2") || activeIds.includes("psych") || activeIds.includes("foresight");
       const pred1 = needTom1 ? this.predictOpponentFromPublic(eng, pub, side) : null;
       const predDeep = needDeep ? this.predictRecursiveFromPublic(eng, pub, side) : null;
 
       const opinions = activeIds.map((cid) => {
         const meta = catalog.find((c) => c.id === cid);
         const brain = this.brains[cid][side];
-        let cands;
+        let best = null;
+        let bestProb = 0;
+        let secondCand = null;
+        let secondProb = 0;
         let pred = null;
-        if (cid === "base") {
-          cands = baseCands56;
-        } else if (cid === "tom") {
-          const r1 = this.enumerateToMMainCandidates(eng, pub, side, localRng);
-          cands = r1.candidates;
-          pred = r1.prediction || pred1;
-        } else if (cid === "tom2") {
-          const r2 = this.enumerateDeepMainCandidates(eng, pub, side, localRng, false);
-          cands = r2.candidates;
-          pred = r2.prediction || predDeep;
+        let foresightText = "";
+        let absForAdopt = null;
+
+        if (cid === "foresight") {
+          const rf = this.enumerateForesightCandidates(eng, pub, side, localRng);
+          pred = rf.prediction || predDeep;
+          absForAdopt = rf.abs0;
+          const hPick = this.scoreBestForesightDeterministic(brain, rf.pillarCands || [], 0.65);
+          if (hPick) {
+            best = hPick.best;
+            bestProb = hPick.bestProb;
+            secondCand = hPick.second;
+            secondProb = hPick.secondProb;
+            const winPct = Math.round(((rf.v0 ?? 0) + 1) * 50);
+            const planStr = best.foresight && best.foresight.planText ? best.foresight.planText : "二至三步公開前瞻評估";
+            foresightText = `支柱【${hPick.bestPillar.pillarName}・勝率評估 ${winPct}%】${planStr}`;
+          }
         } else {
-          const r3 = this.enumerateDeepMainCandidates(eng, pub, side, localRng, true);
-          cands = r3.candidates;
-          pred = r3.prediction || predDeep;
+          let cands;
+          if (cid === "base") {
+            cands = baseCands56;
+          } else if (cid === "tom") {
+            const r1 = this.enumerateToMMainCandidates(eng, pub, side, localRng);
+            cands = r1.candidates;
+            pred = r1.prediction || pred1;
+          } else if (cid === "tom2") {
+            const r2 = this.enumerateDeepMainCandidates(eng, pub, side, localRng, false);
+            cands = r2.candidates;
+            pred = r2.prediction || predDeep;
+          } else {
+            const r3 = this.enumerateDeepMainCandidates(eng, pub, side, localRng, true);
+            cands = r3.candidates;
+            pred = r3.prediction || predDeep;
+          }
+          const picked = this.scoreBestDeterministic(brain.mainHead, cands, 0.65);
+          if (picked) {
+            best = picked.best;
+            bestProb = picked.bestProb;
+            secondCand = picked.second;
+            secondProb = picked.secondProb;
+          }
         }
 
-        const picked = this.scoreBestDeterministic(brain.mainHead, cands, 0.65);
-        const best = picked.best;
         const reasons = brain.mainHead
           .explainFeatures(best.features, 2, 44, 56)
           .map((r) => `${r.name}（${r.contrib >= 0 ? "＋" : "－"}${Math.abs(r.contrib).toFixed(2)}）`);
 
         let predTxt = "";
         if (cid !== "base" && pred) {
-          const isDeep = cid === "tom2" || cid === "psych";
+          const isDeep = cid === "tom2" || cid === "psych" || cid === "foresight";
           const hotHex = pred.topHotspotHexes && pred.topHotspotHexes[0];
           const hotStr = hotHex ? `，熱點 ${helpers.hexLabel(hotHex)}` : "";
           const recStr =
@@ -4161,7 +5743,24 @@
         const macroIdx = mapV2ActionToMacro(best.kind, best.moveTag || "");
         const targetHex = this.extractTargetHexFromCandidate(best);
         const adoptExec = () => {
-          // 同步更新歷史與保權保護狀態，再合法執行該參謀方案
+          if (best.kind === "move") {
+            this.nonMoveStreak[side] = 0;
+            this.reconStreak[side] = 0;
+            if (this.justHidHex[side]) this.justHidHex[side] = null;
+          } else {
+            this.nonMoveStreak[side] = Math.min(8, this.nonMoveStreak[side] + 1);
+            if (best.kind === "recon" || best.kind === "air_recon" || best.kind === "infiltrate") {
+              this.reconStreak[side] = Math.min(6, this.reconStreak[side] + 1);
+            } else {
+              this.reconStreak[side] = 0;
+            }
+            if (best.kind === "hide") {
+              const hu =
+                (absForAdopt && best.unitId ? absForAdopt.myUnits.find((u) => u.id === best.unitId) : null) ||
+                pub.friendlyUnits.find((u) => !u.eliminated && !u.completed && String(best.label || "").includes(u.name));
+              if (hu) this.justHidHex[side] = hu.hex;
+            }
+          }
           this.recentSelfMacroHistory[side].push(macroIdx);
           if (this.recentSelfMacroHistory[side].length > 6) this.recentSelfMacroHistory[side].shift();
           this.recentPsychHistory[side].push(Boolean(best.psychKind));
@@ -4173,10 +5772,12 @@
             this.turnGuard.keepStreak++;
             if (best.onExecTag) this.turnGuard.toggledUnitIds.add(best.onExecTag);
             if (best.isScoutReloc) this.turnGuard.scoutRelocatedThisStreak = true;
+            if (best.kind === "recall_blank") this.turnGuard.recalledBlankThisStreak = true;
           } else {
             this.turnGuard.keepStreak = 0;
             this.turnGuard.toggledUnitIds.clear();
             this.turnGuard.scoutRelocatedThisStreak = false;
+            this.turnGuard.recalledBlankThisStreak = false;
           }
           return best.exec();
         };
@@ -4189,10 +5790,11 @@
           groupLabel: V2_MACRO_NAMES[macroIdx] || best.actionName || "戰術行動",
           tacticTag: best.tacticTag || best.moveTag || best.actionName || "",
           choiceText: best.choiceText || best.label,
-          runnerUpText: picked.second ? `${picked.second.actionName || picked.second.label}（${Math.round(picked.secondProb * 100)}%）` : "",
-          confidencePct: Math.round(picked.bestProb * 100),
+          runnerUpText: secondCand ? `${secondCand.actionName || secondCand.label}（${Math.round(secondProb * 100)}%）` : "",
+          confidencePct: Math.max(1, Math.round(bestProb * 100)),
           reasons,
           predictionText: predTxt,
+          foresightText,
           targetHex,
           canAdopt: true,
           exec: adoptExec,

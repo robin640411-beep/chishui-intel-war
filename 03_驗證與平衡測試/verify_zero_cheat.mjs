@@ -58,7 +58,7 @@ for (const scNum of [1, 3, 6, 12]) {
     });
 
     ENG.state.initiative = viewer;
-    for (const core of ["base", "tom", "tom2", "psych"]) {
+    for (const core of ["base", "tom", "tom2", "psych", "foresight"]) {
       AI.setCore(viewer, core);
       const doc = AI.doctrineBySide[viewer];
       const cands = AI.enumerateCandidates(ENG, pub, viewer, doc, core);
@@ -66,10 +66,10 @@ for (const scNum of [1, 3, 6, 12]) {
       checks++;
     }
 
-    // 3. Also verify 4-generation War Room Advisor consultation under strict Proxy trap!
-    const advRes = AI.consultAdvisors(ENG, viewer, ["base", "tom", "tom2", "psych"]);
+    // 3. Also verify 5-generation War Room Advisor consultation under strict Proxy trap!
+    const advRes = AI.consultAdvisors(ENG, viewer, ["base", "tom", "tom2", "psych", "foresight"]);
     assert.strictEqual(advRes.ok, true, `Sc#${scNum} ${viewer} consultAdvisors must succeed`);
-    assert.strictEqual(advRes.opinions.length, 4, `Sc#${scNum} ${viewer} consultAdvisors must return all 4 opinions`);
+    assert.strictEqual(advRes.opinions.length, 5, `Sc#${scNum} ${viewer} consultAdvisors must return all 5 opinions`);
     checks++;
 
     ENG.state.counters = origCounters;

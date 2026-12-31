@@ -859,6 +859,7 @@ export class WhiteBoxV2ToM2DualController extends WhiteBoxV2DualController {
             kind: "move",
             moveTag: "真假聯動聲東擊西",
             tom2Kind: "linked_feint",
+            movePlans: plans,
             label: `行軍(${col}/真假聯動聲東擊西)@${targetForLabel || enemyExpectedMeHex}`,
             features: mkBaseMoveFeat(3, {
               declaredMpNorm: (budget - 4) / 2,
@@ -907,6 +908,7 @@ export class WhiteBoxV2ToM2DualController extends WhiteBoxV2DualController {
               kind: "move",
               moveTag: "棄熱打冷突襲",
               tom2Kind: "cold_pivot",
+              movePlans: plans,
               label: `行軍(${col}/棄熱打冷突襲)@${endLabel}`,
               features: mkBaseMoveFeat(3, {
                 declaredMpNorm: (budget - 4) / 2,
@@ -949,6 +951,7 @@ export class WhiteBoxV2ToM2DualController extends WhiteBoxV2DualController {
               kind: "move",
               moveTag: "反讀心金蟬脫殼",
               tom2Kind: "cicada_escape",
+              movePlans: plans,
               label: `行軍(${col}/金蟬脫殼)@${bestH}`,
               features: mkBaseMoveFeat(7, {
                 declaredMpNorm: (budget - 4) / 2,
@@ -982,6 +985,7 @@ export class WhiteBoxV2ToM2DualController extends WhiteBoxV2DualController {
               kind: "move",
               moveTag: "空城反口袋護帥",
               tom2Kind: "counter_pocket",
+              movePlans: plans,
               label: `行軍(${col}/空城反口袋護帥)@${myCmd.hex}`,
               features: mkBaseMoveFeat(6, {
                 declaredMpNorm: (budget - 4) / 2,

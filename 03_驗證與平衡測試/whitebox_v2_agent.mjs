@@ -440,6 +440,7 @@ export class WhiteBoxV2DualController extends WhiteBoxDualController {
         const triggersWipe = ctx.oppNearWipeColors.has(tc.color) || vInfo.myFullRevColors.has(tc.color);
         candidates.push({
           kind: tableKind === "air" ? "air_recon" : tableKind === "infiltrate" ? "infiltrate" : "recon",
+          reconMod: mod.totalMod,
           label: `${tableKind}偵查@${tc.hex}`,
           features: this.makeMainFeat(ctx, featIdx, {
             si: mod.totalMod < 2,
@@ -928,6 +929,7 @@ export class WhiteBoxV2DualController extends WhiteBoxDualController {
         candidates.push({
           kind: "move",
           moveTag: labelTag,
+          movePlans: plans,
           label: `行軍(${col}/${labelTag}):${plans.length}枚`,
           features: this.makeMainFeat(ctx, featIdx, {
             handover: true,
@@ -998,6 +1000,7 @@ export class WhiteBoxV2DualController extends WhiteBoxDualController {
         candidates.push({
           kind: "move",
           moveTag: `明牌${tag}`,
+          movePlans: [{ tokenId: `U:${ru.id}`, path }],
           label: `明牌行軍(${ru.name}/${tag})`,
           features: this.makeMainFeat(ctx, featIdx, {
             handover: true,

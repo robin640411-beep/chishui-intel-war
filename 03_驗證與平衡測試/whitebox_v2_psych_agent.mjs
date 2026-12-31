@@ -330,6 +330,7 @@ export class WhiteBoxV2PsychDualController extends WhiteBoxV2ToM2DualController 
             psychKind: "lone_real_infiltrate",
             psychSafe: !isCmd && !nearWipeThisColor,
             psychRealUnitId: rc.realUnitId,
+            movePlans: [{ tokenId: rc.id, path: [...p] }],
             label: `行軍(${col}/抽真留假孤影穿插)@${endH}`,
             features: mkBaseMoveFeat(3, {
               declaredMpNorm: (budget - 4) / 2,
@@ -382,6 +383,7 @@ export class WhiteBoxV2PsychDualController extends WhiteBoxV2ToM2DualController 
             psychKind: "reverse_feint",
             psychSafe: !isCmd && !nearWipeThisColor,
             psychRealUnitId: rc.realUnitId,
+            movePlans: plans,
             label: `行軍(${col}/逆向以真亂假)@${endH}`,
             features: mkBaseMoveFeat(3, {
               declaredMpNorm: (budget - 4) / 2,
@@ -415,6 +417,7 @@ export class WhiteBoxV2PsychDualController extends WhiteBoxV2ToM2DualController 
                 psychKind: "heavy_bait",
                 psychSafe: !nearWipeThisColor,
                 psychRealUnitId: heavyReal.realUnitId,
+                movePlans: [{ tokenId: heavyReal.id, path: [...p] }],
                 label: `行軍(${col}/重兵孤影釣掃雷)@${endH}`,
                 features: mkBaseMoveFeat(5, {
                   declaredMpNorm: (budget - 4) / 2,
@@ -457,6 +460,7 @@ export class WhiteBoxV2PsychDualController extends WhiteBoxV2ToM2DualController 
                 psychKind: "bold_danger_zone",
                 psychSafe: !nearWipeThisColor,
                 psychRealUnitId: boldReal.realUnitId,
+                movePlans: [{ tokenId: boldReal.id, path: [...p] }],
                 label: `行軍(${col}/逆向空城闖危區)@${endH}`,
                 features: mkBaseMoveFeat(side === "red" && airbaseHexes.includes(nr.hex) ? 8 : 4, {
                   declaredMpNorm: (budget - 4) / 2,

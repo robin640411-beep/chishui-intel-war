@@ -41,7 +41,7 @@
     aiTimer: null,
     advisorEnabled: false,
     advisorCollapsed: false,
-    advisorSelected: { base: true, tom: true, tom2: true, psych: true },
+    advisorSelected: { base: true, tom: true, tom2: true, psych: true, foresight: true },
     advisorCacheKey: "",
     advisorCacheResult: null,
     mobileTab: "map",
@@ -2852,10 +2852,10 @@
     }
   }
 
-  // ==================== FOUR-GENERATION WAR ROOM ADVISOR UI ====================
+  // ==================== FIVE-GENERATION WAR ROOM ADVISOR UI ====================
 
   function getActiveAdvisorIds() {
-    const order = ["base", "tom", "tom2", "psych"];
+    const order = ["base", "tom", "tom2", "psych", "foresight"];
     return order.filter((id) => UI.advisorSelected[id]);
   }
 
@@ -2936,6 +2936,9 @@
                 op.reasons && op.reasons.length > 0
                   ? `<div class="adv-meta"><b>白箱主因：</b>${op.reasons.join("、")}</div>`
                   : "";
+              const foreHtml = op.foresightText
+                ? `<div class="adv-meta" style="color:#ffd884;">🔭 ${op.foresightText}</div>`
+                : "";
               const predHtml = op.predictionText ? `<div class="adv-pred">🔮 ${op.predictionText}</div>` : "";
               const runnerHtml =
                 !compact && op.runnerUpText ? `<div class="adv-meta">次選備案：${op.runnerUpText}</div>` : "";
@@ -2955,6 +2958,7 @@
                     <span class="adv-conf">把握 ${op.confidencePct}%</span>
                   </div>
                   <div class="adv-choice"><b>【${op.actionName}】</b>${op.choiceText}</div>
+                  ${foreHtml}
                   ${reasonsHtml}
                   ${predHtml}
                   ${runnerHtml}
@@ -3043,7 +3047,7 @@
     el.classList.toggle("adv-collapsed", UI.advisorCollapsed);
     el.innerHTML = `
       <div class="adv-hdr">
-        <div class="adv-title">🎖 四代參謀團｜${sideZh}</div>
+        <div class="adv-title">🎖 五代參謀團｜${sideZh}</div>
         <div class="adv-hdr-btns">
           <button class="btn-mini" id="btnAdvRefresh" title="重新彙整參謀意見">🔄 刷新</button>
           <button class="btn-mini" id="btnAdvCollapse">${UI.advisorCollapsed ? "展開獻策" : "收合"}</button>
@@ -3076,8 +3080,8 @@
     if (!UI.advisorEnabled) {
       wrap.innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <span style="font-size:12.5px;color:var(--muted);">🎖 需要四代參謀團分析此處決策嗎？（嚴格零作弊，僅讀我方公開視角）</span>
-          <button class="btn-outline" id="btnModalAdvOpen" style="padding:5px 11px;font-size:12.5px;">🎖 開啟四代參謀團</button>
+          <span style="font-size:12.5px;color:var(--muted);">🎖 需要五代參謀團分析此處決策嗎？（嚴格零作弊，僅讀我方公開視角）</span>
+          <button class="btn-outline" id="btnModalAdvOpen" style="padding:5px 11px;font-size:12.5px;">🎖 開啟五代參謀團</button>
         </div>
       `;
       $("btnModalAdvOpen").onclick = () => {
@@ -3091,7 +3095,7 @@
     const result = getAdvisorConsultation(st, targetSide);
     wrap.innerHTML = `
       <div class="adv-hdr" style="margin-bottom:6px;">
-        <div class="adv-title">🎖 四代參謀團即時獻策（${targetSide === "red" ? "紅方視角" : "藍方視角"}）</div>
+        <div class="adv-title">🎖 五代參謀團即時獻策（${targetSide === "red" ? "紅方視角" : "藍方視角"}）</div>
         <button class="btn-mini" id="btnModalAdvClose">✕ 關閉參謀團</button>
       </div>
       ${buildAdvisorInnerHtml(result, true)}
@@ -3567,7 +3571,13 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第二版修訂七（四本正式手冊全面升級「直式護眼大字滿寬圖例」・38 張全彩圖例實印全面拉升至 8.6～15.8 點）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第二版修訂八（全新升級【五代遠見佈局・兩階段分層前瞻】白箱雙腦與【🎖 五代參謀團作戰室】・破除四大盲點、跨代總對決勝率 66.7%）</h3>
+        <ul>
+          <li><strong>三大底層架構升級，徹底治癒單步反射與原地掃雷偏見</strong>：新增<b> 28 維白箱局面勝率評估器＋零作弊二至三步公開前瞻</b>（即時推演我方連招、對手最強反制與下拍跟進，並改採時序差分演員－評論家架構）、<b>最大值池化兩階段分層決策</b>（24 維五大平等戰略支柱 ➔ 90 維空間遠見戰術頭，消除候選數量淹沒），以及<b>圖論競速步數差、卡橋封喉、兩翼展開、三步佈霧脫身連招</b>！</li>
+          <li><strong>凍結實測雙重創紀錄</strong>：五代遠見冠軍腦歷經千二局跨代對稱聯賽自主習得（開局全六頭嚴格全零），於 60 局全十二劇本凍結自弈達成 <b>紅 48.3% 對 藍 51.7%、上限和局 0.0%（100% 自然決勝）</b>；紅方蓋牌率暴增 <b>2.4 倍</b>（4.5% ➔ 11.0%）、藍方無腦掃雷率自 <b>25.1% 劇降至 0.3%</b>！於 192 局嚴格同種子跨四代對決中豪取 <b>128 勝 64 敗 0 和（總勝率 66.7%）</b>，正面以 <b>68.8%</b> 擊潰四代心理腦、<b>81.3%</b> 擊潰二代讀心腦！</li>
+          <li><strong>預設換裝五代遠見雙腦・作戰室升級【🎖 五代參謀團】</strong>：紅藍總參謀預設啟用<b>【五代遠見佈局（90 維分層前瞻）】</b>（保留一至四代自由切換混搭）；觀戰解說與「🎖 五代參謀團」同步新增<b>戰略支柱、局面勝率評估、二至三步預想連招</b>與六頭白箱權重透視！</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第二版修訂七（四本正式手冊全面升級「直式護眼大字滿寬圖例」・38 張全彩圖例實印全面拉升至 8.6～15.8 點）</h3>
         <ul>
           <li><strong>徹底移除列印高度壓縮，全部 38 張圖例直式護眼大字翻新</strong>：《正式規則書》（16 張圖例・45 頁）、《新手教學與白箱攻略手冊》（9 張全彩圖例・21 頁對稱雙頁）全面改採寬鬆直式滿寬構圖，實印最小字級由原本 3～5 點拉升至 <b>8.6～15.8 點</b>，與正文同級清晰零瞇眼！</li>
           <li><strong>劇本書 13 張開局佈防圖與四頁玩家幫助卡同步大字強化</strong>：《正式劇本書與將領圖鑑》（33 頁）全套 13 張真實版圖開局圖的標題、地圖目標標籤、機場守軍徽章與四列底欄圖例全面放大至 <b>8.6～12.4 點</b>且零重疊；《玩家幫助卡與戰鬥圖》全表拉升至 <b>8.2～12.8 點</b>並精準維持 4 頁橫式零溢頁！</li>
@@ -3729,13 +3739,21 @@
         `<span style="display:inline-block;padding:2px 7px;margin:2px 4px 2px 0;border-radius:6px;font-size:12px;background:${
           pos ? "rgba(92,184,116,0.16);color:#9ee6b0;border:1px solid rgba(92,184,116,0.35)" : "rgba(217,83,79,0.16);color:#f5a3a1;border:1px solid rgba(217,83,79,0.35)"
         };">${it.name}（${it.w >= 0 ? "＋" : "－"}${Math.abs(it.w).toFixed(2)}）</span>`;
+      const extraHeadsHtml =
+        sum.macroTopPositive && sum.macroTopPositive.length > 0
+          ? `<div style="margin-top:3px;"><b style="color:#ffd884;">支柱遠見鐵律（${sum.dimMacro} 維）：</b>${sum.macroTopPositive.map((it) => fmtW(it, true)).join("")}</div>` +
+            (sum.valueTopPositive && sum.valueTopPositive.length > 0
+              ? `<div style="margin-top:3px;"><b style="color:#8fd3ff;">局面勝率鐵律（${sum.dimValue} 維）：</b>${sum.valueTopPositive.map((it) => fmtW(it, true)).join("")}</div>`
+              : "")
+          : "";
       return `
         <div class="hex-card" style="display:flex;flex-direction:column;gap:8px;">
           <div style="font-weight:800;font-size:14.5px;color:var(--brass-bright);">${emoji} ${title}（目前：${AI.getCoreLabel(side)}）</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
             <span style="font-size:12.5px;color:var(--muted);min-width:68px;">大腦世代：</span>
-            <button class="${curCore === "psych" ? "btn-brass" : "btn-outline"}" data-ai-side="${side}" data-ai-core="psych">四代以真亂假（預設・76維心理戰）</button>
-            <button class="${curCore === "tom2" ? "btn-brass" : "btn-outline"}" data-ai-side="${side}" data-ai-core="tom2">三代反反陽謀（70維二階稱王）</button>
+            <button class="${curCore === "foresight" ? "btn-brass" : "btn-outline"}" data-ai-side="${side}" data-ai-core="foresight">五代遠見佈局（預設・90維分層前瞻）</button>
+            <button class="${curCore === "psych" ? "btn-brass" : "btn-outline"}" data-ai-side="${side}" data-ai-core="psych">四代以真亂假（76維心理戰）</button>
+            <button class="${curCore === "tom2" ? "btn-brass" : "btn-outline"}" data-ai-side="${side}" data-ai-core="tom2">三代反反陽謀（70維二階反推）</button>
             <button class="${curCore === "tom" ? "btn-brass" : "btn-outline"}" data-ai-side="${side}" data-ai-core="tom">二代一階讀心（64維換邊讀心）</button>
             <button class="${curCore === "base" ? "btn-brass" : "btn-outline"}" data-ai-side="${side}" data-ai-core="base">一代直覺白箱（56維無預判）</button>
           </div>
@@ -3746,19 +3764,20 @@
             <button class="${curStyle === "bold" ? "btn-brass" : "btn-outline"}" data-ai-side="${side}" data-ai-style="bold">大膽變招（跳脫思維）</button>
           </div>
           <div style="font-size:12px;color:var(--muted);border-top:1px solid rgba(255,255,255,0.08);padding-top:6px;">
-            <div style="margin-bottom:3px;color:var(--ink-dim);">🔍 白箱權重透視（${sum.coreDesc}・歷練 ${sum.gamesLearned} 局・${sum.dimMain} 維主戰略）：</div>
+            <div style="margin-bottom:3px;color:var(--ink-dim);">🔍 白箱權重透視（${sum.coreDesc}・歷練 ${sum.gamesLearned} 局・${sum.dimMain} 維戰術頭）：</div>
             <div><b style="color:#9ee6b0;">偏好鐵律：</b>${sum.topPositive.map((it) => fmtW(it, true)).join("")}</div>
             <div style="margin-top:3px;"><b style="color:#f5a3a1;">迴避鐵律：</b>${sum.topNegative.map((it) => fmtW(it, false)).join("")}</div>
+            ${extraHeadsHtml}
           </div>
         </div>
       `;
     };
 
     openModal(`
-      <div class="modal-hdr"><h2>🧠 四千八百局四代白箱神經網路・雙腦總參謀核心</h2><button class="btn-outline" id="mClose">完成</button></div>
+      <div class="modal-hdr"><h2>🧠 六千局五代白箱神經網路・雙腦總參謀核心</h2><button class="btn-outline" id="mClose">完成</button></div>
       <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
         <p style="margin:0;color:var(--muted);line-height:1.6;">
-          紅藍四代大腦皆由<strong>全零白紙起步、零人工評分偏見</strong>，歷經累計 <strong>4,800 局</strong>自主演化與 <strong>960 局跨四代錦標賽</strong>檢驗定型，全程嚴格隔離敵方問號底牌！可自由為紅藍兩側獨立混搭：<b>一代直覺</b>、<b>二代換邊讀心</b>、<b>三代二階反反陽謀（錦標賽稱王）</b>或<b>四代以真亂假心理戰（零和局銳利攻防）</b>！
+          紅藍五代大腦皆由<strong>全零白紙起步、零人工評分偏見</strong>，歷經累計 <strong>6,000 局</strong>自主演化與跨代總對決檢驗定型，全程嚴格隔離敵方問號底牌！預設啟用具備<b>28 維勝率評估、五大戰略支柱與二至三步公開前瞻</b>的<b>【五代遠見佈局】</b>，亦可自由為紅藍兩側獨立混搭一至四代大腦！
         </p>
         ${renderSideBox("red", "🔴", "紅方白箱總參謀")}
         ${renderSideBox("kmt", "🔵", "藍方白箱總參謀")}
