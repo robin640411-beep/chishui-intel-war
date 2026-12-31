@@ -433,11 +433,11 @@
     el.classList.remove("hidden");
 
     const modeOptions = [
-      { id: "solitaire_red", label: "🔴 扮演紅軍（對電腦）" },
-      { id: "solitaire_kmt", label: "🔵 扮演國軍（對電腦）" },
-      { id: "hotseat", label: "👥 雙人同機對決（遮牌）" },
-      { id: "spectator", label: "👁 觀戰解說（電腦對決）" },
-      { id: "fast", label: "⚡ 快速模擬（1／30／50／100 局）" },
+      { id: "solitaire_red", label: "🔴 扮演紅軍（對電腦）", mobileLabel: "🔴 扮演紅軍" },
+      { id: "solitaire_kmt", label: "🔵 扮演國軍（對電腦）", mobileLabel: "🔵 扮演國軍" },
+      { id: "hotseat", label: "👥 雙人同機對決（遮牌）", mobileLabel: "👥 雙人同機" },
+      { id: "spectator", label: "👁 觀戰解說（電腦對決）", mobileLabel: "👁 觀戰電腦對決" },
+      { id: "fast", label: "⚡ 快速模擬（1／30／50／100 局）", mobileLabel: "⚡ 快速模擬（百局）" },
     ];
 
     const scCardsHtml = DATA.scenarios
@@ -456,32 +456,34 @@
       })
       .join("");
 
+    const mob = isMobile();
     const modesHtml = modeOptions
-      .map((m) => `<button class="mode-pill${m.id === UI.lobbyMode ? " active" : ""}" data-mode="${m.id}">${m.label}</button>`)
+      .map(
+        (m) =>
+          `<button class="mode-pill${m.id === UI.lobbyMode ? " active" : ""}" data-mode="${m.id}">${
+            mob ? m.mobileLabel : m.label
+          }</button>`
+      )
       .join("");
 
     el.innerHTML = `
       <div class="lobby-header">
-        <div class="lobby-brand">
-          <img src="assets/icon-192.png?v=1.0" alt="赤水情報戰" />
-          <div>
-            <h1>赤水情報戰</h1>
-            <p>1935 川黔滇湘四色雙面問號算子情報戰棋｜零時間軸・主動權博弈・單格偵查掃雷</p>
+        <div class="lobby-brand-row">
+          <div class="lobby-brand">
+            <img src="assets/icon-192.png?v=1.0" alt="赤水情報戰" />
+            <div>
+              <h1>赤水情報戰</h1>
+              <p>1935 川黔滇湘四色雙面問號算子情報戰棋｜零時間軸・主動權博弈・單格偵查掃雷</p>
+            </div>
           </div>
+          ${ENG.state && mob ? `<button class="btn-brass lobby-resume-mob" id="lobbyResumeBtn">↩ 回戰局</button>` : ""}
         </div>
         <div class="lobby-hdr-tools">
-          <button class="btn-tutorial" id="lobbyTutorialBtn">🎓 十步新手教學</button>
-          <a class="btn-brass" href="beginner_guide.html?v=4.8" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">🎯 新手白箱攻略手冊</a>
-          <a class="btn-brass" href="rulebook.html?v=4.8" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📖 線上閱讀完整規則書</a>
-          <a class="btn-brass" href="scenario_book.html?v=4.8" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">📜 劇本書與將領圖鑑</a>
-          <a class="btn-brass" href="player_aid.html?v=4.8" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center;">🃏 玩家幫助卡與戰鬥圖</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%96%B0%E6%89%8B%E6%95%99%E5%AD%B8%E8%88%87%E7%99%BD%E7%AE%B1%E6%94%BB%E7%95%A5%E6%89%8B%E5%86%8A.pdf?v=4.8" download="赤水情報戰_新手教學與白箱攻略手冊.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載新手攻略</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=4.8" download="赤水情報戰_正式規則書與圖解手冊.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載規則書</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf?v=4.8" download="赤水情報戰_正式劇本書與將領圖鑑.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載劇本書</a>
-          <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=4.8" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf" style="text-decoration:none;display:inline-flex;align-items:center;">⬇ 下載幫助卡＆戰鬥圖</a>
-          <button class="btn-outline" id="lobbyRulesBtn">🔎 規則速查表</button>
-          <button class="btn-outline" id="lobbyChangelogBtn">📋 版本更新說明</button>
-          ${ENG.state ? `<button class="btn-brass" id="lobbyResumeBtn">↩ 回到目前戰局</button>` : ""}
+          <button class="btn-tutorial" id="lobbyTutorialBtn">${mob ? "🎓 教學" : "🎓 十步教學"}</button>
+          <button class="btn-brass" id="lobbyDocsBtn">${mob ? "📚 四冊手冊" : "📚 手冊與下載（四冊）"}</button>
+          <button class="btn-outline" id="lobbyRulesBtn">${mob ? "🔎 速查" : "🔎 規則速查"}</button>
+          <button class="btn-outline" id="lobbyChangelogBtn">${mob ? "📋 更新" : "📋 更新說明"}</button>
+          ${ENG.state && !mob ? `<button class="btn-brass" id="lobbyResumeBtn">↩ 回到戰局</button>` : ""}
         </div>
       </div>
 
@@ -508,6 +510,7 @@
       };
     });
     $("lobbyTutorialBtn").onclick = () => launchMatch(0, "solitaire_red", true);
+    $("lobbyDocsBtn").onclick = () => openDocsLibraryModal();
     $("lobbyRulesBtn").onclick = () => openRulesModal();
     $("lobbyChangelogBtn").onclick = () => openChangelogModal();
     if ($("lobbyResumeBtn")) {
@@ -517,6 +520,53 @@
       };
     }
     $("lobbyStartBtn").onclick = () => launchMatch(UI.lobbyScenario, UI.lobbyMode, UI.lobbyScenario === 0);
+  }
+
+  function openDocsLibraryModal() {
+    openModal(`
+      <div class="modal-hdr">
+        <h2>📚 《赤水情報戰》四冊典藏手冊與下載中心</h2>
+        <button class="btn-outline" id="mClose">關閉</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0 0 12px;color:var(--muted);font-size:13.5px;">全套四冊均採護眼大字排版與全彩真實版圖圖例，點選即可線上閱讀或直接下載離線列印保存：</p>
+        <div class="docs-lib-grid">
+          <div class="docs-lib-card">
+            <div class="docs-lib-title">🎯 新手實戰教學與白箱攻略手冊</div>
+            <div class="docs-lib-desc">二十一頁九張全彩圖例，彙整四千八百局白箱心理博弈、空白誘餌心理學、反反心理與以真亂假四大招。</div>
+            <div class="docs-lib-actions">
+              <a class="btn-brass" href="beginner_guide.html?v=4.8" target="_blank" rel="noopener">📖 線上閱讀</a>
+              <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%96%B0%E6%89%8B%E6%95%99%E5%AD%B8%E8%88%87%E7%99%BD%E7%AE%B1%E6%94%BB%E7%95%A5%E6%89%8B%E5%86%8A.pdf?v=4.8" download="赤水情報戰_新手教學與白箱攻略手冊.pdf">⬇ 下載手冊</a>
+            </div>
+          </div>
+          <div class="docs-lib-card">
+            <div class="docs-lib-title">📚 正式規則書與圖解手冊</div>
+            <div class="docs-lib-desc">完整收錄九大行動、四種主動權結尾、單格偵查表、二十八款插畫標記圖鑑與十六張全彩實戰圖例。</div>
+            <div class="docs-lib-actions">
+              <a class="btn-brass" href="rulebook.html?v=4.8" target="_blank" rel="noopener">📖 線上閱讀</a>
+              <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E8%A6%8F%E5%89%87%E6%9B%B8%E8%88%87%E5%9C%96%E8%A7%A3%E6%89%8B%E5%86%8A.pdf?v=4.8" download="赤水情報戰_正式規則書與圖解手冊.pdf">⬇ 下載規則書</a>
+            </div>
+          </div>
+          <div class="docs-lib-card">
+            <div class="docs-lib-title">📜 正式劇本書與二十二位將領圖鑑</div>
+            <div class="docs-lib-desc">收錄教學局與十二場正式戰役開局佈防實景圖、專屬勝利條件，以及紅藍二十二位史實將領肖像與特技詳解。</div>
+            <div class="docs-lib-actions">
+              <a class="btn-brass" href="scenario_book.html?v=4.8" target="_blank" rel="noopener">📖 線上閱讀</a>
+              <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E6%AD%A3%E5%BC%8F%E5%8A%87%E6%9C%AC%E6%9B%B8%E8%88%87%E5%B0%87%E9%A0%98%E5%9C%96%E9%91%91.pdf?v=4.8" download="赤水情報戰_正式劇本書與將領圖鑑.pdf">⬇ 下載劇本書</a>
+            </div>
+          </div>
+          <div class="docs-lib-card">
+            <div class="docs-lib-title">🃏 四頁橫式玩家幫助卡與實體戰鬥圖</div>
+            <div class="docs-lib-desc">桌邊速查全套行動表、偵查修正階梯、實體三區山地野戰戰鬥圖與完整火力／穿插／脫離檢定表。</div>
+            <div class="docs-lib-actions">
+              <a class="btn-brass" href="player_aid.html?v=4.8" target="_blank" rel="noopener">📖 線上檢視</a>
+              <a class="btn-outline" href="docs/%E8%B5%A4%E6%B0%B4%E6%83%85%E5%A0%B1%E6%88%B0_%E7%8E%A9%E5%AE%B6%E5%B9%AB%E5%8A%A9%E5%8D%A1%E8%88%87%E6%88%B0%E9%AC%A5%E5%9C%96.pdf?v=4.8" download="赤水情報戰_玩家幫助卡與戰鬥圖.pdf">⬇ 下載幫助卡</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    `);
+    $("mClose").onclick = closeModal;
   }
 
   function launchMatch(scNum, modeKey, startTutorial = false) {
