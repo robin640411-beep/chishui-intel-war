@@ -19,10 +19,94 @@
   const H = window.INTEL_HELPERS;
 
   const COUNTER_STYLES = {
-    red: { fill: "#b6251d", hi: "#de4940", edge: "#4a0c09", ink: "#fff8ee", emblem: "★", label: "紅軍正規" },
-    black: { fill: "#272421", hi: "#47413c", edge: "#0c0b0a", ink: "#f7dfa4", emblem: "⚔", label: "黑游擊隊" },
-    blue: { fill: "#1b5096", hi: "#3c77c4", edge: "#0b2242", ink: "#f0f7ff", emblem: "☀", label: "藍中央軍" },
-    white: { fill: "#f4efe1", hi: "#ffffff", edge: "#594c3c", ink: "#241c14", emblem: "🛡", label: "白軍閥保安" },
+    red: {
+      side: "red",
+      fill: "#be241c",
+      hi: "#ff867a",
+      edge: "#590c08",
+      inner: "rgba(255, 224, 152, 0.72)",
+      bar: "#7d140e",
+      barInk: "#fff8ee",
+      ink: "#fff8ee",
+      badgeBg: "#d62920",
+      badgeBorder: "#ffe09a",
+      badgeInk: "#fff9ee",
+      emblem: "★",
+      shortTag: "紅軍",
+      mapTag: "紅軍",
+      label: "紅軍正規",
+      tintStops: [
+        { offset: "0%", color: "#fff0ec" },
+        { offset: "56%", color: "#f6b7ad" },
+        { offset: "100%", color: "#d64d42" },
+      ],
+    },
+    black: {
+      side: "red",
+      fill: "#221f1c",
+      hi: "#eb5042",
+      edge: "#d4382c",
+      inner: "rgba(244, 210, 139, 0.65)",
+      bar: "#161412",
+      barInk: "#ffe29e",
+      ink: "#ffe29e",
+      badgeBg: "#26211d",
+      badgeBorder: "#ff6b5e",
+      badgeInk: "#ffe4a0",
+      emblem: "⚔",
+      shortTag: "黑游・紅",
+      mapTag: "黑游",
+      label: "黑游擊隊",
+      tintStops: [
+        { offset: "0%", color: "#f1ebe2" },
+        { offset: "56%", color: "#c9bfb0" },
+        { offset: "100%", color: "#786e60" },
+      ],
+    },
+    blue: {
+      side: "kmt",
+      fill: "#1752a3",
+      hi: "#7ac0ff",
+      edge: "#08244d",
+      inner: "rgba(182, 220, 255, 0.72)",
+      bar: "#0d3269",
+      barInk: "#f0f7ff",
+      ink: "#f2f8ff",
+      badgeBg: "#1a62bf",
+      badgeBorder: "#c4e2ff",
+      badgeInk: "#f5faff",
+      emblem: "☀",
+      shortTag: "藍軍",
+      mapTag: "藍軍",
+      label: "藍中央軍",
+      tintStops: [
+        { offset: "0%", color: "#e8f3ff" },
+        { offset: "56%", color: "#a8cff8" },
+        { offset: "100%", color: "#3d82d9" },
+      ],
+    },
+    white: {
+      side: "kmt",
+      fill: "#f5f9ff",
+      hi: "#2b6ec7",
+      edge: "#1f58a6",
+      inner: "rgba(38, 102, 189, 0.55)",
+      bar: "#dce9f8",
+      barInk: "#0e2d59",
+      ink: "#153d75",
+      badgeBg: "#eef5ff",
+      badgeBorder: "#1f5db0",
+      badgeInk: "#10376e",
+      emblem: "🛡",
+      shortTag: "白軍・藍",
+      mapTag: "白軍",
+      label: "白軍閥保安",
+      tintStops: [
+        { offset: "0%", color: "#ffffff" },
+        { offset: "62%", color: "#ebf3fc" },
+        { offset: "100%", color: "#b3cdea" },
+      ],
+    },
   };
 
   const FACTION_UNIT_ART = {
@@ -35,14 +119,21 @@
   function getUnitPortraitInfo(u) {
     if (!u) return null;
     if (u.isGarrison) {
-      return { src: "assets/markers/garrison.png?v=4.8", alt: u.name || "機場警備團", isFactionUnit: true };
+      return { src: "assets/markers/garrison.png?v=4.8", alt: u.name || "機場警備團", isFactionUnit: true, isGarrison: true };
     }
     const ld = u.leaders && u.leaders[0] ? DATA.leaders[u.leaders[0]] : null;
     if (ld && ld.img) {
-      return { src: `assets/portraits/${encodeURIComponent(ld.img)}?v=1.0`, alt: ld.name, isFactionUnit: false };
+      return { src: `assets/portraits/${encodeURIComponent(ld.img)}?v=1.0`, alt: ld.name, isFactionUnit: false, isGarrison: false };
     }
     const f = FACTION_UNIT_ART[u.color] || FACTION_UNIT_ART.red;
-    return { src: `assets/portraits/${f.file}?v=5.1`, alt: f.alt, isFactionUnit: true };
+    return { src: `assets/portraits/${f.file}?v=5.1`, alt: f.alt, isFactionUnit: true, isGarrison: false };
+  }
+
+  function renderPortraitHtml(portInfo, color, extraWrapCls = "", imgCls = "unit-portrait") {
+    if (!portInfo || !portInfo.src) return "";
+    const cKey = COUNTER_STYLES[color] ? color : "red";
+    const garrCls = portInfo.isGarrison ? " is-garrison" : "";
+    return `<span class="unit-portrait-wrap pw-${cKey}${garrCls}${extraWrapCls ? " " + extraWrapCls : ""}"><img class="${imgCls}" src="${portInfo.src}" alt="${portInfo.alt || ""}" /></span>`;
   }
 
   function getUnitRoleFallbackLabel(u) {
@@ -72,6 +163,7 @@
     advisorSelected: { base: true, tom: true, tom2: true, psych: true, foresight: true },
     advisorCacheKey: "",
     advisorCacheResult: null,
+    rosterColorFilter: null,
     mobileTab: "map",
     seenLogSeq: 0,
     lastShownAnimSeq: 0,
@@ -580,6 +672,7 @@
     UI.lobbyOpen = false;
     UI.advisorCacheKey = "";
     UI.advisorCacheResult = null;
+    UI.rosterColorFilter = null;
     UI.lastMoveAnimSeq = 0;
     UI.lastCombatAnimSeq = 0;
     UI.lastInitAnimSeq = 0;
@@ -650,6 +743,22 @@
     const svg = $("boardSvg");
     if (!svg || !st) return;
     svg.innerHTML = "";
+
+    // Shared 4-color watercolor radial tint backdrops for ink-and-wash portraits on counters & move ghosts
+    const sharedDefs = svgEl("defs", { id: "sharedCounterDefs" });
+    for (const [colKey, stc] of Object.entries(COUNTER_STYLES)) {
+      const rg = svgEl("radialGradient", {
+        id: `portTint-${colKey}`,
+        cx: "50%",
+        cy: "42%",
+        r: "68%",
+      });
+      for (const stop of stc.tintStops || []) {
+        rg.appendChild(svgEl("stop", { offset: stop.offset, "stop-color": stop.color }));
+      }
+      sharedDefs.appendChild(rg);
+    }
+    svg.appendChild(sharedDefs);
 
     const draft = st.moveDraft;
     const scSt = st.scenario.structured;
@@ -1013,10 +1122,10 @@
               rx: 16,
               fill: stc.fill,
               stroke: isSelectedDraft ? "#ffe082" : isActivatedOther ? "#7ae5a8" : c.intel ? "#ffb74d" : stc.edge,
-              "stroke-width": isSelectedDraft ? 12 : isActivatedOther || c.intel ? 9 : 6,
+              "stroke-width": isSelectedDraft ? 13 : isActivatedOther || c.intel ? 10 : c.color === "black" || c.color === "white" ? 9 : 7,
             })
           );
-          // Inner brass frame
+          // Inner faction frame
           g.appendChild(
             svgEl("rect", {
               x: cx - sz / 2 + 10,
@@ -1025,17 +1134,17 @@
               height: sz - 20,
               rx: 10,
               fill: "none",
-              stroke: c.color === "white" ? "#9c8566" : "rgba(244, 210, 139, 0.55)",
-              "stroke-width": 3,
+              stroke: stc.inner,
+              "stroke-width": 3.5,
             })
           );
           // Corner emblem
           const emb = svgEl("text", {
-            x: cx - sz / 2 + 24,
-            y: cy - sz / 2 + 34,
-            fill: stc.ink,
-            "font-size": 22,
-            opacity: 0.78,
+            x: cx - sz / 2 + 23,
+            y: cy - sz / 2 + 35,
+            fill: c.color === "black" ? "#ff776b" : stc.ink,
+            "font-size": 24,
+            opacity: 0.92,
           });
           emb.textContent = stc.emblem;
           g.appendChild(emb);
@@ -1063,17 +1172,18 @@
               cp.appendChild(svgEl("circle", { cx: cx + sz / 2 - 30, cy: cy - sz / 2 + 30, r: 24 }));
               defs.appendChild(cp);
               g.appendChild(defs);
-              g.appendChild(
+              const cameoG = svgEl("g", { style: "isolation:isolate;" });
+              cameoG.appendChild(
                 svgEl("circle", {
                   cx: cx + sz / 2 - 30,
                   cy: cy - sz / 2 + 30,
-                  r: 26,
-                  fill: "#1a1207",
-                  stroke: "#f4d28b",
-                  "stroke-width": 4,
+                  r: 25,
+                  fill: realPort.isGarrison ? "#142642" : `url(#portTint-${c.color})`,
+                  stroke: stc.hi,
+                  "stroke-width": 4.5,
                 })
               );
-              g.appendChild(
+              cameoG.appendChild(
                 svgEl("image", {
                   href: realPort.src,
                   x: cx + sz / 2 - 54,
@@ -1082,9 +1192,12 @@
                   height: 48,
                   preserveAspectRatio: "xMidYMin slice",
                   "clip-path": `url(#${pClip})`,
+                  style: realPort.isGarrison ? "" : "mix-blend-mode:multiply;",
                 })
               );
+              g.appendChild(cameoG);
             }
+            const isWhiteBlank = !realU && c.color === "white";
             g.appendChild(
               svgEl("rect", {
                 x: cx - sz / 2 + 8,
@@ -1092,14 +1205,20 @@
                 width: sz - 16,
                 height: 28,
                 rx: 6,
-                fill: realU ? "rgba(230, 175, 58, 0.94)" : "rgba(24, 20, 16, 0.74)",
+                fill: realU
+                  ? "rgba(235, 178, 52, 0.96)"
+                  : isWhiteBlank
+                  ? "rgba(26, 72, 138, 0.16)"
+                  : "rgba(20, 16, 12, 0.72)",
+                stroke: realU ? "#5c3906" : isWhiteBlank ? "rgba(31, 88, 166, 0.35)" : "none",
+                "stroke-width": realU ? 1.5 : 1,
               })
             );
             const pt = svgEl("text", {
               x: cx,
               y: cy + sz / 2 - 13,
               "text-anchor": "middle",
-              fill: realU ? "#1a1207" : "#d8ccb8",
+              fill: realU ? "#1a1207" : isWhiteBlank ? "#12396e" : "#dcd0bc",
               "font-size": 19,
               "font-weight": 800,
             });
@@ -1140,7 +1259,7 @@
           });
           gPieces.appendChild(g);
         } else {
-          // REVEALED REAL UNIT COUNTER (Leader or Four-Faction Unit Art + Name + Cubes)
+          // REVEALED REAL UNIT COUNTER (4-Color Chassis + Watercolor Tinted Portrait + Faction Badge & Bar)
           const u = it.data;
           const stc = COUNTER_STYLES[u.color] || COUNTER_STYLES.red;
           const isSel = UI.selectedUnitId === u.id || Boolean(draft && draft.selectedTokenId === `U:${u.id}`);
@@ -1166,74 +1285,107 @@
               height: sz,
               rx: 20,
               fill: stc.fill,
-              stroke: isSel ? "#ffe082" : "#f4d28b",
-              "stroke-width": isSel ? 12 : 7,
+              stroke: isSel ? "#ffe082" : stc.hi,
+              "stroke-width": isSel ? 13 : 9,
             })
           );
 
           if (uPort && uPort.src) {
+            const pPadX = 13;
+            const pPadTop = 12;
+            const pW = sz - pPadX * 2;
+            const pH = sz - 56;
             const defs = svgEl("defs");
             const cp = svgEl("clipPath", { id: clipId });
-            cp.appendChild(svgEl("rect", { x: cx - sz / 2 + 10, y: cy - sz / 2 + 10, width: sz - 20, height: sz - 48, rx: 12 }));
+            cp.appendChild(svgEl("rect", { x: cx - sz / 2 + pPadX, y: cy - sz / 2 + pPadTop, width: pW, height: pH, rx: 11 }));
             defs.appendChild(cp);
             g.appendChild(defs);
-            g.appendChild(
+
+            const portG = svgEl("g", { style: "isolation:isolate;" });
+            portG.appendChild(
+              svgEl("rect", {
+                x: cx - sz / 2 + pPadX,
+                y: cy - sz / 2 + pPadTop,
+                width: pW,
+                height: pH,
+                rx: 11,
+                fill: uPort.isGarrison ? "#142642" : `url(#portTint-${u.color})`,
+              })
+            );
+            portG.appendChild(
               svgEl("image", {
                 href: uPort.src,
-                x: cx - sz / 2 + 10,
-                y: cy - sz / 2 + 10,
-                width: sz - 20,
-                height: sz - 48,
+                x: cx - sz / 2 + pPadX,
+                y: cy - sz / 2 + pPadTop,
+                width: pW,
+                height: pH,
                 preserveAspectRatio: "xMidYMin slice",
                 "clip-path": `url(#${clipId})`,
+                style: uPort.isGarrison ? "" : "mix-blend-mode:multiply;",
+              })
+            );
+            g.appendChild(portG);
+
+            g.appendChild(
+              svgEl("rect", {
+                x: cx - sz / 2 + pPadX,
+                y: cy - sz / 2 + pPadTop,
+                width: pW,
+                height: pH,
+                rx: 11,
+                fill: "none",
+                stroke: stc.inner,
+                "stroke-width": 2.5,
               })
             );
           }
 
-          // Bottom high-contrast label bar (name + blocks)
+          // Faction-colored bottom high-contrast label bar (name + blocks)
           g.appendChild(
             svgEl("rect", {
-              x: cx - sz / 2 + 6,
+              x: cx - sz / 2 + 8,
               y: cy + sz / 2 - 42,
-              width: sz - 12,
-              height: 36,
+              width: sz - 16,
+              height: 34,
               rx: 8,
-              fill: "rgba(22, 16, 12, 0.92)",
+              fill: stc.bar,
+              stroke: stc.hi,
+              "stroke-width": 2,
             })
           );
           const nt = svgEl("text", {
             x: cx,
-            y: cy + sz / 2 - 16,
+            y: cy + sz / 2 - 17,
             "text-anchor": "middle",
-            fill: "#fff7e8",
-            "font-size": 21,
-            "font-weight": 800,
+            fill: stc.barInk,
+            "font-size": 20,
+            "font-weight": 900,
           });
           nt.textContent = `${u.name.slice(0, 4)} ${u.cubes}塊`;
           g.appendChild(nt);
 
-          // "暴露" corner badge
+          // Faction-colored corner badge (★紅軍 / ⚔黑游 / ☀藍軍 / 🛡白軍)
           g.appendChild(
             svgEl("rect", {
-              x: cx - sz / 2 - 8,
-              y: cy - sz / 2 - 14,
-              width: 66,
-              height: 32,
-              rx: 8,
-              fill: "#d9342b",
-              stroke: "#fff4d2",
+              x: cx - sz / 2 - 12,
+              y: cy - sz / 2 - 16,
+              width: 92,
+              height: 34,
+              rx: 9,
+              fill: stc.badgeBg,
+              stroke: stc.badgeBorder,
               "stroke-width": 4,
             })
           );
           const rt = svgEl("text", {
-            x: cx - sz / 2 + 25,
-            y: cy - sz / 2 + 10,
+            x: cx - sz / 2 + 34,
+            y: cy - sz / 2 + 8,
             "text-anchor": "middle",
-            fill: "#fff9ee",
-            "font-size": 20,
+            fill: stc.badgeInk,
+            "font-size": 19,
             "font-weight": 900,
           });
-          rt.textContent = "真身";
+          rt.textContent = `${stc.emblem} ${stc.mapTag}`;
           g.appendChild(rt);
 
           g.addEventListener("click", (e) => {
@@ -1971,22 +2123,48 @@
           );
           if (grp.kind === "unit" && grp.leaderImg) {
             const pVer = String(grp.leaderImg).startsWith("unit_") ? "5.1" : "1.0";
-            gg.appendChild(
+            const gCol = COUNTER_STYLES[anim.color] ? anim.color : "red";
+            const pg = svgEl("g", { style: "isolation:isolate;" });
+            pg.appendChild(
+              svgEl("rect", {
+                x: pos.x - sz / 2 + 12,
+                y: pos.y - sz / 2 + 10,
+                width: sz - 24,
+                height: sz - 48,
+                rx: 10,
+                fill: `url(#portTint-${gCol})`,
+              })
+            );
+            pg.appendChild(
               svgEl("image", {
                 href: `assets/portraits/${encodeURIComponent(grp.leaderImg)}?v=${pVer}`,
-                x: pos.x - sz / 2 + 10,
+                x: pos.x - sz / 2 + 12,
                 y: pos.y - sz / 2 + 10,
-                width: sz - 20,
-                height: sz - 42,
+                width: sz - 24,
+                height: sz - 48,
                 preserveAspectRatio: "xMidYMin slice",
+                style: "mix-blend-mode:multiply;",
+              })
+            );
+            gg.appendChild(pg);
+            gg.appendChild(
+              svgEl("rect", {
+                x: pos.x - sz / 2 + 8,
+                y: pos.y + sz / 2 - 36,
+                width: sz - 16,
+                height: 28,
+                rx: 7,
+                fill: stc.bar,
+                stroke: stc.hi,
+                "stroke-width": 2,
               })
             );
             const ut = svgEl("text", {
               x: pos.x,
-              y: pos.y + sz / 2 - 12,
+              y: pos.y + sz / 2 - 15,
               "text-anchor": "middle",
-              fill: "#fff9e6",
-              "font-size": 21,
+              fill: stc.barInk,
+              "font-size": 20,
               "font-weight": 900,
             });
             ut.textContent = (grp.unitName || "").slice(0, 4);
@@ -3024,6 +3202,11 @@
     if (!sumEl || !listEl || !st) return;
 
     const colors = ["red", "black", "blue", "white"];
+    const activeColors = colors.filter((col) => ENG.getColorLivingUnits(col).length > 0 || ENG.getColorActiveCounters(col).length > 0);
+    if (UI.rosterColorFilter && !activeColors.includes(UI.rosterColorFilter)) {
+      UI.rosterColorFilter = null;
+    }
+
     sumEl.innerHTML = colors
       .map((col) => {
         const cap = ENG.getColorQuotaTotal(col);
@@ -3031,9 +3214,22 @@
         const rev = ENG.getColorRevealedUnits(col).length;
         const liv = ENG.getColorLivingUnits(col).length;
         if (liv === 0 && curQs === 0) return "";
-        return `<div class="pool-chip pool-${col}"><span>${COUNTER_STYLES[col].label}</span><span>？${curQs} / 露${rev}（限${cap}）</span></div>`;
+        const stc = COUNTER_STYLES[col];
+        const isFilt = UI.rosterColorFilter === col;
+        return `<button type="button" class="pool-chip pool-${col}${isFilt ? " active-filter" : ""}" data-filter-color="${col}" title="點擊篩選【${stc.label}】縱隊，再按一次顯示全部">
+          <span class="pool-chip-title">${stc.emblem} ${stc.label}</span>
+          <span class="pool-chip-stat">？${curQs} / 露${rev}（限${cap}）</span>
+        </button>`;
       })
       .join("");
+
+    sumEl.querySelectorAll("[data-filter-color]").forEach((btn) => {
+      btn.onclick = () => {
+        const col = btn.getAttribute("data-filter-color");
+        UI.rosterColorFilter = UI.rosterColorFilter === col ? null : col;
+        renderLeftRoster(st);
+      };
+    });
 
     const viewer = getCurrentViewer(st);
     const canActNow = isHumanTurn(st) && !st.moveDraft && !st.battle && !st.pendingInitiative && !st.ended;
@@ -3071,90 +3267,141 @@
           if (!ld) return "";
           const rem = (st.leaderUses && st.leaderUses[ln]) || 0;
           const usable = canActNow && st.initiative === ld.side && rem > 0;
-          return `<button class="skill-btn" data-use-skill="${ln}" ${usable ? "" : "disabled"} title="${ld.desc}">
-            ${ld.img ? `<img src="assets/portraits/${encodeURIComponent(ld.img)}?v=1.0" alt="${ln}" />` : ""}
+          const ldColor = ld.side === "red" ? "red" : "blue";
+          return `<button class="skill-btn skill-${ld.side}" data-use-skill="${ln}" ${usable ? "" : "disabled"} title="${ld.desc}">
+            ${ld.img ? `<span class="skill-port-wrap pw-${ldColor}"><img src="assets/portraits/${encodeURIComponent(ld.img)}?v=1.0" alt="${ln}" /></span>` : ""}
             <span>★ ${ln}・${ld.skillName}(${rem})</span>
           </button>`;
         })
         .join("");
       hqHtml = `
-        <div class="hq-strip">
-          ${hqNames.length ? `<div class="hq-strip-title"><span>★ 總部督戰將領（保留主動權）</span></div><div class="hq-leader-list">${hqBtns}</div>` : ""}
+        <div class="hq-strip hq-${hqSide}">
+          ${hqNames.length ? `<div class="hq-strip-title"><span>★ ${hqSide === "red" ? "紅方" : "藍方"}總部督戰將領（保留主動權）</span></div><div class="hq-leader-list">${hqBtns}</div>` : ""}
           ${activeBuffs.length ? `<div class="buff-bar">${activeBuffs.map((b) => `<span class="buff-pill">${b}</span>`).join("")}</div>` : ""}
         </div>
       `;
     }
 
-    listEl.innerHTML =
-      hqHtml +
-      st.units
-        .map((u) => {
-          const visibleTruth = canSeeUnitTruth(st, u);
-          const stc = COUNTER_STYLES[u.color];
-          const ld = u.leaders && u.leaders[0] ? DATA.leaders[u.leaders[0]] : null;
-          const tac = ENG.getTacticalVal(u);
-          const selCls = UI.selectedUnitId === u.id ? " selected" : "";
-          const elimCls = u.eliminated ? " eliminated" : "";
-          const badge = u.eliminated
-            ? `<span class="unit-badge">已全殲</span>`
-            : u.completed
-            ? `<span class="unit-badge badge-done">已突圍</span>`
-            : u.revealed
-            ? `<span class="unit-badge badge-revealed">真身暴露</span>`
-            : `<span class="unit-badge badge-hidden">迷霧隱匿</span>`;
+    const filterHintHtml = UI.rosterColorFilter
+      ? `<div class="roster-filter-bar">
+           <span>篩選顯示：<b>${COUNTER_STYLES[UI.rosterColorFilter].emblem} ${COUNTER_STYLES[UI.rosterColorFilter].label}</b></span>
+           <button type="button" class="btn-outline" id="btnClearRosterFilter" style="padding:2px 8px;font-size:11.5px;">顯示全部</button>
+         </div>`
+      : "";
 
-          const blankCap = ENG.getUnitBlankCap(u);
-          const blankRes = u.blankReserve || 0;
-          const locText = visibleTruth
-            ? `${H.hexLabel(u.hex)}｜移 ${ENG.getUnitMP(u)}｜儲備空白 ${blankRes}/${blankCap}`
-            : `位置保密（隱身於${stc.label}問號中）｜移 ${ENG.getUnitMP(u)}｜儲備空白 ${blankRes}/${blankCap}`;
+    const renderUnitCardHtml = (u) => {
+      const visibleTruth = canSeeUnitTruth(st, u);
+      const stc = COUNTER_STYLES[u.color] || COUNTER_STYLES.red;
+      const ld = u.leaders && u.leaders[0] ? DATA.leaders[u.leaders[0]] : null;
+      const tac = ENG.getTacticalVal(u);
+      const selCls = UI.selectedUnitId === u.id ? " selected" : "";
+      const elimCls = u.eliminated ? " eliminated" : "";
+      const badge = u.eliminated
+        ? `<span class="unit-badge badge-elim">☠ 已全殲</span>`
+        : u.completed
+        ? `<span class="unit-badge badge-done">🏆 已突圍</span>`
+        : u.revealed
+        ? `<span class="unit-badge badge-revealed">👁 真身暴露</span>`
+        : `<span class="unit-badge badge-hidden">🌫 迷霧隱匿</span>`;
 
-          const pips = Array.from({ length: u.cubes }, () => `<span class="cube-pip pip-${u.color}"></span>`).join("");
+      const blankCap = ENG.getUnitBlankCap(u);
+      const blankRes = u.blankReserve || 0;
+      const locText = visibleTruth
+        ? `${H.hexLabel(u.hex)}｜移 ${ENG.getUnitMP(u)}｜儲備空白 ${blankRes}/${blankCap}`
+        : `位置保密（隱身於${stc.label}問號中）｜移 ${ENG.getUnitMP(u)}｜儲備空白 ${blankRes}/${blankCap}`;
 
-          const leaderSkillBtns =
-            !u.eliminated && !u.completed && u.leaders && u.leaders.length > 0
-              ? u.leaders
-                  .map((ln) => {
-                    const lObj = DATA.leaders[ln];
-                    if (!lObj) return "";
-                    const rem = (st.leaderUses && st.leaderUses[ln]) || 0;
-                    const usable = canActNow && u.side === st.initiative && rem > 0;
-                    return `<button class="skill-btn" data-use-skill="${ln}" ${usable ? "" : "disabled"} title="${lObj.desc}">
-                      ${lObj.img ? `<img src="assets/portraits/${encodeURIComponent(lObj.img)}?v=1.0" alt="${ln}" />` : ""}
-                      <span>★ ${ln}：${lObj.skillName}(${rem})</span>
-                    </button>`;
-                  })
-                  .join("")
-              : "";
+      const pips = Array.from({ length: u.cubes }, () => `<span class="cube-pip pip-${u.color}"></span>`).join("");
 
-          const selectedDescHtml =
-            UI.selectedUnitId === u.id && ld
-              ? `<div class="unit-skill-desc"><b>${ld.name}（${ld.role}｜戰術 ${tac >= 0 ? "+" : ""}${tac}）</b>：${ld.desc}</div>`
-              : "";
+      const leaderSkillBtns =
+        !u.eliminated && !u.completed && u.leaders && u.leaders.length > 0
+          ? u.leaders
+              .map((ln) => {
+                const lObj = DATA.leaders[ln];
+                if (!lObj) return "";
+                const rem = (st.leaderUses && st.leaderUses[ln]) || 0;
+                const usable = canActNow && u.side === st.initiative && rem > 0;
+                return `<button class="skill-btn skill-${u.side}" data-use-skill="${ln}" ${usable ? "" : "disabled"} title="${lObj.desc}">
+                  ${lObj.img ? `<span class="skill-port-wrap pw-${u.color}"><img src="assets/portraits/${encodeURIComponent(lObj.img)}?v=1.0" alt="${ln}" /></span>` : ""}
+                  <span>★ ${ln}：${lObj.skillName}(${rem})</span>
+                </button>`;
+              })
+              .join("")
+          : "";
 
-          const uPort = getUnitPortraitInfo(u);
-          return `
-            <div class="unit-card${selCls}${elimCls}" data-uid="${u.id}">
-              <div class="unit-card-top">
-                ${uPort && uPort.src ? `<img class="unit-portrait" src="${uPort.src}" alt="${uPort.alt}" />` : ""}
-                <div class="unit-meta">
-                  <div class="unit-name-row">
-                    <span class="unit-name">${u.name}${u.isSecurityCorps && !u.name.includes("保安團") ? "（保安團）" : ""}</span>
-                    ${badge}
-                  </div>
-                  <div class="unit-sub">${u.leaders.join("、") || getUnitRoleFallbackLabel(u)}（戰術 ${tac >= 0 ? "+" : ""}${tac}）｜${u.cubes} 塊（約 ${ENG.getTroopHeadcount(
-                    u
-                  ).toLocaleString()} 人）${u.evasive > 0 ? `｜迴避×${u.evasive}` : ""}</div>
-                </div>
+      const selectedDescHtml =
+        UI.selectedUnitId === u.id && ld
+          ? `<div class="unit-skill-desc"><b>${ld.name}（${ld.role}｜戰術 ${tac >= 0 ? "+" : ""}${tac}）</b>：${ld.desc}</div>`
+          : "";
+
+      const uPort = getUnitPortraitInfo(u);
+      return `
+        <div class="unit-card uc-${u.color}${selCls}${elimCls}" data-uid="${u.id}">
+          <div class="unit-card-top">
+            ${renderPortraitHtml(uPort, u.color)}
+            <div class="unit-meta">
+              <div class="unit-name-row">
+                <span class="unit-name">${u.name}${u.isSecurityCorps && !u.name.includes("保安團") ? "（保安團）" : ""}</span>
+                <span class="color-pill cp-${u.color}">${stc.emblem} ${stc.shortTag}</span>
               </div>
-              <div class="unit-sub">${locText}</div>
-              <div class="cube-pips">${pips}</div>
-              ${leaderSkillBtns ? `<div class="unit-skills-row">${leaderSkillBtns}</div>` : ""}
-              ${selectedDescHtml}
+              <div class="unit-status-row">
+                ${badge}
+                <span class="unit-cubes-inline">${u.cubes} 塊（約 ${ENG.getTroopHeadcount(u).toLocaleString()} 人）</span>
+              </div>
+              <div class="unit-sub">${u.leaders.join("、") || getUnitRoleFallbackLabel(u)}（戰術 ${tac >= 0 ? "+" : ""}${tac}）${u.evasive > 0 ? `｜迴避×${u.evasive}` : ""}</div>
             </div>
-          `;
-        })
-        .join("");
+          </div>
+          <div class="unit-sub unit-loc-line">${locText}</div>
+          <div class="cube-pips">${pips}</div>
+          ${leaderSkillBtns ? `<div class="unit-skills-row">${leaderSkillBtns}</div>` : ""}
+          ${selectedDescHtml}
+        </div>
+      `;
+    };
+
+    const colorRank = { red: 0, black: 1, blue: 2, white: 3 };
+    const filteredUnits = UI.rosterColorFilter
+      ? st.units.filter((u) => u.color === UI.rosterColorFilter)
+      : st.units.slice();
+
+    const campOrder = st.mode === "solitaire" && st.playerSide === "kmt" ? ["kmt", "red"] : ["red", "kmt"];
+    const campsHtml = campOrder
+      .map((campSide) => {
+        const list = filteredUnits
+          .filter((u) => u.side === campSide)
+          .sort((a, b) => {
+            if (Boolean(a.eliminated) !== Boolean(b.eliminated)) return a.eliminated ? 1 : -1;
+            const cr = (colorRank[a.color] ?? 9) - (colorRank[b.color] ?? 9);
+            return cr !== 0 ? cr : 0;
+          });
+        if (list.length === 0) return "";
+        const living = list.filter((u) => !u.eliminated && !u.completed);
+        const totalCubes = living.reduce((acc, u) => acc + (u.cubes || 0), 0);
+        const isMyCamp = st.mode === "solitaire" && st.playerSide === campSide;
+        const isEnemyCamp = st.mode === "solitaire" && st.playerSide !== campSide;
+        const rolePrefix = isMyCamp ? "我方・" : isEnemyCamp ? "敵方・" : "";
+        const title =
+          campSide === "red"
+            ? `🔴 ${rolePrefix}紅方陣營`
+            : `🔵 ${rolePrefix}藍方陣營`;
+        return `
+          <div class="roster-camp-hdr camp-${campSide}">
+            <span>${title}</span>
+            <span class="roster-camp-stat">存 ${living.length} 支・${totalCubes} 塊</span>
+          </div>
+          ${list.map(renderUnitCardHtml).join("")}
+        `;
+      })
+      .join("");
+
+    listEl.innerHTML = hqHtml + filterHintHtml + campsHtml;
+
+    const clrBtn = $("btnClearRosterFilter");
+    if (clrBtn) {
+      clrBtn.onclick = () => {
+        UI.rosterColorFilter = null;
+        renderLeftRoster(st);
+      };
+    }
 
     listEl.querySelectorAll("[data-use-skill]").forEach((btn) => {
       btn.onclick = (e) => {
@@ -3311,23 +3558,27 @@
 
     const piecesHtml = [
       ...realsHere.map((u) => {
-        const isEnemy = u.side !== side;
+        const stc = COUNTER_STYLES[u.color] || COUNTER_STYLES.red;
         const uPort = getUnitPortraitInfo(u);
         return `
-          <div class="hex-counter-row${isEnemy ? " enemy" : ""}">
-            <div style="display:flex;align-items:center;gap:8px;">
-              ${uPort && uPort.src ? `<img src="${uPort.src}" alt="${uPort.alt}" style="width:36px;height:36px;border-radius:6px;object-fit:cover;object-position:top;border:1.5px solid var(--brass);" />` : ""}
-              <div>
-                <b>${u.name}</b>（${u.leaders.join("、") || getUnitRoleFallbackLabel(u)}・真身暴露）<br/>
-                <span style="font-size:12px;color:var(--muted);">${u.cubes} 塊・移動力 ${ENG.getUnitMP(u)}・戰術 ${ENG.getTacticalVal(u) >= 0 ? "+" : ""}${ENG.getTacticalVal(u)}</span>
+          <div class="hex-counter-row uc-${u.color}">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+              ${renderPortraitHtml(uPort, u.color, "pw-sm")}
+              <div style="min-width:0;">
+                <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                  <b>${u.name}</b>
+                  <span class="color-pill cp-${u.color}">${stc.emblem} ${stc.shortTag}</span>
+                </div>
+                <span style="font-size:12px;color:var(--muted);">${u.leaders.join("、") || getUnitRoleFallbackLabel(u)}・${u.cubes} 塊・移動力 ${ENG.getUnitMP(u)}・戰術 ${ENG.getTacticalVal(u) >= 0 ? "+" : ""}${ENG.getTacticalVal(u)}</span>
               </div>
             </div>
-            <span class="unit-badge badge-revealed">真身</span>
+            <span class="unit-badge badge-revealed" style="flex-shrink:0;">👁 真身</span>
           </div>
         `;
       }),
       ...countersHere.map((c) => {
         const isEnemy = c.side !== side;
+        const stc = COUNTER_STYLES[c.color] || COUNTER_STYLES.red;
         const showTruth = canSeeCounterTruth(st, c);
         const realU = showTruth && c.isReal ? ENG.getUnit(c.realUnitId) : null;
         const realPort = realU ? getUnitPortraitInfo(realU) : null;
@@ -3340,12 +3591,20 @@
           ENG.getLegalGroundReconTargets(side).some((x) => x.id === c.id);
 
         const hiddenHint = c.intel ? "已掛情報（下次偵查 ＋2 且可遠距掃雷）" : "未翻開敵方問號（虛實莫測）";
+        const iconHtml =
+          realPort && realPort.src
+            ? renderPortraitHtml(realPort, c.color, "pw-sm pw-round")
+            : `<span class="mini-q-tile mq-${c.color}" title="${stc.label}問號"><span>？</span></span>`;
         return `
-          <div class="hex-counter-row${isEnemy ? " enemy" : ""}${c.intel ? " intel" : ""}">
-            <div style="display:flex;align-items:center;gap:8px;">
-              ${realPort && realPort.src ? `<img src="${realPort.src}" alt="${realPort.alt}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;object-position:top;border:1.5px solid var(--brass);" />` : ""}
-              <div>
-                <b>${COUNTER_STYLES[c.color].label} 問號（？）</b>${c.intel ? " 🏷 <b>情報</b>" : ""}<br/>
+          <div class="hex-counter-row uc-${c.color}${c.intel ? " intel" : ""}">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+              ${iconHtml}
+              <div style="min-width:0;">
+                <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                  <b>${stc.label} 問號</b>
+                  <span class="color-pill cp-${c.color}">${stc.emblem} ${stc.shortTag}</span>
+                  ${c.intel ? `<span class="unit-badge badge-revealed">🏷 情報</span>` : ""}
+                </div>
                 <span style="font-size:12px;color:var(--muted);">${
                   showTruth
                     ? realU
@@ -3357,8 +3616,8 @@
             </div>
             ${
               canReconThis
-                ? `<button class="btn-brass btn-quick-recon" data-cid="${c.id}">掃雷偵查</button>`
-                : `<span class="unit-badge badge-hidden">？</span>`
+                ? `<button class="btn-brass btn-quick-recon" data-cid="${c.id}" style="flex-shrink:0;">掃雷偵查</button>`
+                : `<span class="unit-badge badge-hidden" style="flex-shrink:0;">？</span>`
             }
           </div>
         `;
@@ -4993,7 +5252,7 @@
       return `
         <div class="${cls}" data-ech-id="${e.id}" data-ech-side="${sideKey}" ${isClickableEnemy ? `data-retarget-ech="${e.id}" title="點擊集中火力射擊此敵方梯隊"` : ""}>
           <div class="ech-top">
-            ${echPort && echPort.src ? `<img class="ech-mini-port" src="${echPort.src}" alt="${echPort.alt}" />` : ""}
+            ${echPort && echPort.src ? renderPortraitHtml(echPort, e.color, "pw-ech", "ech-mini-port") : ""}
             <div class="ech-name">${e.name}</div>
           </div>
           <div class="ech-cubes-row">${cubePips.join("")}<span class="ech-cube-num">${justKilled ? `0 / ${preC} 塊` : `${e.cubes} 塊`}</span></div>
@@ -5147,7 +5406,7 @@
       <div class="modal-body">
         <div class="battle-commanders">
           <div class="battle-cmd-box">
-            ${redPort && redPort.src ? `<img src="${redPort.src}" alt="${redPort.alt}" />` : ""}
+            ${renderPortraitHtml(redPort, redU.color || "red", "pw-battle")}
             <div>
               <div style="font-weight:800;color:#ffd0c8;font-size:15px;">🔴 ${redU.name}（${redU.cubes} 塊）</div>
               <div style="font-size:12px;color:var(--muted);">${(redU.leaders && redU.leaders.join("、")) || getUnitRoleFallbackLabel(redU)}｜戰術 ${redTac >= 0 ? "+" : ""}${redTac}</div>
@@ -5163,7 +5422,7 @@
               ${kmtCubeStrip}
               ${kmtCritPen > 0 ? `<div class="battle-crit-badge"><img src="assets/markers/crit_damage.png?v=4.8" alt="重創" />致命重創・脫離 −${kmtCritPen}</div>` : ""}
             </div>
-            ${kmtPort && kmtPort.src ? `<img src="${kmtPort.src}" alt="${kmtPort.alt}" />` : ""}
+            ${renderPortraitHtml(kmtPort, kmtU.color || "blue", "pw-battle")}
           </div>
         </div>
 
@@ -5837,7 +6096,13 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第二版修訂十一（軌跡動畫自動淡出清除・根治五代電腦無意義來回折返・優化手機大廳選劇本版面）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第二版修訂十二（四色雙陣營算子水彩染底・左側縱隊表與右側檢視器全線分色分群）</h3>
+        <ul>
+          <li><strong>告別白底混淆！全圖四色算子與將領頭像專屬水彩染底</strong>：地圖上所有明牌真身算子、己方問號圓形角標與行軍滑行殘影全面套用四色放射水彩底色（紅軍朱紅洗底、黑游擊炭墨配紅陣營外框、藍中央軍青天藍洗底、白保安團雪白冷調配厚寶藍陣營外框），並將頂部角標與底條全線改為對應兵種色，遠觀近看皆一眼分清四色與紅藍所屬陣營！</li>
+          <li><strong>左側四色縱隊表全面分色分群與一鍵篩選</strong>：縱隊表自動區隔「🔴 紅方陣營」與「🔵 藍方陣營」橫幅（單人模式自動將我方置頂），每張縱隊卡具備粗色條、兵種漸層底色、水彩染底頭像框與高對比兵種色徽；點擊頂部四色統計格即可一鍵篩選單色縱隊！並將「👁 真身暴露」徽章改為暖琥珀金，徹底消除國軍暴露卻顯示紅底標籤之視覺誤導。</li>
+          <li><strong>右側格內算子檢視器與三區戰鬥板全線同步</strong>：格內算子列同步換裝四色左條、四色微型問號算子圖與水彩染底頭像，三區山地戰鬥板亦同步升級白軍與黑游擊卡片辨識度。</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第二版修訂十一（軌跡動畫自動淡出清除・根治五代電腦無意義來回折返・優化手機大廳選劇本版面）</h3>
         <ul>
           <li><strong>地圖移動與戰鬥軌跡自動清除</strong>：行軍虛線、空襲航線、高空偵照與偵察兵軌跡現僅顯示當下最新一步，播畢停留約 1.5 秒即平順淡出清除；只要進行下一個任何行動亦立刻清掉前一步舊軌跡，觀戰全程版圖乾淨俐落！</li>
           <li><strong>根治五代白箱電腦無意義來回折返四大修正</strong>：修正「靠攏疊厚霧」改採單一錨點集結（徹底杜絕同回合對開互換位置）、修正「兩翼展開」改採就近貪婪目標配對（不再因算子洗牌左右折返）、修正「卡橋封喉」已佔渡口即就地死守不再跨岸對跳、新增短程足跡記憶過濾無戰術目的之兩格對跳回頭步，並以山霧高地側翼機動取代純隨機探索。</li>
