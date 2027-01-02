@@ -379,8 +379,11 @@
     const myFlat = flatten((v && v[side]) || []);
     const oppFlat = flatten((v && v[oppSide]) || []);
     const myAir = myFlat.filter((r) => r.type === "paralyzeAirbases");
+    const oppAir = oppFlat.filter((r) => r.type === "paralyzeAirbases");
     const myFullRev = myFlat.filter((r) => r.type === "fullReveal");
     const oppFullRev = oppFlat.filter((r) => r.type === "fullReveal");
+    const myElim = myFlat.filter((r) => r.type === "eliminateUnit" && r.unitId);
+    const oppElim = oppFlat.filter((r) => r.type === "eliminateUnit" && r.unitId);
     const myMapGoal = myFlat.some((r) => ["unitReach", "hexCubes", "multiHexControl", "paralyzeAirbases"].includes(r.type));
     const oppMapGoal = oppFlat.some((r) => ["unitReach", "hexCubes", "multiHexControl", "paralyzeAirbases"].includes(r.type));
     const myScore = myFlat.find((r) => r.type === "scoreTarget") || null;
@@ -390,8 +393,13 @@
       myScoreTarget: myScore ? myScore.target : null,
       oppScoreTarget: oppScore ? oppScore.target : null,
       myAirHexSet: new Set(myAir.flatMap((r) => r.hexes || [])),
+      oppAirHexSet: new Set(oppAir.flatMap((r) => r.hexes || [])),
       myFullRevColors: new Set(myFullRev.flatMap((r) => r.targetColors || [])),
       oppFullRevColors: new Set(oppFullRev.flatMap((r) => r.targetColors || [])),
+      myEliminateUnitIds: new Set(myElim.map((r) => r.unitId)),
+      oppEliminateUnitIds: new Set(oppElim.map((r) => r.unitId)),
+      myClauses: (v && v[side]) || [],
+      oppClauses: (v && v[oppSide]) || [],
       myHasMapGoal: myMapGoal,
       oppHasMapGoal: oppMapGoal,
     };
@@ -450,7 +458,21 @@
           candidate: candidates[0],
           prob: 1.0,
           bestIdx: 0,
-          logit: sc.logit,
+          logit: sc.logit + (candidates[0].logitBias || 0),
+          isCreativeDeviate: false,
+        };
+      }
+
+      // 若存在立即可一擊決勝之合法行動，絕不因隨機抽樣錯失絕殺
+      const winIdx = candidates.findIndex((c) => c && c.isInstantWin);
+      if (winIdx >= 0) {
+        const sc = this.scoreOne(candidates[winIdx].features);
+        return {
+          index: winIdx,
+          candidate: candidates[winIdx],
+          prob: 1.0,
+          bestIdx: winIdx,
+          logit: sc.logit + (candidates[winIdx].logitBias || 0),
           isCreativeDeviate: false,
         };
       }
@@ -459,16 +481,22 @@
       let maxScaled = -Infinity;
       let bestIdx = 0;
       let bestLogit = -Infinity;
-      const invT = 1.0 / Math.max(0.15, temp);
+      let maxUrg = 0;
+      for (let k = 0; k < K; k++) {
+        if ((candidates[k].urgencyBonus || 0) > maxUrg) maxUrg = candidates[k].urgencyBonus || 0;
+      }
+      const effTemp = maxUrg >= 9.0 ? Math.min(temp, 0.22) : temp;
+      const invT = 1.0 / Math.max(0.15, effTemp);
 
       for (let k = 0; k < K; k++) {
         const out = this.scoreOne(candidates[k].features);
-        logits[k] = out.logit;
-        if (out.logit > bestLogit) {
-          bestLogit = out.logit;
+        const effLogit = out.logit + (candidates[k].logitBias || 0);
+        logits[k] = effLogit;
+        if (effLogit > bestLogit) {
+          bestLogit = effLogit;
           bestIdx = k;
         }
-        const sc = out.logit * invT;
+        const sc = effLogit * invT;
         if (sc > maxScaled) maxScaled = sc;
       }
 
@@ -854,9 +882,9 @@
       return out;
     }
 
-    computeMoveOscillationRatio(side, cand, pub, myGoals, activeAirbases) {
+    computeMoveOscillationRatio(side, cand, pub, myGoals, activeAirbases, oppGoals = null) {
       if (!cand || cand.kind !== "move" || !Array.isArray(cand.movePlans) || cand.movePlans.length === 0) return 0;
-      if (cand.isPostHideEscape) return 0;
+      if (cand.isPostHideEscape || cand.isVictoryDefense || cand.isVipEscape) return 0;
       const fpMap = this.recentMoveFootprints[side];
       const colMap = this.recentColorMoves[side];
       const counterById = new Map(pub.friendlyCounters.map((c) => [c.id, c]));
@@ -864,7 +892,7 @@
       const oppRevHexes = new Set(
         pub.enemyUnitsPublic.filter((u) => u.revealed && !u.eliminated && !u.completed && u.hex).map((u) => u.hex)
       );
-      const goalSet = new Set(myGoals || []);
+      const goalSet = new Set([...(myGoals || []), ...(oppGoals || [])]);
       const curStep = pub.actionCount || 0;
 
       let total = 0;
@@ -923,6 +951,693 @@
         }
       }
       return total > 0 ? clamp(oscScore / total, 0, 1) : 0;
+    }
+
+    // ==================== 嚴格零作弊：全劇本對手勝利威脅偵測與主動阻勝評估 ====================
+
+    assessVictoryThreats(eng, pub, side) {
+      const oppSide = side === "red" ? "kmt" : "red";
+      const DATA = root.INTEL_GAME_DATA;
+      const HEXES = DATA.hexes;
+      const FERRIES = DATA.ferries || {};
+      const AIRBASES = DATA.meta.airbases || [];
+      const helpers = root.INTEL_HELPERS;
+      const vInfo = parseVictoryInfo(pub.victory, side);
+
+      const myLiving = pub.friendlyUnits.filter((u) => !u.eliminated && !u.completed);
+      const oppLiving = pub.enemyUnitsPublic.filter((u) => !u.eliminated && !u.completed);
+      const oppRev = oppLiving.filter((u) => u.revealed && u.hex);
+      const myRev = myLiving.filter((u) => u.revealed && u.hex);
+      const myRevByHex = new Map();
+      for (const u of myRev) {
+        if (!myRevByHex.has(u.hex)) myRevByHex.set(u.hex, []);
+        myRevByHex.get(u.hex).push(u);
+      }
+      const myHiddenRealByHex = new Map();
+      for (const c of pub.friendlyCounters) {
+        if (!c.isReal) continue;
+        if (!myHiddenRealByHex.has(c.hex)) myHiddenRealByHex.set(c.hex, []);
+        myHiddenRealByHex.get(c.hex).push(c);
+      }
+      const oppRevByHex = new Map();
+      for (const u of oppRev) {
+        if (!oppRevByHex.has(u.hex)) oppRevByHex.set(u.hex, []);
+        oppRevByHex.get(u.hex).push(u);
+      }
+      const oppQByHex = new Map();
+      for (const c of pub.enemyCountersPublic) {
+        if (!oppQByHex.has(c.hex)) oppQByHex.set(c.hex, []);
+        oppQByHex.get(c.hex).push(c);
+      }
+
+      const activeAirbases = new Set(
+        AIRBASES.filter((ab) => {
+          if (pub.weather && pub.weather.airGrounded) return false;
+          const garr = pub.airbaseGarrisons && pub.airbaseGarrisons[ab];
+          if (garr && !garr.eliminated && garr.cubes > 0) return true;
+          const redOcc = (side === "red" ? myRevByHex : oppRevByHex).has(ab);
+          const kmtOcc = (side === "kmt" ? myRevByHex : oppRevByHex).has(ab);
+          return !(redOcc && !kmtOcc);
+        })
+      );
+
+      const isAirThreatForMe = (hx) => {
+        if (side !== "red" || (pub.weather && pub.weather.airGrounded)) return false;
+        const hObj = HEXES[hx];
+        if (hObj && hObj.fog) return false;
+        for (const ab of activeAirbases) {
+          if (helpers.hexDistance(hx, ab) <= 3) return true;
+        }
+        return false;
+      };
+
+      const hexThreatLevel = new Map(); // hex -> 1(watch) | 2(high) | 3(critical)
+      const criticalBlockHexes = new Set(); // unblocked or enemy-present hexes where opp is 0-1 step from winning
+      const mustHoldBlockHexes = new Set(); // hexes where our sole revealed defender currently blocks an active threat
+      const highThreatHexes = new Set();
+      const alertSummaries = [];
+
+      const raiseHexThreat = (hx, lvl, isMustHold, reasonText) => {
+        const prev = hexThreatLevel.get(hx) || 0;
+        if (lvl > prev) hexThreatLevel.set(hx, lvl);
+        if (lvl >= 3) criticalBlockHexes.add(hx);
+        if (lvl >= 2) highThreatHexes.add(hx);
+        if (isMustHold) mustHoldBlockHexes.add(hx);
+        if (lvl >= 3 && reasonText && !alertSummaries.includes(reasonText)) {
+          alertSummaries.push(reasonText);
+        }
+      };
+
+      const broken = new Set(pub.markers.burnedFerries || []);
+
+      const evalOppClause = (clause, weightScale = 1.0) => {
+        if (!clause) return;
+        if (clause.type === "allOf") {
+          const subs = clause.clauses || [];
+          const hasFullRev = subs.some((c) => c.type === "fullReveal");
+          let scale = 1.0;
+          if (hasFullRev) {
+            const alreadyFull = Boolean(pub.fullRevealAchieved && pub.fullRevealAchieved[oppSide]);
+            const frClause = subs.find((c) => c.type === "fullReveal");
+            const cols = new Set((frClause && frClause.targetColors) || []);
+            const hiddenLeft = myLiving.filter((u) => cols.has(u.color) && !u.revealed).length;
+            scale = alreadyFull || hiddenLeft <= 1 ? 1.0 : 0.55;
+          }
+          for (const sc of subs) evalOppClause(sc, scale);
+          return;
+        }
+
+        if (clause.type === "unitReach") {
+          const tgtUnit = oppLiving.find((u) => u.id === clause.unitId);
+          if (!tgtUnit) return;
+          const hexes = clause.hexes || [];
+          for (const hx of hexes) {
+            const myRevCnt = (myRevByHex.get(hx) || []).length;
+            let onHex = false;
+            let revAdj = false;
+            let minDist = 99;
+            if (tgtUnit.revealed && tgtUnit.hex) {
+              if (tgtUnit.hex === hx) onHex = true;
+              minDist = helpers.hexDistance(tgtUnit.hex, hx);
+              if (minDist === 1) revAdj = true;
+            } else {
+              for (const ec of pub.enemyCountersPublic) {
+                if (ec.color !== tgtUnit.color) continue;
+                if (ec.hex === hx) onHex = true;
+                const hd = helpers.hexDistance(ec.hex, hx);
+                if (hd < minDist) minDist = hd;
+              }
+            }
+            if (onHex && weightScale >= 0.85) {
+              const lvl = myRevCnt === 0 ? 3 : 2;
+              raiseHexThreat(hx, lvl, myRevCnt === 1, `敵已踏上目標格 ${helpers.hexLabel(hx)} 隨時亮牌奪勝`);
+            } else if (revAdj && myRevCnt === 0 && weightScale >= 0.85) {
+              raiseHexThreat(hx, 3, false, `敵明牌核心距目標格 ${helpers.hexLabel(hx)} 僅一步`);
+            } else if (minDist <= 1) {
+              raiseHexThreat(hx, 2, myRevCnt === 1 && onHex, null);
+            } else if (minDist === 2) {
+              raiseHexThreat(hx, 1, false, null);
+            }
+          }
+          return;
+        }
+
+        if (clause.type === "hexCubes") {
+          const hexes = clause.hexes || [];
+          const need = clause.minCubes || 8;
+          // 嚴格零作弊：依公開敵方未暴露縱隊兵力表，按色推算格內敵問號最大潛在木塊數（與人類查閱左側縱隊表完全相同！）
+          const hiddenCubesByColor = {};
+          for (const eu of oppLiving) {
+            if (eu.revealed) continue;
+            if (!hiddenCubesByColor[eu.color]) hiddenCubesByColor[eu.color] = [];
+            hiddenCubesByColor[eu.color].push(eu.cubes);
+          }
+          for (const arr of Object.values(hiddenCubesByColor)) arr.sort((a, b) => b - a);
+
+          for (const hx of hexes) {
+            const myRevCnt = (myRevByHex.get(hx) || []).length;
+            const oppRevHere = oppRevByHex.get(hx) || [];
+            const oppRevCubes = oppRevHere.reduce((s, u) => s + u.cubes, 0);
+            const oppQsHere = oppQByHex.get(hx) || [];
+            const qCntByCol = {};
+            for (const q of oppQsHere) qCntByCol[q.color] = (qCntByCol[q.color] || 0) + 1;
+            let maxHiddenPotential = 0;
+            for (const [col, cnt] of Object.entries(qCntByCol)) {
+              const sorted = hiddenCubesByColor[col] || [];
+              for (let i = 0; i < Math.min(cnt, sorted.length); i++) maxHiddenPotential += sorted[i];
+            }
+            const enemyOnHex = oppRevHere.length > 0 || oppQsHere.length > 0;
+            const alreadyEnoughRev = oppRevCubes >= need;
+            const canFlipWinNow = oppRevCubes + maxHiddenPotential >= need;
+            if ((alreadyEnoughRev || (canFlipWinNow && (oppRevCubes >= need * 0.5 || oppQsHere.length >= 2))) && weightScale >= 0.85) {
+              const lvl = myRevCnt === 0 ? 3 : 2;
+              raiseHexThreat(hx, lvl, myRevCnt === 1, `敵於 ${helpers.hexLabel(hx)} 潛在兵力已達 ${need} 塊勝利門檻`);
+            } else if (enemyOnHex && (oppRevCubes >= need * 0.45 || canFlipWinNow)) {
+              raiseHexThreat(hx, 2, myRevCnt === 1 && oppRevCubes >= need * 0.5, null);
+            } else if (enemyOnHex) {
+              raiseHexThreat(hx, 1, false, null);
+            }
+          }
+          return;
+        }
+
+        if (clause.type === "multiHexControl") {
+          const hexes = clause.hexes || [];
+          const need = clause.minCount || hexes.length;
+          let oppAlreadyHeld = 0;
+          for (const hx of hexes) {
+            const myRevCnt = (myRevByHex.get(hx) || []).length;
+            const oppRevHere = (oppRevByHex.get(hx) || []).length;
+            const garr = pub.airbaseGarrisons && pub.airbaseGarrisons[hx];
+            const airOk = !(AIRBASES.includes(hx) && oppSide === "red" && garr && !garr.eliminated && garr.cubes > 0);
+            if (oppRevHere > 0 && myRevCnt === 0 && airOk) oppAlreadyHeld++;
+          }
+          for (const hx of hexes) {
+            const myRevCnt = (myRevByHex.get(hx) || []).length;
+            const oppOnHex = (oppRevByHex.get(hx) || []).length > 0 || (oppQByHex.get(hx) || []).length > 0;
+            const oppRevAdj = oppRev.some((eu) => helpers.hexDistance(eu.hex, hx) === 1);
+            if (oppOnHex && oppAlreadyHeld >= need - 1) {
+              const lvl = myRevCnt === 0 ? 3 : 2;
+              raiseHexThreat(hx, lvl, myRevCnt === 1, `敵逼近多點控制終點 ${helpers.hexLabel(hx)}`);
+            } else if (oppRevAdj && oppAlreadyHeld >= need - 1 && myRevCnt === 0) {
+              raiseHexThreat(hx, 3, false, `敵距多點控制終點 ${helpers.hexLabel(hx)} 僅一步`);
+            } else if (oppOnHex) {
+              raiseHexThreat(hx, 2, false, null);
+            }
+          }
+          return;
+        }
+
+        if (clause.type === "paralyzeAirbases" && oppSide === "red") {
+          const hexes = clause.hexes || [];
+          for (const hx of hexes) {
+            const myRevCnt = (myRevByHex.get(hx) || []).length;
+            const garr = pub.airbaseGarrisons && pub.airbaseGarrisons[hx];
+            const garrAlive = Boolean(garr && !garr.eliminated && garr.cubes > 0);
+            const oppRevOnHex = (oppRevByHex.get(hx) || []).length > 0;
+            const oppQOnHex = (oppQByHex.get(hx) || []).length > 0;
+            const oppOnHex = oppRevOnHex || oppQOnHex;
+            if (oppOnHex && (!garrAlive || oppRevOnHex)) {
+              const lvl = myRevCnt === 0 ? 3 : 2;
+              raiseHexThreat(hx, lvl, myRevCnt === 1, `紅軍進佔機場 ${helpers.hexLabel(hx)} 恐癱瘓致勝`);
+            } else if (oppOnHex || (!garrAlive && oppRev.some((eu) => helpers.hexDistance(eu.hex, hx) <= 1))) {
+              raiseHexThreat(hx, 2, myRevCnt === 1 && !garrAlive, null);
+            }
+          }
+        }
+      };
+
+      for (const cl of vInfo.oppClauses || []) evalOppClause(cl, 1.0);
+
+      // 2. 威脅型態二：敵奪船渡口與關鍵橋渡
+      const threatenedFerryEdges = new Set();
+      const criticalBridgeEdges = new Set();
+      const targetHexArr = [...new Set([...highThreatHexes, ...eng.getScenarioTargetHexes(oppSide)])];
+      if (targetHexArr.length > 0) {
+        const oppDistNow = this.getMultiSourceDistMap(eng, oppSide, targetHexArr, broken);
+        for (const [ek, fInfo] of Object.entries(FERRIES)) {
+          if (broken.has(ek)) continue;
+          const [h1, h2] = ek.split("-");
+          const d1 = oppDistNow.get(h1);
+          const d2 = oppDistNow.get(h2);
+          if (d1 === undefined || d2 === undefined) continue;
+          if (Math.min(d1, d2) <= 5) {
+            if (side === "kmt" && fInfo.breakout && pub.markers.boats.has(ek)) {
+              threatenedFerryEdges.add(ek);
+              if (!alertSummaries.some((s) => s.includes("渡船"))) {
+                alertSummaries.push(`紅軍已於 ${fInfo.name || ek} 奪船隨時北渡`);
+              }
+            }
+            if (highThreatHexes.size > 0 && Math.abs(d1 - d2) >= 1 && Math.min(d1, d2) <= 3) {
+              criticalBridgeEdges.add(ek);
+            }
+          }
+        }
+      }
+
+      // 3. 威脅型態三：對手「全面破霧」勝利條件（僅限獨立 fullReveal 或 allOf 其餘條件亦已逼近時列為危急）
+      let fullRevealCritical = false;
+      let fullRevealHigh = false;
+      const lastHiddenFullRevIds = new Set();
+      const fullRevColors = vInfo.oppFullRevColors;
+      const hasStandaloneFullRev = (vInfo.oppClauses || []).some((cl) => cl && cl.type === "fullReveal");
+      if (fullRevColors.size > 0 && !(pub.fullRevealAchieved && pub.fullRevealAchieved[oppSide])) {
+        const targetUnits = myLiving.filter((u) => fullRevColors.has(u.color));
+        const hiddenUnits = targetUnits.filter((u) => !u.revealed);
+        const exposedUnits = targetUnits.filter((u) => u.revealed);
+        if (targetUnits.length > 0 && hiddenUnits.length <= 1 && exposedUnits.length >= 1) {
+          if (hasStandaloneFullRev || criticalBlockHexes.size > 0 || highThreatHexes.size > 0) {
+            fullRevealCritical = true;
+            for (const hu of hiddenUnits) lastHiddenFullRevIds.add(hu.id);
+            alertSummaries.push("僅剩最後 1 支隱匿縱隊，再遭翻牌即被敵破霧絕殺");
+          } else {
+            fullRevealHigh = true;
+          }
+        } else if (hasStandaloneFullRev && targetUnits.length > 0 && hiddenUnits.length === 2 && exposedUnits.length >= 1) {
+          fullRevealHigh = true;
+        }
+      }
+
+      // 4. 威脅型態四：最高統帥（毛澤東／蔣中正）與劇本斬首指定目標（eliminateUnit）存活危機
+      const vipUnitIds = new Set();
+      for (const u of myLiving) {
+        if (isSupremeCommanderUnit(u) || vInfo.oppEliminateUnitIds.has(u.id)) {
+          vipUnitIds.add(u.id);
+        }
+      }
+      const vipInCriticalDanger = [];
+      for (const u of myLiving) {
+        if (!vipUnitIds.has(u.id)) continue;
+        if (!u.revealed) continue;
+        const airDanger = isAirThreatForMe(u.hex) && u.cubes <= 5;
+        const sameHexEnemy = (oppRevByHex.get(u.hex) || []).some((e) => e.cubes >= Math.max(2, u.cubes - 2));
+        const adjStrongEnemy = oppRev.some((e) => helpers.hexDistance(e.hex, u.hex) <= 1 && e.cubes >= u.cubes && u.cubes <= 5);
+        const lowAndClose =
+          u.cubes <= 3 &&
+          (oppRev.some((e) => helpers.hexDistance(e.hex, u.hex) <= 2) ||
+            pub.enemyCountersPublic.some((c) => helpers.hexDistance(c.hex, u.hex) <= 1));
+        if (airDanger || sameHexEnemy || adjStrongEnemy || lowAndClose) {
+          vipInCriticalDanger.push(u);
+          alertSummaries.push(`關鍵核心【${u.name}】暴露處於險境，陣亡即敗`);
+        }
+      }
+
+      // 我方可斬殺之敵核心目標（敵統帥或我方 eliminateUnit 目標）
+      const myHuntTargetIds = new Set();
+      const myHuntTargetHexes = new Set();
+      for (const e of oppRev) {
+        if (isSupremeCommanderUnit(e) || vInfo.myEliminateUnitIds.has(e.id)) {
+          myHuntTargetIds.add(e.id);
+          myHuntTargetHexes.add(e.hex);
+        }
+      }
+
+      // 5. 威脅型態五：對手逼近積分勝利線
+      const oppVP = side === "red" ? pub.vp.kmt : pub.vp.red;
+      const oppVpGap = vInfo.oppScoreTarget != null ? vInfo.oppScoreTarget - oppVP : 99;
+      const vpCritical = oppVpGap <= 2;
+      const vpHigh = oppVpGap <= 4;
+      const fragileExposedUnits = myRev.filter((u) => {
+        if (u.cubes > 3 && !(u.leaders && u.leaders.length > 0 && u.cubes <= 4)) return false;
+        return (
+          isAirThreatForMe(u.hex) ||
+          (oppRevByHex.get(u.hex) || []).length > 0 ||
+          oppRev.some((e) => helpers.hexDistance(e.hex, u.hex) <= 1)
+        );
+      });
+      if (vpCritical && fragileExposedUnits.length > 0) {
+        alertSummaries.push(`對手距積分勝僅差 ${Math.max(1, oppVpGap)} 分，須嚴防殘部遭殲送分`);
+      }
+
+      let urgencyLevel = 0;
+      if (
+        criticalBlockHexes.size > 0 ||
+        threatenedFerryEdges.size > 0 ||
+        fullRevealCritical ||
+        vipInCriticalDanger.length > 0 ||
+        (vpCritical && fragileExposedUnits.length > 0)
+      ) {
+        urgencyLevel = 3;
+      } else if (highThreatHexes.size > 0 || fullRevealHigh || vpCritical || vpHigh) {
+        urgencyLevel = 2;
+      } else if (hexThreatLevel.size > 0) {
+        urgencyLevel = 1;
+      }
+
+      return {
+        vInfo,
+        urgencyLevel,
+        hexThreatLevel,
+        criticalBlockHexes,
+        mustHoldBlockHexes,
+        highThreatHexes,
+        threatenedFerryEdges,
+        criticalBridgeEdges,
+        fullRevealCritical,
+        fullRevealHigh,
+        fullRevColors,
+        lastHiddenFullRevIds,
+        vipUnitIds,
+        vipInCriticalDanger,
+        myHuntTargetIds,
+        myHuntTargetHexes,
+        oppVpGap,
+        vpCritical,
+        vpHigh,
+        fragileExposedIds: new Set(fragileExposedUnits.map((u) => u.id)),
+        myRevByHex,
+        oppRevByHex,
+        oppQByHex,
+        activeAirbases,
+        isAirThreatForMe,
+        alertSummaries,
+        summaryText: alertSummaries.slice(0, 2).join("；"),
+      };
+    }
+
+    isInstantWinCandidate(cand, eng, pub, side, vInfo) {
+      if (!cand || !vInfo) return false;
+      const oppSide = side === "red" ? "kmt" : "red";
+      const myLiving = pub.friendlyUnits.filter((u) => !u.eliminated && !u.completed);
+      const oppRevHexes = new Set(
+        pub.enemyUnitsPublic.filter((u) => u.revealed && !u.eliminated && !u.completed && u.hex).map((u) => u.hex)
+      );
+      const AIRBASES = root.INTEL_GAME_DATA.meta.airbases || [];
+
+      const checkWouldWinReveal = (unitId) => {
+        const u = myLiving.find((x) => x.id === unitId);
+        if (!u || !u.hex || oppRevHexes.has(u.hex)) return false;
+        const revAt = (hx) =>
+          myLiving.filter((x) => (x.revealed || x.id === unitId) && x.hex === hx);
+        const airClearedAt = (hx) => {
+          if (!AIRBASES.includes(hx)) return true;
+          const g = pub.airbaseGarrisons && pub.airbaseGarrisons[hx];
+          return !g || g.eliminated || g.cubes <= 0;
+        };
+        const evalClause = (cl) => {
+          if (!cl) return false;
+          if (cl.type === "allOf") return (cl.clauses || []).every(evalClause);
+          if (cl.type === "fullReveal") return Boolean(pub.fullRevealAchieved && pub.fullRevealAchieved[side]);
+          if (cl.type === "unitReach") {
+            if (cl.unitId !== unitId) return false;
+            if (cl.requireZhaxi && !pub.zhaxiDone) return false;
+            return (cl.hexes || []).includes(u.hex) && !oppRevHexes.has(u.hex);
+          }
+          if (cl.type === "hexCubes") {
+            if (cl.requireZhaxi && !pub.zhaxiDone) return false;
+            for (const hx of cl.hexes || []) {
+              if (oppRevHexes.has(hx)) continue;
+              if (cl.requireAirbaseCleared && !airClearedAt(hx)) continue;
+              const sumC = revAt(hx).reduce((s, x) => s + x.cubes, 0);
+              if (sumC >= cl.minCubes) return true;
+            }
+            return false;
+          }
+          if (cl.type === "multiHexControl") {
+            let cnt = 0;
+            for (const hx of cl.hexes || []) {
+              if (oppRevHexes.has(hx)) continue;
+              if (side === "red" && AIRBASES.includes(hx) && !airClearedAt(hx)) continue;
+              if (revAt(hx).length > 0) cnt++;
+            }
+            return cnt >= (cl.minCount || (cl.hexes || []).length);
+          }
+          if (cl.type === "paralyzeAirbases" && side === "red") {
+            let cnt = 0;
+            for (const hx of cl.hexes || []) {
+              if (oppRevHexes.has(hx)) continue;
+              if (airClearedAt(hx) && revAt(hx).length > 0) cnt++;
+            }
+            return cnt >= (cl.minCount || (cl.hexes || []).length);
+          }
+          return false;
+        };
+        return (vInfo.myClauses || []).some(evalClause);
+      };
+
+      if (cand.kind === "objective" && cand.unitId) {
+        return checkWouldWinReveal(cand.unitId);
+      }
+      if (cand.kind === "flip_real" && cand.unitId) {
+        return checkWouldWinReveal(cand.unitId);
+      }
+      return false;
+    }
+
+    computeVictoryUrgencyBias(cand, eng, pub, side, threat) {
+      if (!cand || !threat) return { bonus: 0, reasonTag: "", isInstantWin: false };
+      const helpers = root.INTEL_HELPERS;
+      const HEXES = root.INTEL_GAME_DATA.hexes;
+      const myLiving = pub.friendlyUnits.filter((u) => !u.eliminated && !u.completed);
+      const unitById = new Map(myLiving.map((u) => [u.id, u]));
+      const counterById = new Map(pub.friendlyCounters.map((c) => [c.id, c]));
+
+      // 0. 立即可一擊決勝：最高優先！
+      if (this.isInstantWinCandidate(cand, eng, pub, side, threat.vInfo)) {
+        return { bonus: 18.0, reasonTag: "一擊決勝亮牌達標", isInstantWin: true };
+      }
+
+      let bonus = 0;
+      let reasonTag = "";
+      const addBonus = (val, tag) => {
+        bonus += val;
+        if (val > 0 && tag && (!reasonTag || val >= 5.0)) reasonTag = tag;
+      };
+
+      const k = cand.kind;
+      const tHex = cand.targetHex || null;
+
+      // 1. 【地圖目標格緊急阻勝】
+      if (k === "flip_real" && cand.unitId) {
+        const u = unitById.get(cand.unitId);
+        if (u && u.hex) {
+          const myRevHere = (threat.myRevByHex.get(u.hex) || []).length;
+          const enemyRightHere = (threat.oppRevByHex.get(u.hex) || []).length > 0 || (threat.oppQByHex.get(u.hex) || []).length > 0;
+          if (threat.criticalBlockHexes.has(u.hex) && myRevHere === 0) {
+            addBonus(enemyRightHere ? 15.2 : 13.2, `緊急翻牌卡點 ${helpers.hexLabel(u.hex)} 阻敵亮牌奪勝`);
+          } else if (threat.highThreatHexes.has(u.hex) && myRevHere === 0 && enemyRightHere) {
+            addBonus(8.0, `主動翻牌扼守敵目標格 ${helpers.hexLabel(u.hex)}`);
+          }
+          // 若翻開的是最後 1 支受「全面破霧」保護之縱隊，絕不可自爆！
+          if (threat.fullRevealCritical && threat.lastHiddenFullRevIds.has(u.id)) {
+            bonus -= 11.0;
+          }
+        }
+      }
+
+      if (k === "burn_boats" && cand.edgeKey && threat.threatenedFerryEdges.has(cand.edgeKey)) {
+        addBonus(14.8, "焚船斷渡阻截敵軍跨江奪勝");
+      }
+
+      if (k === "destroy_bridge" && cand.edgeKey && threat.criticalBridgeEdges.has(cand.edgeKey)) {
+        const v = threat.criticalBlockHexes.size > 0 ? 4.8 : 2.2;
+        addBonus(v, "斷橋封路阻延敵軍衝線");
+      }
+
+      if (k === "pillbox" && tHex && threat.highThreatHexes.has(tHex)) {
+        addBonus(1.8, `於關鍵防禦點 ${helpers.hexLabel(tHex)} 築碉死守`);
+      }
+
+      if (k === "engage" || k === "air_strike" || k === "guerrilla_ambush") {
+        if (tHex && threat.criticalBlockHexes.has(tHex)) {
+          addBonus(9.5, `痛擊盤踞 ${helpers.hexLabel(tHex)} 準備奪勝之敵軍`);
+        } else if (tHex && threat.highThreatHexes.has(tHex)) {
+          addBonus(2.8, `打擊逼近勝利格 ${helpers.hexLabel(tHex)} 之敵主力`);
+        }
+        // 追殺已暴露之敵最高統帥／斬首指定目標
+        if (cand.defId && threat.myHuntTargetIds.has(cand.defId)) {
+          addBonus(k === "air_strike" ? 3.2 : 2.8, "集中火力斬首敵方核心統帥目標");
+        }
+        // 若進攻會讓瀕危 VIP／最後隱匿防線自爆，施加重罰
+        if (k === "engage" && cand.attId) {
+          const att = unitById.get(cand.attId);
+          const def = pub.enemyUnitsPublic.find((e) => e.id === cand.defId);
+          if (att) {
+            if (threat.fullRevealCritical && !att.revealed && threat.lastHiddenFullRevIds.has(att.id)) {
+              bonus -= 9.5;
+            }
+            if (threat.vipUnitIds.has(att.id) && def && att.cubes <= Math.max(4, def.cubes - 1)) {
+              bonus -= 9.5;
+            }
+            if (threat.vpCritical && att.cubes <= 3 && def && att.cubes <= def.cubes - 2) {
+              bonus -= 7.0;
+            }
+          }
+        }
+      }
+
+      if ((k === "recon" || k === "air_recon" || k === "infiltrate" || k === "scout") && tHex) {
+        if (threat.criticalBlockHexes.has(tHex)) {
+          addBonus(k === "scout" ? 4.2 : 5.2, `掃雷鎖定侵入 ${helpers.hexLabel(tHex)} 之敵軍問號`);
+        } else if (threat.highThreatHexes.has(tHex)) {
+          addBonus(k === "scout" ? 1.0 : 1.4, `清查逼近要點 ${helpers.hexLabel(tHex)} 之敵疑兵`);
+        }
+      }
+
+      // 2. 【防全面破霧／護統帥要員／防對手積分絕殺】之隱匿與收空白
+      if (k === "hide" && cand.unitId) {
+        const u = unitById.get(cand.unitId);
+        if (u) {
+          // 絕不可在敵人佔點時把自己唯一的明牌卡點守軍蓋牌讓對手立刻贏！
+          if (u.revealed && threat.mustHoldBlockHexes.has(u.hex)) {
+            bonus -= 12.0;
+          } else {
+            if (threat.fullRevealCritical && u.revealed && threat.fullRevColors.has(u.color)) {
+              addBonus(13.5, `緊急蓋牌【${u.name}】阻敵全面破霧絕殺`);
+            } else if (threat.fullRevealHigh && u.revealed && threat.fullRevColors.has(u.color)) {
+              addBonus(4.5, `及時回霧防敵破霧清場`);
+            }
+            if (u.revealed && threat.vipInCriticalDanger.some((v) => v.id === u.id)) {
+              addBonus(13.5, `緊急護送核心【${u.name}】入霧脫險`);
+            }
+            if (threat.vpCritical && u.revealed && threat.fragileExposedIds.has(u.id)) {
+              addBonus(6.5, `殘部【${u.name}】入霧避損阻敵湊分`);
+            }
+          }
+        }
+      }
+
+      if (k === "leader_skill" && cand.skillType) {
+        if (cand.skillType === "all_hide" || cand.skillType === "evasive_hide") {
+          if (threat.fullRevealCritical) addBonus(13.5, "發動特技全線入霧阻敵破霧絕殺");
+          if (threat.vipInCriticalDanger.length > 0) addBonus(13.0, "發動特技緊急掩護統帥要員入霧");
+        }
+      }
+
+      if (k === "recall_blank" && cand.recvUnitId) {
+        const ru = unitById.get(cand.recvUnitId);
+        if (ru && ru.revealed && (ru.blankReserve || 0) === 0) {
+          if (threat.fullRevealCritical && threat.fullRevColors.has(ru.color)) {
+            addBonus(8.5, `急收空白供【${ru.name}】下拍立即入霧防破霧`);
+          }
+          if (threat.vipInCriticalDanger.some((v) => v.id === ru.id)) {
+            addBonus(8.0, `急收空白供核心【${ru.name}】下拍入霧保命`);
+          }
+        }
+      }
+
+      if (k === "split" && cand.unitId) {
+        const su = unitById.get(cand.unitId);
+        if (su && threat.fullRevealCritical && !su.revealed && threat.lastHiddenFullRevIds.has(su.id)) {
+          bonus -= 10.5;
+        }
+      }
+
+      // 3. 【行軍移動：回防阻勝／嚴禁撤離唯一卡點守軍／統帥逃生】
+      if (k === "move" && Array.isArray(cand.movePlans) && cand.movePlans.length > 0) {
+        let bestLandCritRev = false;
+        let bestLandCritHidden = false;
+        let bestCloseCrit = 0;
+        let bestLandHigh = false;
+        let bestCloseHigh = 0;
+        let abandonedHoldHex = false;
+        let savedVip = false;
+        let savedFragile = false;
+        let chasedHuntTarget = false;
+        let critHexLabel = "";
+
+        for (const mp of cand.movePlans) {
+          if (!mp || !mp.tokenId || !Array.isArray(mp.path) || mp.path.length === 0) continue;
+          const dest = mp.path[mp.path.length - 1];
+          const isRevTok = String(mp.tokenId).startsWith("U:");
+          let fromHex = null;
+          let unitObj = null;
+          let hasReal = false;
+          if (isRevTok) {
+            unitObj = unitById.get(String(mp.tokenId).slice(2)) || null;
+            fromHex = unitObj ? unitObj.hex : null;
+            hasReal = Boolean(unitObj);
+          } else {
+            const cObj = counterById.get(mp.tokenId);
+            if (cObj) {
+              fromHex = cObj.hex;
+              hasReal = Boolean(cObj.isReal);
+              if (cObj.isReal && cObj.realUnitId) unitObj = unitById.get(cObj.realUnitId) || null;
+            }
+          }
+          if (!fromHex || !dest || fromHex === dest) continue;
+
+          // 檢查是否擅離唯一卡點守軍位置！
+          if (isRevTok && threat.mustHoldBlockHexes.has(fromHex) && !threat.criticalBlockHexes.has(dest)) {
+            abandonedHoldHex = true;
+          }
+
+          // 檢查是否直抵或逼近 criticalBlockHexes / highThreatHexes
+          for (const ch of threat.criticalBlockHexes) {
+            if (dest === ch && hasReal) {
+              if (isRevTok) bestLandCritRev = true;
+              else bestLandCritHidden = true;
+              critHexLabel = helpers.hexLabel(ch);
+            } else if (hasReal) {
+              const dBefore = helpers.hexDistance(fromHex, ch);
+              const dAfter = helpers.hexDistance(dest, ch);
+              if (dAfter < dBefore) {
+                bestCloseCrit = Math.max(bestCloseCrit, (dBefore - dAfter) / Math.max(1, dBefore));
+                if (!critHexLabel) critHexLabel = helpers.hexLabel(ch);
+              }
+            }
+          }
+          for (const hh of threat.highThreatHexes) {
+            if (dest === hh && hasReal) {
+              bestLandHigh = true;
+              if (!critHexLabel) critHexLabel = helpers.hexLabel(hh);
+            } else if (hasReal) {
+              const dBefore = helpers.hexDistance(fromHex, hh);
+              const dAfter = helpers.hexDistance(dest, hh);
+              if (dAfter < dBefore) bestCloseHigh = Math.max(bestCloseHigh, (dBefore - dAfter) / Math.max(1, dBefore));
+            }
+          }
+
+          // 瀕危統帥／VIP 撤離避險檢查
+          if (unitObj && isRevTok && threat.vipInCriticalDanger.some((v) => v.id === unitObj.id)) {
+            const wasAir = threat.isAirThreatForMe(fromHex);
+            const nowAir = threat.isAirThreatForMe(dest);
+            const nowFog = Boolean(HEXES[dest] && HEXES[dest].fog);
+            const distNow = Math.min(
+              99,
+              ...pub.enemyUnitsPublic.filter((e) => e.revealed && e.hex).map((e) => helpers.hexDistance(dest, e.hex)),
+              ...pub.enemyCountersPublic.map((c) => helpers.hexDistance(dest, c.hex))
+            );
+            const distBefore = Math.min(
+              99,
+              ...pub.enemyUnitsPublic.filter((e) => e.revealed && e.hex).map((e) => helpers.hexDistance(fromHex, e.hex)),
+              ...pub.enemyCountersPublic.map((c) => helpers.hexDistance(fromHex, c.hex))
+            );
+            if ((wasAir && !nowAir) || distNow > distBefore || nowFog) savedVip = true;
+          }
+
+          // 積分危局中殘部脫險檢查
+          if (unitObj && isRevTok && threat.vpCritical && threat.fragileExposedIds.has(unitObj.id)) {
+            const wasAir = threat.isAirThreatForMe(fromHex);
+            const nowAir = threat.isAirThreatForMe(dest);
+            if (wasAir && !nowAir) savedFragile = true;
+          }
+
+          // 追擊已暴露之敵核心目標
+          if (hasReal && threat.myHuntTargetHexes.size > 0) {
+            for (const hh of threat.myHuntTargetHexes) {
+              if (dest === hh || helpers.hexDistance(dest, hh) < helpers.hexDistance(fromHex, hh)) {
+                chasedHuntTarget = true;
+              }
+            }
+          }
+        }
+
+        if (abandonedHoldHex) {
+          bonus -= 14.0;
+        } else {
+          if (bestLandCritRev) addBonus(13.5, `明牌直衝 ${critHexLabel} 卡點阻敵奪勝`);
+          else if (bestLandCritHidden) addBonus(6.5, `搶進 ${critHexLabel} 準備翻牌阻敵奪勝`);
+          else if (bestCloseCrit > 0) addBonus(2.4 + bestCloseCrit * 2.2, `火速馳援堵截 ${critHexLabel} 敵勝威脅`);
+          else if (bestLandHigh) addBonus(2.0, `提前搶佔敵勝目標格 ${critHexLabel} 設防`);
+          else if (bestCloseHigh > 0) addBonus(0.8 + bestCloseHigh * 0.9, "調兵向敵勝利目標線收口堵截");
+        }
+        if (savedVip) addBonus(7.8, "緊急護送暴露統帥要員撤離險境");
+        if (savedFragile) addBonus(4.0, "殘部脫離敵空襲與圍殲圈阻敵湊分");
+        if (chasedHuntTarget) addBonus(1.4, "急行包抄敵已暴露核心目標");
+      }
+
+      return { bonus: clamp(bonus, -15, 18), reasonTag, isInstantWin: false };
     }
 
     // ==================== 純幾何最短路徑與可達格（嚴格無主觀分數） ====================
@@ -1177,6 +1892,8 @@
           candidates.push({
             kind: "hide",
             keepsInit: true,
+            unitId: u.id,
+            targetHex: u.hex,
             onExecTag: u.revealed ? `F:${u.id}` : null,
             label: u.revealed ? `隱匿佈霧:${u.name}` : `本隊補霧:${u.name}`,
             actionName: "1. 隱匿佈霧",
@@ -1207,6 +1924,9 @@
           candidates.push({
             kind: "flip_real",
             keepsInit: true,
+            unitId: u.id,
+            counterId: opt.counter.id,
+            targetHex: opt.counter.hex,
             onExecTag: `H:${u.id}`,
             label: `主動翻真身:${u.name}`,
             actionName: "9. 主動翻牌",
@@ -1237,6 +1957,9 @@
             candidates.push({
               kind: "recall_blank",
               keepsInit: true,
+              recvUnitId: recv.id,
+              counterId: opt.counter.id,
+              targetHex: opt.counter.hex,
               label: `示牌收空白->${recv.name}`,
               actionName: "9. 主動翻牌",
               tacticTag: "示牌回收空白",
@@ -1270,6 +1993,8 @@
           candidates.push({
             kind: tableKind === "air" ? "air_recon" : tableKind === "infiltrate" ? "infiltrate" : "recon",
             reconMod: mod.totalMod,
+            targetHex: tc.hex,
+            counterId: tc.id,
             label: `${tableKind}偵查@${tc.hex}`,
             actionName: actLabel,
             tacticTag: triggersWipe ? "破霧清場掃雷" : kindTag,
@@ -1304,6 +2029,7 @@
         for (const sh of enemyOnScout.slice(0, 3)) {
           candidates.push({
             kind: "scout",
+            targetHex: sh,
             label: `偵察兵貼敵@${sh}`,
             actionName: "7. 佈設偵察兵",
             tacticTag: "貼敵掛情報",
@@ -1335,6 +2061,8 @@
           const hasLeader = tgt.leaders && tgt.leaders.length > 0;
           candidates.push({
             kind: "air_strike",
+            targetHex: tgt.hex,
+            defId: tgt.id,
             label: `空襲:${tgt.name}`,
             actionName: "6. 空軍轟炸",
             tacticTag: isCmd ? "空襲斬首統帥" : "空軍轟炸",
@@ -1359,6 +2087,9 @@
           const hasLeader = Boolean(tgtU && tgtU.leaders && tgtU.leaders.length > 0);
           candidates.push({
             kind: "guerrilla_ambush",
+            targetHex: amb.hex,
+            attId: amb.guerrillaId,
+            defId: amb.targetKind === "unit" ? amb.targetId : null,
             label: `黑游擊伏擊@${amb.hex}`,
             actionName: "7. 游擊伏擊",
             tacticTag: isCmd ? "游擊斬首伏擊" : "黑游擊伏擊",
@@ -1386,6 +2117,10 @@
         const isNeededAir = isGarr && vInfo.myAirHexSet.has(pair.hexId);
         candidates.push({
           kind: "engage",
+          targetHex: pair.hexId,
+          attId: att.id,
+          defId: def.id,
+          isAirbaseAssault: isGarr,
           label: `圍殲:${att.name}對${def.name}`,
           actionName: "5. 圍殲交戰",
           tacticTag: isCmd ? "統帥斬首會戰" : isGarr ? "強攻癱瘓機場" : "三區山地圍殲",
@@ -1408,6 +2143,9 @@
         const u = myLiving.find((x) => x.id === obj.unitId);
         candidates.push({
           kind: "objective",
+          unitId: obj.unitId,
+          targetHex: obj.hex,
+          objType: obj.type,
           label: obj.label,
           actionName: "8. 亮牌宣告",
           tacticTag: "亮牌達標宣告",
@@ -1430,6 +2168,8 @@
           for (const take of splitOpts) {
             candidates.push({
               kind: "split",
+              unitId: u.id,
+              targetHex: u.hex,
               label: `拆分:${u.name}拆${take}塊`,
               actionName: "3. 整編拆分",
               tacticTag: take === 1 ? "拆一塊輕騎擴霧" : "分兵擴增問號",
@@ -1505,6 +2245,9 @@
           if (eng.canDestroyBridge(u.id, bInfo.ek).ok) {
             candidates.push({
               kind: "destroy_bridge",
+              unitId: u.id,
+              targetHex: u.hex,
+              edgeKey: bInfo.ek,
               label: `破壞橋渡:${u.name}@${bInfo.ek}`,
               actionName: "3. 破壞橋渡",
               tacticTag: "斷橋阻敵",
@@ -1549,6 +2292,8 @@
         if (side === "kmt" && eng.canBuildPillbox(u.id).ok) {
           candidates.push({
             kind: "pillbox",
+            unitId: u.id,
+            targetHex: u.hex,
             label: `築碉:${u.name}@${u.hex}`,
             actionName: "3. 構築碉堡",
             tacticTag: "築碉固守",
@@ -1603,6 +2348,9 @@
               candidates.push({
                 kind: "burn_boats",
                 keepsInit: true,
+                unitId: u.id,
+                targetHex: u.hex,
+                edgeKey: ek,
                 label: `焚船斷渡@${ek}`,
                 actionName: "3. 焚船封江",
                 tacticTag: "焦土封江",
@@ -1658,6 +2406,8 @@
             kind: "leader_skill",
             keepsInit: t !== "free_ambush",
             leaderName: item.leaderName,
+            skillType: t,
+            unitId: item.unit ? item.unit.id : null,
             label: `特技:${item.leaderName}【${ld.skillName}】`,
             actionName: "將領特技",
             tacticTag: `${item.leaderName}・${ld.skillName}`,
@@ -1673,8 +2423,9 @@
         }
       }
 
-      // 11. 【2. 行軍移動】
-      this.appendV2MoveCandidates(candidates, eng, pub, side, ctx, rng);
+      // 11. 【2. 行軍移動】（併入對手勝利威脅定向緊急回防與要員脫險機動）
+      const threat = this.assessVictoryThreats(eng, pub, side);
+      this.appendV2MoveCandidates(candidates, eng, pub, side, ctx, rng, threat);
 
       // 12. 主動讓權
       candidates.push({
@@ -1690,10 +2441,19 @@
         },
       });
 
+      // 全線掛載零作弊「主動阻勝與一擊決勝」偏置（涵蓋全部五代大腦與五代參謀！）
+      for (const c of candidates) {
+        const uInfo = this.computeVictoryUrgencyBias(c, eng, pub, side, threat);
+        c.urgencyBonus = uInfo.bonus;
+        c.urgencyReason = uInfo.reasonTag;
+        c.isInstantWin = uInfo.isInstantWin;
+        c.logitBias = (c.logitBias || 0) + uInfo.bonus;
+      }
+
       return candidates;
     }
 
-    appendV2MoveCandidates(candidates, eng, pub, side, ctx, rng) {
+    appendV2MoveCandidates(candidates, eng, pub, side, ctx, rng, threat = null) {
       const DATA = root.INTEL_GAME_DATA;
       const HEXES = DATA.hexes;
       const helpers = root.INTEL_HELPERS;
@@ -1869,6 +2629,8 @@
             kind: "move",
             moveTag: labelTag,
             movePlans: plans,
+            isVictoryDefense: Boolean(extraProps.isVictoryDefense),
+            targetHex: primaryDest || null,
             label: `行軍(${col}/${labelTag}):${plans.length}枚`,
             actionName: "2. 行軍移動",
             tacticTag: labelTag,
@@ -1890,6 +2652,23 @@
         };
 
         if (myObjHexes.length > 0) tryPushMove(3, "朝己目標推進", colCounters, "toward", myObjHexes, { goalProgress: 0.75 });
+        if (threat && threat.criticalBlockHexes && threat.criticalBlockHexes.size > 0) {
+          const critList = [...threat.criticalBlockHexes];
+          const realOnMove = colCounters.filter((c) => c.isReal && !threat.criticalBlockHexes.has(c.hex));
+          if (realOnMove.length > 0) {
+            tryPushMove(4, "緊急回防堵截", realOnMove, "toward", critList, { isVictoryDefense: true });
+          }
+          const nonOnCrit = colCounters.filter((c) => !threat.criticalBlockHexes.has(c.hex));
+          if (nonOnCrit.length > 0) {
+            tryPushMove(4, "全隊馳援堵截", nonOnCrit, "toward", critList, { isVictoryDefense: true });
+          }
+        } else if (threat && threat.highThreatHexes && threat.highThreatHexes.size > 0) {
+          const highList = [...threat.highThreatHexes];
+          const nonOnHigh = colCounters.filter((c) => !threat.highThreatHexes.has(c.hex));
+          if (nonOnHigh.length > 0) {
+            tryPushMove(4, "緊急回防堵截", nonOnHigh, "toward", highList, { isVictoryDefense: true });
+          }
+        }
         if (oppObjHexes.length > 0) tryPushMove(4, "攔截敵目標", colCounters, "toward", oppObjHexes);
         if (oppCommanderHex) tryPushMove(5, "圍獵敵統帥", colCounters, "toward", [oppCommanderHex], { huntCommander: true });
         if (enemyHexes.length > 0) {
@@ -1951,6 +2730,9 @@
             kind: "move",
             moveTag: `明牌${tag}`,
             movePlans: [{ tokenId: `U:${ru.id}`, path }],
+            isVictoryDefense: Boolean(extraProps.isVictoryDefense),
+            isVipEscape: Boolean(extraProps.isVipEscape),
+            targetHex: endH,
             label: `明牌行軍(${ru.name}/${tag})`,
             actionName: "2. 行軍移動",
             tacticTag: `明牌${tag}`,
@@ -1971,11 +2753,21 @@
           });
         };
         if (myObjHexes.length > 0) tryRevMove(3, "朝己目標", "toward", myObjHexes, { goalProgress: 0.85 });
+        if (threat && threat.criticalBlockHexes && threat.criticalBlockHexes.size > 0 && !threat.mustHoldBlockHexes.has(ru.hex)) {
+          tryRevMove(4, "緊急回防卡點", "toward", [...threat.criticalBlockHexes], { isVictoryDefense: true });
+        } else if (threat && threat.highThreatHexes && threat.highThreatHexes.size > 0 && !threat.mustHoldBlockHexes.has(ru.hex)) {
+          tryRevMove(4, "緊急回防堵截", "toward", [...threat.highThreatHexes], { isVictoryDefense: true });
+        }
         if (oppObjHexes.length > 0) tryRevMove(4, "攔截敵目標", "toward", oppObjHexes);
+        if (threat && threat.myHuntTargetHexes && threat.myHuntTargetHexes.size > 0) {
+          tryRevMove(5, "追擊敵核心", "toward", [...threat.myHuntTargetHexes], { huntCommander: true });
+        }
         if (oppCommanderHex) tryRevMove(5, "圍獵敵統帥", "toward", [oppCommanderHex], { huntCommander: true });
         if (enemyHexes.length > 0) {
           tryRevMove(5, "逼近敵軍", "toward", enemyHexes);
-          tryRevMove(7, "脫離避險", "away", []);
+          tryRevMove(7, "脫離避險", "away", [], {
+            isVipEscape: Boolean(threat && threat.vipInCriticalDanger && threat.vipInCriticalDanger.some((v) => v.id === ru.id)),
+          });
         }
         if (airbaseHexes.length > 0) {
           tryRevMove(8, "朝機場", "toward", airbaseHexes, { airbasePureSuppress: side === "red" });
@@ -3958,6 +4750,21 @@
       const HEXES = root.INTEL_GAME_DATA.hexes;
       const helpers = root.INTEL_HELPERS;
 
+      // (0) 最高威脅模擬：敵軍若已踏上我方未以明牌真身卡點封鎖之敵勝利目標格，將立即亮牌衝線！
+      if (abs2.oppGoals.length > 0) {
+        const myRevHexSet = new Set(abs2.myUnits.filter((u) => u.revealed).map((u) => u.hex));
+        for (const gh of abs2.oppGoals) {
+          if (myRevHexSet.has(gh)) continue;
+          const oppOnGoal =
+            abs2.oppRevUnits.some((e) => e.hex === gh) || abs2.oppQByHex.has(gh);
+          if (oppOnGoal) {
+            abs2.oppVP += 8;
+            abs2.initSide = abs2.side;
+            return { abs2, oppReplyName: `敵趁 ${helpers.hexLabel(gh)} 無明牌阻擋亮牌奪勝` };
+          }
+        }
+      }
+
       const exposedMy = abs2.myUnits.filter((u) => u.revealed);
       const myCmd = exposedMy.find((u) => u.isCmd);
       const strikeTarget = myCmd || exposedMy.sort((a, b) => a.cubes - b.cubes)[0] || null;
@@ -4348,6 +5155,7 @@
     enumerateForesightCandidates(eng, pub, side, rng) {
       const { candidates: cands76Raw, prediction: pred3 } = this.enumerateDeepMainCandidates(eng, pub, side, rng, true);
       const abs0 = this.buildPublicAbstractState(eng, pub, side);
+      const threat = this.assessVictoryThreats(eng, pub, side);
       const f0 = this.extractValueFeatures(eng, abs0);
       const brain = this.brains.foresight[side];
       const v0 = brain.valueHead ? brain.valueHead.evaluate(f0.phi).val : 0;
@@ -4373,13 +5181,13 @@
             targetHex,
             unitId,
             recvUnitId,
-            edgeKey: edgeMatch ? edgeMatch[1] : null,
-            skillType: skillMeta ? skillMeta.skillType : null,
-            isAirbaseAssault: Boolean(c.kind === "engage" && c.features && c.features[43] > 0.5),
+            edgeKey: c.edgeKey || (edgeMatch ? edgeMatch[1] : null),
+            skillType: c.skillType || (skillMeta ? skillMeta.skillType : null),
+            isAirbaseAssault: Boolean(c.isAirbaseAssault || (c.kind === "engage" && c.features && c.features[43] > 0.5)),
           };
         })
         .filter((c) => {
-          if (c.keepsInit && this.turnGuard.keepStreak >= 2) return false;
+          if (c.keepsInit && this.turnGuard.keepStreak >= 2 && !(c.urgencyBonus >= 8.0)) return false;
           if (c.kind === "recall_blank") {
             if (this.turnGuard.recalledBlankThisStreak) return false;
             const ru = abs0.myUnits.find((u) => u.id === c.recvUnitId);
@@ -4393,7 +5201,11 @@
             if (!u) return false;
             const hasEnemyRevHere = abs0.oppRevUnits.some((e) => e.hex === u.hex);
             const onGoalOrAir = abs0.myGoals.includes(u.hex) || abs0.activeAirbases.has(u.hex);
-            return hasEnemyRevHere || onGoalOrAir;
+            // 重大修補：己方隱匿真身若駐守於「對手勝利目標格」，必須允許主動翻牌即時卡點阻勝！
+            const onThreatenedOppGoal =
+              threat.criticalBlockHexes.has(u.hex) ||
+              (threat.highThreatHexes.has(u.hex) && (abs0.oppQByHex.has(u.hex) || hasEnemyRevHere));
+            return hasEnemyRevHere || onGoalOrAir || onThreatenedOppGoal;
           }
           if (c.kind === "scout") {
             if (c.keepsInit) {
@@ -4427,13 +5239,22 @@
       const valWarmup = clamp((brain.gamesLearned || 1200) / 40.0, 0, 1);
 
       const scoredAll76 = all76.map((c) => {
+        const uInfo = this.computeVictoryUrgencyBias(c, eng, pub, side, threat);
         const oscRatio =
           c.kind === "move"
-            ? this.computeMoveOscillationRatio(side, c, pub, abs0.myGoals, abs0.activeAirbases)
+            ? this.computeMoveOscillationRatio(side, c, pub, abs0.myGoals, abs0.activeAirbases, abs0.oppGoals)
             : 0;
-        return { ...c, oscRatio, oscPenalty: oscRatio > 0 ? oscRatio * 2.4 : 0 };
+        return {
+          ...c,
+          urgencyBonus: uInfo.bonus,
+          urgencyReason: uInfo.reasonTag,
+          isInstantWin: uInfo.isInstantWin,
+          logitBias: uInfo.bonus,
+          oscRatio,
+          oscPenalty: oscRatio > 0 ? oscRatio * 2.4 : 0,
+        };
       });
-      const nonOscPool = scoredAll76.filter((c) => !(c.kind === "move" && c.oscRatio >= 0.7));
+      const nonOscPool = scoredAll76.filter((c) => !(c.kind === "move" && c.oscRatio >= 0.7 && (c.urgencyBonus || 0) < 3.0));
       const finalAll76 = nonOscPool.length > 0 ? nonOscPool : scoredAll76;
 
       const cands90 = finalAll76.map((c) => {
@@ -4520,7 +5341,7 @@
           if (c.foresight.valDelta1 > bestVal1) bestVal1 = c.foresight.valDelta1;
           if (c.foresight.valLookahead > bestLook) bestLook = c.foresight.valLookahead;
           if (c.foresight.comboUnlocked > bestCombo) bestCombo = c.foresight.comboUnlocked;
-          const sc = brain.mainHead.scoreOne(c.features).logit - (c.oscPenalty || 0);
+          const sc = brain.mainHead.scoreOne(c.features).logit - (c.oscPenalty || 0) + (c.urgencyBonus || 0);
           if (sc > bestTacLogit) bestTacLogit = sc;
         }
 
@@ -4567,6 +5388,19 @@
     scoreBestForesightDeterministic(brain, pillarCands, temp = 0.65) {
       const P = pillarCands.length;
       if (P === 0) return null;
+      for (const pc of pillarCands) {
+        const winC = pc.candidates.find((c) => c && c.isInstantWin);
+        if (winC) {
+          return {
+            bestPillar: pc,
+            bestPillarProb: 1.0,
+            best: winC,
+            bestProb: 1.0,
+            second: null,
+            secondProb: 0,
+          };
+        }
+      }
       const effTemp = Math.max(0.2, temp);
       const invMacroT = 1.0 / effTemp;
       const invInnerT = 1.0 / Math.max(0.18, effTemp * 0.65);
@@ -4585,10 +5419,13 @@
         const logits = new Float64Array(L);
         let bestInIdx = 0;
         let bestInLogit = -Infinity;
+        let bestUrgency = -Infinity;
         let secondInIdx = -1;
         let secondInLogit = -Infinity;
         for (let j = 0; j < L; j++) {
-          const lg = brain.mainHead.scoreOne(list[j].features).logit - (list[j].oscPenalty || 0);
+          const ub = list[j].urgencyBonus || 0;
+          if (ub > bestUrgency) bestUrgency = ub;
+          const lg = brain.mainHead.scoreOne(list[j].features).logit - (list[j].oscPenalty || 0) + ub;
           logits[j] = lg;
           if (lg > bestInLogit) {
             secondInLogit = bestInLogit;
@@ -4601,7 +5438,7 @@
           }
         }
         innerData[i] = { list, logits, bestInIdx, bestInLogit, secondInIdx };
-        const tot = mLogit + bestInLogit;
+        const tot = mLogit + bestInLogit + (bestUrgency > 0 ? bestUrgency * 0.45 : 0);
         pTotalLogits[i] = tot;
         if (tot > bestPTotal) {
           bestPTotal = tot;
@@ -4781,14 +5618,35 @@
       if (b.phase === "breakaway") {
         const pickBreak = (side, unit) => {
           if (!unit || unit.isGarrison) return { attempt: false, spendEv: false };
+          const oppU = side === "red" ? kmtU : redU;
+          const pubSide = eng.getPublicSnapshot(side);
+          const vInfo = parseVictoryInfo(pubSide.victory, side);
+          const isMyVip = isSupremeCommanderUnit(unit) || vInfo.oppEliminateUnitIds.has(unit.id);
+          const isOppVip = Boolean(oppU && (isSupremeCommanderUnit(oppU) || vInfo.myEliminateUnitIds.has(oppU.id)));
+          const oppTargets = eng.getScenarioTargetHexes(side === "red" ? "kmt" : "red");
+          const onOppGoal = Boolean(b.hexId && oppTargets.includes(b.hexId));
+          const vipInDanger = isMyVip && (unit.cubes <= 3 || (oppU && unit.cubes <= oppU.cubes - 3));
+          const mustHoldHere = (onOppGoal || isOppVip) && !vipInDanger;
+
           const cands = [
-            { attempt: false, spendEv: false, features: makeBatFeat(side, 6, 0, false, false, false) },
-            { attempt: true, spendEv: false, features: makeBatFeat(side, 7, 0, false, true, false) },
+            {
+              attempt: false,
+              spendEv: false,
+              logitBias: vipInDanger ? -6.5 : mustHoldHere ? 5.0 : 0,
+              features: makeBatFeat(side, 6, 0, false, false, false),
+            },
+            {
+              attempt: true,
+              spendEv: false,
+              logitBias: vipInDanger ? 6.0 : mustHoldHere ? -5.0 : 0,
+              features: makeBatFeat(side, 7, 0, false, true, false),
+            },
           ];
           if (unit.evasive > 0) {
             cands.push({
               attempt: true,
               spendEv: true,
+              logitBias: vipInDanger ? 8.0 : mustHoldHere ? -5.0 : 0,
               features: makeBatFeat(side, 8, 0, false, true, true),
             });
           }
@@ -4828,7 +5686,8 @@
 
       const living = pub.friendlyUnits.filter((u) => !u.eliminated && !u.completed);
       const oppLiving = pub.enemyUnitsPublic.filter((u) => !u.eliminated && !u.completed);
-      const vInfo = parseVictoryInfo(pub.victory, side);
+      const threat = this.assessVictoryThreats(eng, pub, side);
+      const vInfo = threat.vInfo;
       const evUnit = living.find((u) => u.evasive > 0) || null;
       const myVP = side === "red" ? pub.vp.red : pub.vp.kmt;
       const oppVP = side === "red" ? pub.vp.kmt : pub.vp.red;
@@ -4836,6 +5695,7 @@
       const oppTargets = eng.getScenarioTargetHexes(oppSide);
       const myTargets = eng.getScenarioTargetHexes(side);
       const oppNearGoal =
+        threat.urgencyLevel >= 2 ||
         (vInfo.oppScoreTarget && oppVP >= vInfo.oppScoreTarget - 3) ||
         oppTargets.some(
           (th) =>
@@ -4928,13 +5788,24 @@
           return x;
         };
         const cands = [
-          { spendEv: false, features: mkV(false), exec: () => eng.resolveVforI({ spendEvasive: false }) },
+          {
+            spendEv: false,
+            logitBias: threat.urgencyLevel >= 3 ? -3.2 : 0,
+            features: mkV(false),
+            exec: () => eng.resolveVforI({ spendEvasive: false }),
+          },
         ];
         if (evUnit) {
-          cands.push({ spendEv: true, features: mkV(true), exec: () => eng.resolveVforI({ spendEvasive: true }) });
+          cands.push({
+            spendEv: true,
+            logitBias: threat.urgencyLevel >= 3 ? 4.8 : threat.urgencyLevel === 2 ? 1.8 : 0,
+            features: mkV(true),
+            exec: () => eng.resolveVforI({ spendEvasive: true }),
+          });
         }
         const picked = brain.initHead.select(cands, eng.rng, temp);
         const spendEv = picked.candidate.spendEv;
+        const alertNote = threat.urgencyLevel >= 3 && threat.summaryText ? `🚨 阻勝警覺：${threat.summaryText}。` : "";
         st.lastCommentary = {
           side,
           doctrine: this.getCoreLabel(side),
@@ -4945,9 +5816,10 @@
             ? `雙方擲紅藍單骰進行【爭奪主動權】，${side === "red" ? "紅方" : "藍方"}果斷消耗迴避標記全力搶權！`
             : "雙方擲紅藍單骰進行【爭奪主動權】，平手由原主動權方保留。",
           purposeText:
-            isToM && pred
+            alertNote +
+            (isToM && pred
               ? `${isDeep ? "二階遞迴" : "心智"}預判對手下拍傾向【${pred.topMacroName}（${Math.round(pred.topMacroProb * 100)}%）】，由白箱權重權衡是否耗迴避搶先手。`
-              : "依千二局白箱奪爭權權重評估當前主動權價值。",
+              : "依千二局白箱奪爭權權重評估當前主動權價值。"),
         };
         picked.candidate.exec();
         return { ok: true, action: "vfori" };
@@ -5007,9 +5879,14 @@
         return x;
       };
 
+      const siPassBias = threat.urgencyLevel >= 3 ? -7.0 : threat.urgencyLevel === 2 ? -0.8 : 0;
+      const siRollBias = threat.urgencyLevel >= 3 ? 5.2 : threat.urgencyLevel === 2 ? 0.7 : 0;
+      const siBoostBias = threat.urgencyLevel >= 3 ? 6.8 : threat.urgencyLevel === 2 ? 1.0 : 0;
+
       const cands = [
         {
           mode: "pass",
+          logitBias: siPassBias,
           features: mkS(false, false, false),
           exec: () => {
             const evTgt = living.length > 0 ? living[Math.floor(eng.rng() * living.length)].id : null;
@@ -5018,6 +5895,7 @@
         },
         {
           mode: "roll",
+          logitBias: siRollBias,
           features: mkS(true, false, false),
           exec: () => eng.resolveSI(true, null, { spendEvasive: false }),
         },
@@ -5025,6 +5903,7 @@
       if (evUnit) {
         cands.push({
           mode: "roll_ev",
+          logitBias: siBoostBias,
           features: mkS(true, true, false),
           exec: () => eng.resolveSI(true, null, { spendEvasive: true }),
         });
@@ -5036,6 +5915,7 @@
       if (canLin || canDie6) {
         cands.push({
           mode: canLin ? "lin" : "die6",
+          logitBias: siBoostBias + 0.8,
           features: mkS(true, false, true),
           exec: () => eng.resolveSI(true, null, { useLinBiao: canLin, useDieTo6: !canLin && canDie6 }),
         });
@@ -5060,6 +5940,7 @@
         .map((r) => `${r.name}（${r.contrib >= 0 ? "＋" : "－"}${Math.abs(r.contrib).toFixed(2)}）`)
         .join("、");
 
+      const siAlertNote = threat.urgencyLevel >= 3 && threat.summaryText ? `🚨 阻勝警覺：${threat.summaryText}，絕不輕易讓權！` : "";
       st.lastCommentary = {
         side,
         doctrine: this.getCoreLabel(side),
@@ -5068,6 +5949,7 @@
         actionName: m === "pass" ? "放棄奪權換迴避" : "奪取主動權",
         choiceText,
         purposeText:
+          siAlertNote +
           (reasonStr ? `白箱主因：${reasonStr}。` : "依千二局白箱權重權衡搶權與迴避收益。") +
           (isToM && pred
             ? ` 讀心預判敵下拍傾向【${pred.topMacroName}（${Math.round(pred.topMacroProb * 100)}%）】。`
@@ -5118,92 +6000,117 @@
         abs0 = resEnum.abs0;
         const pillarCands = resEnum.pillarCands || [];
         if (pillarCands.length > 0) {
-          const effTemp = Math.max(0.2, temp);
-          const invMacroT = 1.0 / effTemp;
-          const invInnerT = 1.0 / Math.max(0.18, effTemp * 0.65);
-
-          const P = pillarCands.length;
-          const pTotalLogits = new Float64Array(P);
-          const innerEval = new Array(P);
-          let bestPillarIdx = 0;
-          let bestPTot = -Infinity;
-          let maxPScaled = -Infinity;
-
-          for (let i = 0; i < P; i++) {
-            const pc = pillarCands[i];
-            const mLogit = brain.macroHead ? brain.macroHead.scoreOne(pc.features).logit : 0;
-            const list = pc.candidates;
-            const L = list.length;
-            const logits = new Float64Array(L);
-            let bestInIdx = 0;
-            let bestInLogit = -Infinity;
-            for (let j = 0; j < L; j++) {
-              const lg = brain.mainHead.scoreOne(list[j].features).logit - (list[j].oscPenalty || 0);
-              logits[j] = lg;
-              if (lg > bestInLogit) {
-                bestInLogit = lg;
-                bestInIdx = j;
+          // 若存在立即可一擊決勝之合法行動，直接鎖定絕殺！
+          let instantWinPair = null;
+          for (const pc of pillarCands) {
+            const winC = pc.candidates.find((c) => c && c.isInstantWin);
+            if (winC) {
+              instantWinPair = { pc, c: winC };
+              break;
+            }
+          }
+          if (instantWinPair) {
+            chosenPillar = instantWinPair.pc;
+            chosen = instantWinPair.c;
+            probPct = 100;
+            isCreativeDeviate = false;
+          } else {
+            let maxCandUrg = 0;
+            for (const pc of pillarCands) {
+              for (const c of pc.candidates) {
+                if ((c.urgencyBonus || 0) > maxCandUrg) maxCandUrg = c.urgencyBonus || 0;
               }
             }
-            innerEval[i] = { list, logits, bestInIdx, bestInLogit };
-            const tot = mLogit + bestInLogit;
-            pTotalLogits[i] = tot;
-            if (tot > bestPTot) {
-              bestPTot = tot;
-              bestPillarIdx = i;
-            }
-            const sc = tot * invMacroT;
-            if (sc > maxPScaled) maxPScaled = sc;
-          }
+            const effTemp = maxCandUrg >= 9.0 ? 0.22 : Math.max(0.2, temp);
+            const invMacroT = 1.0 / effTemp;
+            const invInnerT = 1.0 / Math.max(0.16, effTemp * 0.65);
 
-          const pProbs = new Float64Array(P);
-          let sumP = 0;
-          for (let i = 0; i < P; i++) {
-            const e = Math.exp(pTotalLogits[i] * invMacroT - maxPScaled);
-            pProbs[i] = e;
-            sumP += e;
-          }
-          for (let i = 0; i < P; i++) pProbs[i] /= sumP;
+            const P = pillarCands.length;
+            const pTotalLogits = new Float64Array(P);
+            const innerEval = new Array(P);
+            let bestPillarIdx = 0;
+            let bestPTot = -Infinity;
+            let maxPScaled = -Infinity;
 
-          let r1 = eng.rng();
-          let chosenPillarIdx = P - 1;
-          for (let i = 0; i < P; i++) {
-            r1 -= pProbs[i];
-            if (r1 <= 0) {
-              chosenPillarIdx = i;
-              break;
+            for (let i = 0; i < P; i++) {
+              const pc = pillarCands[i];
+              const mLogit = brain.macroHead ? brain.macroHead.scoreOne(pc.features).logit : 0;
+              const list = pc.candidates;
+              const L = list.length;
+              const logits = new Float64Array(L);
+              let bestInIdx = 0;
+              let bestInLogit = -Infinity;
+              let bestUrgency = -Infinity;
+              for (let j = 0; j < L; j++) {
+                const ub = list[j].urgencyBonus || 0;
+                if (ub > bestUrgency) bestUrgency = ub;
+                const lg = brain.mainHead.scoreOne(list[j].features).logit - (list[j].oscPenalty || 0) + ub;
+                logits[j] = lg;
+                if (lg > bestInLogit) {
+                  bestInLogit = lg;
+                  bestInIdx = j;
+                }
+              }
+              innerEval[i] = { list, logits, bestInIdx, bestInLogit };
+              const tot = mLogit + bestInLogit + (bestUrgency > 0 ? bestUrgency * 0.45 : 0);
+              pTotalLogits[i] = tot;
+              if (tot > bestPTot) {
+                bestPTot = tot;
+                bestPillarIdx = i;
+              }
+              const sc = tot * invMacroT;
+              if (sc > maxPScaled) maxPScaled = sc;
             }
-          }
-          chosenPillar = pillarCands[chosenPillarIdx];
-          const inn = innerEval[chosenPillarIdx];
-          const L = inn.list.length;
-          const innerProbs = new Float64Array(L);
-          let sumIn = 0;
-          for (let j = 0; j < L; j++) {
-            const e = Math.exp((inn.logits[j] - inn.bestInLogit) * invInnerT);
-            innerProbs[j] = e;
-            sumIn += e;
-          }
-          for (let j = 0; j < L; j++) innerProbs[j] /= sumIn;
 
-          let r2 = eng.rng();
-          let chosenInnerIdx = L - 1;
-          for (let j = 0; j < L; j++) {
-            r2 -= innerProbs[j];
-            if (r2 <= 0) {
-              chosenInnerIdx = j;
-              break;
+            const pProbs = new Float64Array(P);
+            let sumP = 0;
+            for (let i = 0; i < P; i++) {
+              const e = Math.exp(pTotalLogits[i] * invMacroT - maxPScaled);
+              pProbs[i] = e;
+              sumP += e;
             }
+            for (let i = 0; i < P; i++) pProbs[i] /= sumP;
+
+            let r1 = eng.rng();
+            let chosenPillarIdx = P - 1;
+            for (let i = 0; i < P; i++) {
+              r1 -= pProbs[i];
+              if (r1 <= 0) {
+                chosenPillarIdx = i;
+                break;
+              }
+            }
+            chosenPillar = pillarCands[chosenPillarIdx];
+            const inn = innerEval[chosenPillarIdx];
+            const L = inn.list.length;
+            const innerProbs = new Float64Array(L);
+            let sumIn = 0;
+            for (let j = 0; j < L; j++) {
+              const e = Math.exp((inn.logits[j] - inn.bestInLogit) * invInnerT);
+              innerProbs[j] = e;
+              sumIn += e;
+            }
+            for (let j = 0; j < L; j++) innerProbs[j] /= sumIn;
+
+            let r2 = eng.rng();
+            let chosenInnerIdx = L - 1;
+            for (let j = 0; j < L; j++) {
+              r2 -= innerProbs[j];
+              if (r2 <= 0) {
+                chosenInnerIdx = j;
+                break;
+              }
+            }
+            chosen = inn.list[chosenInnerIdx];
+            probPct = Math.max(1, Math.round(pProbs[chosenPillarIdx] * innerProbs[chosenInnerIdx] * 100));
+            isCreativeDeviate =
+              (chosenPillarIdx !== bestPillarIdx &&
+                pProbs[bestPillarIdx] >= 0.2 &&
+                pProbs[chosenPillarIdx] < pProbs[bestPillarIdx] * 0.45) ||
+              (chosenInnerIdx !== inn.bestInIdx &&
+                innerProbs[inn.bestInIdx] >= 0.2 &&
+                innerProbs[chosenInnerIdx] < innerProbs[inn.bestInIdx] * 0.45);
           }
-          chosen = inn.list[chosenInnerIdx];
-          probPct = Math.max(1, Math.round(pProbs[chosenPillarIdx] * innerProbs[chosenInnerIdx] * 100));
-          isCreativeDeviate =
-            (chosenPillarIdx !== bestPillarIdx &&
-              pProbs[bestPillarIdx] >= 0.2 &&
-              pProbs[chosenPillarIdx] < pProbs[bestPillarIdx] * 0.45) ||
-            (chosenInnerIdx !== inn.bestInIdx &&
-              innerProbs[inn.bestInIdx] >= 0.2 &&
-              innerProbs[chosenInnerIdx] < innerProbs[inn.bestInIdx] * 0.45);
         }
       } else {
         let candidates;
@@ -5304,6 +6211,9 @@
         }
       }
 
+      const urgencyLead =
+        chosen.urgencyReason && (chosen.urgencyBonus || 0) >= 3.0 ? `🚨 阻勝警覺：${chosen.urgencyReason}｜` : "";
+
       st.lastCommentary = {
         side,
         doctrine: this.getCoreLabel(side),
@@ -5311,7 +6221,7 @@
         tacticTag: tag,
         actionName: chosen.actionName || chosen.label,
         choiceText: `${chosen.choiceText || chosen.label}（白箱選中機率 ${probPct}%${isCreativeDeviate ? "・跳脫慣性變招" : ""}）`,
-        purposeText: `${pillarLead}${reasonStr ? `白箱主因：${reasonStr}` : "白箱隱層綜合戰局判斷"}${planTail}${tomStr}`,
+        purposeText: `${urgencyLead}${pillarLead}${reasonStr ? `白箱主因：${reasonStr}` : "白箱隱層綜合戰局判斷"}${planTail}${tomStr}`,
       };
 
       if (chosen.keepsInit) {
@@ -5348,6 +6258,16 @@
     scoreBestDeterministic(head, candidates, temp = 0.65) {
       const K = candidates.length;
       if (K === 0) return null;
+      const winIdx = candidates.findIndex((c) => c && c.isInstantWin);
+      if (winIdx >= 0) {
+        return {
+          bestIdx: winIdx,
+          best: candidates[winIdx],
+          bestProb: 1.0,
+          second: K > 1 ? candidates[winIdx === 0 ? 1 : 0] : null,
+          secondProb: 0,
+        };
+      }
       const logits = new Float64Array(K);
       const invT = 1.0 / Math.max(0.15, temp);
       let bestIdx = 0;
@@ -5356,7 +6276,7 @@
       let secondLogit = -Infinity;
       let maxScaled = -Infinity;
       for (let k = 0; k < K; k++) {
-        const sc = head.scoreOne(candidates[k].features).logit;
+        const sc = head.scoreOne(candidates[k].features).logit + (candidates[k].logitBias || 0);
         logits[k] = sc;
         if (sc > bestLogit) {
           secondLogit = bestLogit;
@@ -5524,7 +6444,8 @@
         if (decider === side) {
           const living = pub.friendlyUnits.filter((u) => !u.eliminated && !u.completed);
           const oppLiving = pub.enemyUnitsPublic.filter((u) => !u.eliminated && !u.completed);
-          const vInfo = parseVictoryInfo(pub.victory, side);
+          const threat = this.assessVictoryThreats(eng, pub, side);
+          const vInfo = threat.vInfo;
           const evUnit = living.find((u) => u.evasive > 0) || null;
           const myVP = side === "red" ? pub.vp.red : pub.vp.kmt;
           const oppVP = side === "red" ? pub.vp.kmt : pub.vp.red;
@@ -5532,6 +6453,7 @@
           const oppTargets = eng.getScenarioTargetHexes(oppSide);
           const myTargets = eng.getScenarioTargetHexes(side);
           const oppNearGoal =
+            threat.urgencyLevel >= 2 ||
             (vInfo.oppScoreTarget && oppVP >= vInfo.oppScoreTarget - 3) ||
             oppTargets.some(
               (th) =>
@@ -5653,6 +6575,7 @@
               cands.push({
                 groupLabel: "純擲爭權",
                 choiceText: "不消耗迴避標記，直接雙方對擲單骰爭奪主動權。",
+                logitBias: threat.urgencyLevel >= 3 ? -3.2 : 0,
                 features: mkV(false),
                 exec: () => eng.resolveVforI({ spendEvasive: false }),
               });
@@ -5660,6 +6583,7 @@
                 cands.push({
                   groupLabel: "耗迴避爭權",
                   choiceText: `消耗【${evUnit.name}】迴避標記（${inFog ? "山霧翻倍 ＋2" : "＋1"}），全力搶下主動權！`,
+                  logitBias: threat.urgencyLevel >= 3 ? 4.8 : threat.urgencyLevel === 2 ? 1.8 : 0,
                   features: mkV(true),
                   exec: () => eng.resolveVforI({ spendEvasive: true }),
                 });
@@ -5709,17 +6633,22 @@
                 return x;
               };
               const fogUnit = living.find((u) => HEXES[u.hex] && HEXES[u.hex].fog) || living[0];
+              const advPassBias = threat.urgencyLevel >= 3 ? -7.0 : threat.urgencyLevel === 2 ? -0.8 : 0;
+              const advRollBias = threat.urgencyLevel >= 3 ? 5.2 : threat.urgencyLevel === 2 ? 0.7 : 0;
+              const advBoostBias = threat.urgencyLevel >= 3 ? 6.8 : threat.urgencyLevel === 2 ? 1.0 : 0;
               cands.push({
                 groupLabel: "放棄奪權領迴避",
                 choiceText: `建議放棄奪權，改領 1 枚迴避標記交給【${fogUnit ? fogUnit.name : "主力"}】${
                   fogUnit && HEXES[fogUnit.hex] && HEXES[fogUnit.hex].fog ? "（停在山霧格，日後翻倍 ＋2！）" : "蓄勢。"
                 }`,
+                logitBias: advPassBias,
                 features: mkS(false, false, false),
                 exec: () => eng.resolveSI(false, fogUnit ? fogUnit.id : null),
               });
               cands.push({
                 groupLabel: "擲骰發動奪權",
                 choiceText: `建議不耗迴避、直接擲兩骰發動【奪取主動權】（失敗計數 ＋${pub.failureCount}，達 9 即搶權）！`,
+                logitBias: advRollBias,
                 features: mkS(true, false, false),
                 exec: () => eng.resolveSI(true, null, { spendEvasive: false }),
               });
@@ -5727,6 +6656,7 @@
                 cands.push({
                   groupLabel: "耗迴避全力奪權",
                   choiceText: `建議消耗【${evUnit.name}】迴避（${inFog ? "山霧翻倍 ＋2" : "＋1"}）全力發動奪權！`,
+                  logitBias: advBoostBias,
                   features: mkS(true, true, false),
                   exec: () => eng.resolveSI(true, null, { spendEvasive: true }),
                 });
@@ -5741,6 +6671,7 @@
                   choiceText: canLin
                     ? "建議立即發動【林彪・神速先鋒】免骰強制奪回主動權！"
                     : `建議發動【${side === "red" ? "朱德" : "吳奇偉"}】特技將奪權一骰改為 6 點全力搶權！`,
+                  logitBias: advBoostBias + 0.8,
                   features: mkS(true, false, true),
                   exec: () => eng.resolveSI(true, null, { useLinBiao: canLin, useDieTo6: !canLin && canDie6 }),
                 });
@@ -5752,6 +6683,9 @@
             const reasons = brain.initHead
               .explainFeatures(best.features, 2, 99, 99)
               .map((r) => `${r.name}（${r.contrib >= 0 ? "＋" : "－"}${Math.abs(r.contrib).toFixed(2)}）`);
+            if (threat.urgencyLevel >= 3 && threat.summaryText) {
+              reasons.unshift(`🚨 阻勝警覺：${threat.summaryText}`);
+            }
             const predTxt =
               isToM && pred
                 ? `${isDeep ? "二階讀心" : "讀心"}預判敵下拍：【${pred.topMacroName}（${Math.round(pred.topMacroProb * 100)}%）】`
@@ -5827,17 +6761,45 @@
             ];
           }
         } else if (b.phase === "breakaway") {
+          const oppU = side === "red" ? kmtU : redU;
+          const vInfo = parseVictoryInfo(pub.victory, side);
+          const isMyVip = Boolean(myUnit && (isSupremeCommanderUnit(myUnit) || vInfo.oppEliminateUnitIds.has(myUnit.id)));
+          const isOppVip = Boolean(oppU && (isSupremeCommanderUnit(oppU) || vInfo.myEliminateUnitIds.has(oppU.id)));
+          const oppTargets = eng.getScenarioTargetHexes(side === "red" ? "kmt" : "red");
+          const onOppGoal = Boolean(b.hexId && oppTargets.includes(b.hexId));
+          const vipInDanger = Boolean(myUnit && isMyVip && (myUnit.cubes <= 3 || (oppU && myUnit.cubes <= oppU.cubes - 3)));
+          const mustHoldHere = (onOppGoal || isOppVip) && !vipInDanger;
+
           cands = [
-            { battleAct: "brk_cont", groupLabel: "繼續交戰不撤退", choiceText: "建議留在戰場繼續下一輪交戰，擴大戰果或拚斬將！", features: makeBatFeat(side, 6, 0, false, false, false) },
+            {
+              battleAct: "brk_cont",
+              groupLabel: "繼續交戰不撤退",
+              choiceText: mustHoldHere
+                ? "此格攸關阻止對手完成勝利條件或斬首敵核，建議死守繼續交戰！"
+                : "建議留在戰場繼續下一輪交戰，擴大戰果或拚斬將！",
+              logitBias: vipInDanger ? -6.5 : mustHoldHere ? 5.0 : 0,
+              features: makeBatFeat(side, 6, 0, false, false, false),
+            },
           ];
           if (!myUnit || !myUnit.isGarrison) {
-            cands.push({ battleAct: "brk_roll", groupLabel: "擲骰嘗試全員脫離", choiceText: "建議擲骰嘗試全員脫離戰場，保存主力有生力量。", features: makeBatFeat(side, 7, 0, false, true, false) });
+            cands.push({
+              battleAct: "brk_roll",
+              groupLabel: "擲骰嘗試全員脫離",
+              choiceText: vipInDanger
+                ? "關鍵統帥或核心縱隊血線危急（陣亡即敗），建議立即擲骰嘗試脫離！"
+                : "建議擲骰嘗試全員脫離戰場，保存主力有生力量。",
+              logitBias: vipInDanger ? 6.0 : mustHoldHere ? -5.0 : 0,
+              features: makeBatFeat(side, 7, 0, false, true, false),
+            });
           }
           if (myUnit && !myUnit.isGarrison && myUnit.evasive > 0) {
             cands.push({
               battleAct: "brk_evade",
               groupLabel: "消耗迴避安全撤離",
-              choiceText: "建議直接消耗 1 枚迴避標記安全脫離戰場，避免名將遭重創！",
+              choiceText: vipInDanger
+                ? "關鍵統帥或核心縱隊血線危急，建議果斷消耗迴避安全脫離保命！"
+                : "建議直接消耗 1 枚迴避標記安全脫離戰場，避免名將遭重創！",
+              logitBias: vipInDanger ? 8.0 : mustHoldHere ? -5.0 : 0,
               features: makeBatFeat(side, 8, 0, false, true, true),
             });
           }
@@ -5951,6 +6913,9 @@
         const reasons = brain.mainHead
           .explainFeatures(best.features, 2, 44, 56)
           .map((r) => `${r.name}（${r.contrib >= 0 ? "＋" : "－"}${Math.abs(r.contrib).toFixed(2)}）`);
+        if (best.urgencyReason && (best.urgencyBonus || 0) >= 3.0) {
+          reasons.unshift(`🚨 阻勝警覺：${best.urgencyReason}`);
+        }
 
         let predTxt = "";
         if (cid !== "base" && pred) {
