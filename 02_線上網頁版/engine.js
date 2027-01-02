@@ -5358,6 +5358,431 @@
       this.state.hotseatCurtain = false;
       this.emit();
     }
+
+    // ==================== 跨機連線房間：零洩密快照投影、遠端同步與權威指令派發 ====================
+
+    /**
+     * 依觀看者身分嚴格過濾引擎狀態後輸出純資料快照：
+     *  - viewerRole === "red" | "kmt"：僅保留該方真實座標與問號真假，敵方隱藏資訊徹底清除！
+     *  - viewerRole === "blind"（雙盲迷霧觀戰）：紅藍雙方所有隱藏真身座標與問號真假徹底清除！
+     *  - viewerRole === "god"（房主核准之上帝解說視角）：保留完整盤面供遠端觀戰切換視角。
+     */
+    serializeStateForViewer(viewerRole = "blind") {
+      const st = this.state;
+      if (!st) return null;
+      const isGod = viewerRole === "god";
+      const isRed = viewerRole === "red";
+      const isKmt = viewerRole === "kmt";
+      const canSeeSide = (side) => isGod || (isRed && side === "red") || (isKmt && side === "kmt");
+
+      const units = (st.units || []).map((u) => {
+        const allowTruth = Boolean(u.revealed || canSeeSide(u.side));
+        return {
+          ...u,
+          leaders: [...(u.leaders || [])],
+          hex: allowTruth ? u.hex : null,
+        };
+      });
+
+      const counters = (st.counters || []).map((c) => {
+        if (canSeeSide(c.side)) {
+          return {
+            id: c.id,
+            side: c.side,
+            color: c.color,
+            hex: c.hex,
+            intel: Boolean(c.intel),
+            isReal: Boolean(c.isReal),
+            realUnitId: c.realUnitId || null,
+          };
+        }
+        return {
+          id: c.id,
+          side: c.side,
+          color: c.color,
+          hex: c.hex,
+          intel: Boolean(c.intel),
+          isReal: false,
+          realUnitId: null,
+        };
+      });
+
+      const sanitizeActionAnim = (a) => {
+        if (!a) return null;
+        const copy = { ...a };
+        if (copy.kind === "leader_skill" && !copy.hexPublic && !canSeeSide(copy.side)) {
+          copy.fromHex = null;
+          copy.toHex = null;
+        }
+        return copy;
+      };
+
+      let battleOut = null;
+      if (st.battle) {
+        const b = st.battle;
+        const oc = b.onlineChoices || { fire: { red: null, kmt: null }, maneuver: { red: null, kmt: null }, breakaway: { red: null, kmt: null } };
+        const phaseKey = b.phase || "fire";
+        const myChoice =
+          (isRed || isKmt) && oc[phaseKey] ? oc[phaseKey][viewerRole] || null : null;
+        battleOut = {
+          ...b,
+          redEchelons: (b.redEchelons || []).map((e) => ({ ...e })),
+          kmtEchelons: (b.kmtEchelons || []).map((e) => ({ ...e })),
+          roundLog: [...(b.roundLog || [])],
+          criticalBreakPen: b.criticalBreakPen ? { ...b.criticalBreakPen } : { red: 0, kmt: 0 },
+          onlineStatus: {
+            fireReady: { red: Boolean(oc.fire && oc.fire.red), kmt: Boolean(oc.fire && oc.fire.kmt) },
+            maneuverReady: { red: Boolean(oc.maneuver && oc.maneuver.red), kmt: Boolean(oc.maneuver && oc.maneuver.kmt) },
+            breakawayReady: { red: Boolean(oc.breakaway && oc.breakaway.red), kmt: Boolean(oc.breakaway && oc.breakaway.kmt) },
+            myChoice: myChoice ? { ...myChoice } : null,
+          },
+          onlineChoices: undefined,
+        };
+      }
+
+      const m = st.markers || {};
+      return {
+        viewerRole,
+        scenarioNum: st.scenarioNum,
+        initiative: st.initiative,
+        failureCount: st.failureCount,
+        actionCount: st.actionCount,
+        zhaxiDone: Boolean(st.zhaxiDone),
+        units,
+        counters,
+        hqLeaders: {
+          red: [...((st.hqLeaders && st.hqLeaders.red) || [])],
+          kmt: [...((st.hqLeaders && st.hqLeaders.kmt) || [])],
+        },
+        leaderUses: { ...(st.leaderUses || {}) },
+        leaderBuffs: st.leaderBuffs
+          ? {
+              reconPlus2: { ...(st.leaderBuffs.reconPlus2 || { red: false, kmt: false }) },
+              enemyReconMinus2: { ...(st.leaderBuffs.enemyReconMinus2 || { red: false, kmt: false }) },
+              dieTo6: { ...(st.leaderBuffs.dieTo6 || { red: false, kmt: false }) },
+              attackPlus2: { ...(st.leaderBuffs.attackPlus2 || { red: false, kmt: false }) },
+              mpBoostUnitId: st.leaderBuffs.mpBoostUnitId || null,
+              linRiverAuto6: Boolean(st.leaderBuffs.linRiverAuto6),
+              enemyMovePenalty: { ...(st.leaderBuffs.enemyMovePenalty || { red: 0, kmt: 0 }) },
+              fortReady: { ...(st.leaderBuffs.fortReady || { red: false, kmt: false }) },
+              shield2Ready: Boolean(st.leaderBuffs.shield2Ready),
+            }
+          : null,
+        scouts: {
+          red: ((st.scouts && st.scouts.red) || []).map((s) => ({ ...s })),
+          kmt: ((st.scouts && st.scouts.kmt) || []).map((s) => ({ ...s })),
+        },
+        scoutCap: st.scoutCap,
+        handoverCount: st.handoverCount || 0,
+        lastErjuRefreshHandover: st.lastErjuRefreshHandover || 0,
+        weather: st.weather ? { ...st.weather } : { airGrounded: false, riverFlood: false },
+        reinforcements: (st.reinforcements || []).map((r) => ({ ...r })),
+        burnBaggageDone: Boolean(st.burnBaggageDone),
+        wujiangBridgeCutDone: Boolean(st.wujiangBridgeCutDone),
+        vp: { ...(st.vp || { red: 0, kmt: 0 }) },
+        vpBreakdown: {
+          red: [...((st.vpBreakdown && st.vpBreakdown.red) || [])],
+          kmt: [...((st.vpBreakdown && st.vpBreakdown.kmt) || [])],
+        },
+        deadLeaders: [...(st.deadLeaders || [])],
+        commanderFallen: { ...(st.commanderFallen || { red: false, kmt: false }) },
+        fullRevealAchieved: { ...(st.fullRevealAchieved || { red: false, kmt: false }) },
+        markers: {
+          boats: [...(m.boats || [])],
+          burnedFerries: [...(m.burnedFerries || [])],
+          pontoonBridges: [...(m.pontoonBridges || [])],
+          militia: [...(m.militia || [])],
+          rvClaimed: [...(m.rvClaimed || [])],
+          cityClaimed: {
+            red: [...((m.cityClaimed && m.cityClaimed.red) || [])],
+            kmt: [...((m.cityClaimed && m.cityClaimed.kmt) || [])],
+          },
+          pillboxes: [...(m.pillboxes || [])],
+          recruitedTowns: [...(m.recruitedTowns || [])],
+          airbaseCaptured: [...(m.airbaseCaptured || [])],
+        },
+        airbaseGarrisons: Object.fromEntries(
+          Object.entries(st.airbaseGarrisons || {}).map(([hx, g]) => [hx, { ...g }])
+        ),
+        pendingInitiative: st.pendingInitiative ? { ...st.pendingInitiative } : null,
+        pendingBlankReturn: st.pendingBlankReturn ? { ...st.pendingBlankReturn } : null,
+        battle: battleOut,
+        lastReconAnim: st.lastReconAnim ? { ...st.lastReconAnim } : null,
+        lastMoveAnim: st.lastMoveAnim
+          ? { ...st.lastMoveAnim, groups: (st.lastMoveAnim.groups || []).map((g) => ({ ...g, path: [...(g.path || [])] })) }
+          : null,
+        lastCombatAnim: st.lastCombatAnim ? { ...st.lastCombatAnim } : null,
+        lastActionAnim: sanitizeActionAnim(st.lastActionAnim),
+        lastInitiativeAnim: st.lastInitiativeAnim ? { ...st.lastInitiativeAnim } : null,
+        lastBattleSummary: st.lastBattleSummary ? JSON.parse(JSON.stringify(st.lastBattleSummary)) : null,
+        lastCommentary: viewerRole === "blind" ? null : st.lastCommentary ? { ...st.lastCommentary } : null,
+        logs: (st.logs || []).slice(0, 120).map((l) => ({ ...l })),
+        ended: Boolean(st.ended),
+        winner: st.winner || null,
+        endReason: st.endReason || "",
+        fullColorWipeCountByColor: { ...(st.fullColorWipeCountByColor || { red: 0, black: 0, blue: 0, white: 0 }) },
+        stats: st.stats ? JSON.parse(JSON.stringify(st.stats)) : null,
+      };
+    }
+
+    /**
+     * 客端玩家或遠端觀戰者套用房主傳來之過濾快照（自動還原 Set 與劇本參照，並保護客端進行中之行軍草稿）
+     */
+    applyRemoteState(snap, localOpts = {}) {
+      if (!snap) return false;
+      const sc = DATA.scenarios.find((s) => s.num === Number(snap.scenarioNum)) || DATA.scenarios[1];
+      const mode = localOpts.mode || "online";
+      const playerSide = localOpts.playerSide || null;
+
+      // 若客端正在本地規劃行軍草稿且房主盤面尚未前進，保留草稿不被心跳包覆蓋
+      const prev = this.state;
+      let keepDraft = null;
+      if (
+        prev &&
+        prev.moveDraft &&
+        mode === "online" &&
+        playerSide &&
+        prev.scenarioNum === snap.scenarioNum &&
+        prev.actionCount === snap.actionCount &&
+        snap.initiative === playerSide &&
+        !snap.battle &&
+        !snap.pendingInitiative &&
+        !snap.pendingBlankReturn &&
+        !snap.ended
+      ) {
+        keepDraft = prev.moveDraft;
+      }
+
+      const mk = snap.markers || {};
+      this.state = {
+        seed: 0,
+        scenarioNum: sc.num,
+        scenario: sc,
+        mode,
+        playerSide,
+        remoteViewerRole: snap.viewerRole || "blind",
+        hotseatViewer: snap.initiative,
+        hotseatCurtain: false,
+        initiative: snap.initiative,
+        failureCount: snap.failureCount || 0,
+        actionCount: snap.actionCount || 0,
+        zhaxiDone: Boolean(snap.zhaxiDone),
+        units: (snap.units || []).map((u) => ({ ...u, leaders: [...(u.leaders || [])] })),
+        counters: (snap.counters || []).map((c) => ({ ...c })),
+        hqLeaders: {
+          red: [...((snap.hqLeaders && snap.hqLeaders.red) || [])],
+          kmt: [...((snap.hqLeaders && snap.hqLeaders.kmt) || [])],
+        },
+        leaderUses: { ...(snap.leaderUses || {}) },
+        leaderBuffs: snap.leaderBuffs || {
+          reconPlus2: { red: false, kmt: false },
+          enemyReconMinus2: { red: false, kmt: false },
+          dieTo6: { red: false, kmt: false },
+          attackPlus2: { red: false, kmt: false },
+          mpBoostUnitId: null,
+          linRiverAuto6: false,
+          enemyMovePenalty: { red: 0, kmt: 0 },
+          fortReady: { red: false, kmt: false },
+          shield2Ready: false,
+        },
+        scouts: {
+          red: ((snap.scouts && snap.scouts.red) || []).map((s) => ({ ...s })),
+          kmt: ((snap.scouts && snap.scouts.kmt) || []).map((s) => ({ ...s })),
+        },
+        scoutCap: snap.scoutCap || 3,
+        handoverCount: snap.handoverCount || 0,
+        lastErjuRefreshHandover: snap.lastErjuRefreshHandover || 0,
+        weather: snap.weather ? { ...snap.weather } : { airGrounded: false, riverFlood: false },
+        reinforcements: (snap.reinforcements || []).map((r) => ({ ...r })),
+        burnBaggageDone: Boolean(snap.burnBaggageDone),
+        wujiangBridgeCutDone: Boolean(snap.wujiangBridgeCutDone),
+        vp: { ...(snap.vp || { red: 0, kmt: 0 }) },
+        vpBreakdown: {
+          red: [...((snap.vpBreakdown && snap.vpBreakdown.red) || [])],
+          kmt: [...((snap.vpBreakdown && snap.vpBreakdown.kmt) || [])],
+        },
+        directives: { red: null, kmt: null },
+        deadLeaders: new Set(snap.deadLeaders || []),
+        commanderFallen: { ...(snap.commanderFallen || { red: false, kmt: false }) },
+        fullRevealAchieved: { ...(snap.fullRevealAchieved || { red: false, kmt: false }) },
+        markers: {
+          boats: new Set(mk.boats || []),
+          burnedFerries: new Set(mk.burnedFerries || []),
+          pontoonBridges: new Set(mk.pontoonBridges || []),
+          militia: new Set(mk.militia || []),
+          rvClaimed: new Set(mk.rvClaimed || []),
+          cityClaimed: {
+            red: new Set((mk.cityClaimed && mk.cityClaimed.red) || []),
+            kmt: new Set((mk.cityClaimed && mk.cityClaimed.kmt) || []),
+          },
+          pillboxes: new Set(mk.pillboxes || []),
+          recruitedTowns: new Set(mk.recruitedTowns || []),
+          airbaseCaptured: new Set(mk.airbaseCaptured || []),
+        },
+        airbaseGarrisons: Object.fromEntries(
+          Object.entries(snap.airbaseGarrisons || {}).map(([hx, g]) => [hx, { ...g }])
+        ),
+        moveDraft: keepDraft,
+        pendingInitiative: snap.pendingInitiative ? { ...snap.pendingInitiative } : null,
+        pendingBlankReturn: snap.pendingBlankReturn ? { ...snap.pendingBlankReturn } : null,
+        battle: snap.battle ? JSON.parse(JSON.stringify(snap.battle)) : null,
+        lastReconAnim: snap.lastReconAnim ? { ...snap.lastReconAnim } : null,
+        lastMoveAnim: snap.lastMoveAnim ? JSON.parse(JSON.stringify(snap.lastMoveAnim)) : null,
+        lastCombatAnim: snap.lastCombatAnim ? { ...snap.lastCombatAnim } : null,
+        lastActionAnim: snap.lastActionAnim ? { ...snap.lastActionAnim } : null,
+        lastInitiativeAnim: snap.lastInitiativeAnim ? { ...snap.lastInitiativeAnim } : null,
+        lastBattleSummary: snap.lastBattleSummary ? JSON.parse(JSON.stringify(snap.lastBattleSummary)) : null,
+        lastCommentary: snap.lastCommentary ? { ...snap.lastCommentary } : null,
+        logs: (snap.logs || []).map((l) => ({ ...l })),
+        ended: Boolean(snap.ended),
+        winner: snap.winner || null,
+        endReason: snap.endReason || "",
+        fullColorWipeCountByColor: { ...(snap.fullColorWipeCountByColor || { red: 0, black: 0, blue: 0, white: 0 }) },
+        stats: snap.stats ? JSON.parse(JSON.stringify(snap.stats)) : {},
+      };
+      this.emit();
+      return true;
+    }
+
+    /**
+     * 跨機雙人對戰之三區山地野戰同步提交（雙方暗置／就緒後由房主權威結算，杜絕搶按或外洩機動意圖）
+     */
+    submitOnlineBattleChoice(side, phase, payload = {}) {
+      const st = this.state;
+      const b = st && st.battle;
+      if (!b || (side !== "red" && side !== "kmt")) return { ok: false, msg: "目前無進行中之山地野戰。" };
+      if (b.phase !== phase) return { ok: false, msg: "野戰階段已切換，請依最新畫面操作。" };
+
+      if (!b.onlineChoices) {
+        b.onlineChoices = {
+          fire: { red: null, kmt: null },
+          maneuver: { red: null, kmt: null },
+          breakaway: { red: null, kmt: null },
+        };
+      }
+      const slot = b.onlineChoices[phase];
+      if (!slot) return { ok: false, msg: "無效之野戰指令階段。" };
+      slot[side] = { ...payload };
+
+      if (phase === "fire" && slot.red && slot.kmt) {
+        const useCloseAssault = Boolean(slot.red.closeAssault);
+        b.onlineChoices.fire = { red: null, kmt: null };
+        return this.resolveBattleFireRound(useCloseAssault);
+      }
+      if (phase === "maneuver" && slot.red && slot.kmt) {
+        const rDel = Number(slot.red.delta) || 0;
+        const kDel = Number(slot.kmt.delta) || 0;
+        const opts = { redCover: Boolean(slot.red.cover), kmtCover: Boolean(slot.kmt.cover) };
+        b.onlineChoices.maneuver = { red: null, kmt: null };
+        return this.resolveBattleManeuver(rDel, kDel, opts);
+      }
+      if (phase === "breakaway" && slot.red && slot.kmt) {
+        const br = slot.red;
+        const bk = slot.kmt;
+        b.onlineChoices.breakaway = { red: null, kmt: null };
+        if (br.attempt && !bk.attempt) return this.resolveBattleBreakaway("red", Boolean(br.spendEvasive));
+        if (!br.attempt && bk.attempt) return this.resolveBattleBreakaway("kmt", Boolean(bk.spendEvasive));
+        if (br.attempt && bk.attempt) {
+          // 雙方同欲脫離：優先處理消耗迴避（保證安全撤出）者，否則由攻方先檢定
+          const firstSide = br.spendEvasive ? "red" : bk.spendEvasive ? "kmt" : b.attackerSide || "red";
+          const firstChoice = firstSide === "red" ? br : bk;
+          return this.resolveBattleBreakaway(firstSide, Boolean(firstChoice.spendEvasive));
+        }
+        return this.resolveBattleBreakaway(null, false);
+      }
+
+      this.emit();
+      return { ok: true, waitingOpponent: true };
+    }
+
+    /**
+     * 房主權威指令驗證與派發（所有客端操作皆由此閘門核對身分與回合權限後始得執行）
+     */
+    executeAuthorizedCommand(senderSide, cmd) {
+      const st = this.state;
+      if (!st || st.ended) return { ok: false, msg: "戰局已結束，無法再執行指令。" };
+      if (!cmd || !cmd.action || (senderSide !== "red" && senderSide !== "kmt")) {
+        return { ok: false, msg: "無效之跨機指令。" };
+      }
+      const a = cmd.action;
+      const args = Array.isArray(cmd.args) ? cmd.args : [];
+
+      // 1. 空白歸隊分配
+      if (a === "resolveBlankReturn") {
+        if (!st.pendingBlankReturn || st.pendingBlankReturn.ownerSide !== senderSide) {
+          return { ok: false, msg: "目前不輪到您方分配歸隊空白。" };
+        }
+        return this.resolveBlankReturn(args[0]);
+      }
+
+      // 2. 奪權／爭權決策
+      if (a === "resolveSI") {
+        if (!st.pendingInitiative || st.pendingInitiative.kind !== "SI" || st.pendingInitiative.deciderSide !== senderSide) {
+          return { ok: false, msg: "目前不輪到您方決定是否奪權。" };
+        }
+        return this.resolveSI(Boolean(args[0]), args[1] || null, args[2] || {});
+      }
+      if (a === "resolveVforI") {
+        const decider =
+          st.pendingInitiative && st.pendingInitiative.kind === "VforI"
+            ? st.pendingInitiative.activeSide === "red"
+              ? "kmt"
+              : "red"
+            : null;
+        if (decider !== senderSide) {
+          return { ok: false, msg: "目前應由非主動方決定是否消耗迴避爭權。" };
+        }
+        return this.resolveVforI(args[0] || {});
+      }
+
+      // 3. 三區山地野戰指令（嚴格綁定 senderSide，絕不採信客端自填陣營）
+      if (a === "setBattleEchelonTarget") {
+        if (!st.battle || st.battle.phase !== "fire") return { ok: false, msg: "目前非齊射瞄準階段。" };
+        const ownList = senderSide === "red" ? st.battle.redEchelons : st.battle.kmtEchelons;
+        if (!ownList.some((e) => e.id === args[0])) return { ok: false, msg: "不可代為指定敵方梯隊射擊目標。" };
+        return this.setBattleEchelonTarget(args[0], args[1]);
+      }
+      if (a === "submitOnlineBattleChoice") {
+        return this.submitOnlineBattleChoice(senderSide, args[0], args[1] || {});
+      }
+
+      // 4. 標準主行動回合（必須為主動權方且無待決彈窗）
+      if (st.initiative !== senderSide || st.battle || st.pendingInitiative || st.pendingBlankReturn) {
+        return { ok: false, msg: "目前主動權不在您方或尚有待決事件。" };
+      }
+
+      const TURN_ACTIONS = {
+        actionHideAndFog: () => this.actionHideAndFog(args[0]),
+        actionFlipOwnCounter: () => this.actionFlipOwnCounter(args[0], args[1] || null),
+        executeRecon: () => this.executeRecon(args[0], args[1] || "ground"),
+        actionDeployScout: () => this.actionDeployScout(args[0], args[1] || null),
+        actionAirStrike: () => this.actionAirStrike(args[0]),
+        actionGuerrillaAmbush: () => this.actionGuerrillaAmbush(args[0], args[1], args[2]),
+        actionEngage: () => this.actionEngage(args[0], args[1]),
+        actionDeclareObjective: () => this.actionDeclareObjective(args[0], args[1]),
+        actionSplitUnit: () => this.actionSplitUnit(args[0], Number(args[1])),
+        actionMergeUnits: () => this.actionMergeUnits(args[0], args[1], Number(args[2]) || 1),
+        actionSpecialReorg: () => this.actionSpecialReorg(args[0], args[1], args[2] || null),
+        actionDestroyBridge: () => this.actionDestroyBridge(args[0], args[1]),
+        actionRepairBridge: () => this.actionRepairBridge(args[0], args[1]),
+        actionBuildPontoon: () => this.actionBuildPontoon(args[0], args[1]),
+        actionBurnPontoon: () => this.actionBurnPontoon(args[0], args[1]),
+        actionBuildPillbox: () => this.actionBuildPillbox(args[0]),
+        actionTownRecruit: () => this.actionTownRecruit(args[0]),
+        actionDeployReinforcement: () => this.actionDeployReinforcement(Number(args[0])),
+        actionBurnBaggageSc09: () => this.actionBurnBaggageSc09(),
+        actionKmtBurnBoatsSc11: () => this.actionKmtBurnBoatsSc11(args[0], args[1]),
+        actionUseLeaderSkill: () => this.actionUseLeaderSkill(args[0], args[1] || {}),
+        executeMovePlan: () => this.executeMovePlan(args[0], args[1], args[2]),
+        handoverInitiative: () => {
+          this.handoverInitiative(args[0] || "主動讓權");
+          return { ok: true };
+        },
+      };
+
+      if (!TURN_ACTIONS[a]) return { ok: false, msg: `不支援之跨機行動：${a}` };
+      return TURN_ACTIONS[a]();
+    }
   }
 
   root.IntelEngine = new IntelEngine();

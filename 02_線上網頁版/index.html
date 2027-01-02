@@ -6,7 +6,7 @@
   <title>赤水情報戰｜1935 川黔滇湘雙面算子情報戰棋</title>
   <link rel="icon" type="image/png" href="assets/icon-192.png?v=1.0" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=1.0" />
-  <link rel="stylesheet" href="styles.css?v=5.5" />
+  <link rel="stylesheet" href="styles.css?v=6.0" />
 </head>
 <body>
   <!-- PRELOAD CURTAIN -->
@@ -34,6 +34,8 @@
       <div id="pillFailure" class="hud-pill pill-fail" title="失敗計數（影響對手奪權擲骰加值）">失敗計數：0</div>
       <div id="pillScore" class="hud-pill pill-score" title="本劇本勝利條件與戰損積分">紅 0 分 ｜ 藍 0 分</div>
     </div>
+
+    <button id="btnRoomPill" class="btn-room-pill hidden" title="跨機房間管理：檢視房號、複製參戰與觀戰連結、切換觀戰視角權限"></button>
 
     <div class="top-actions desktop-only">
       <button id="btnStartTutorial" class="btn-tutorial" title="十步互動實戰教學">🎓 十步教學</button>
@@ -152,9 +154,6 @@
   <!-- FULL-SCREEN HOME CAMPAIGN & MODE LOBBY -->
   <section id="homeLobby" class="home-lobby hidden" aria-label="劇本與模式選擇大廳"></section>
 
-  <!-- HOTSEAT PRIVACY CURTAIN -->
-  <div id="hotseatCurtain" class="hotseat-curtain hidden"></div>
-
   <!-- MODAL OVERLAY CONTAINER -->
   <div id="modalBackdrop" class="modal-backdrop hidden">
     <div id="modalCard" class="modal-card"></div>
@@ -163,11 +162,13 @@
   <!-- INTERACTIVE 10-STEP TUTORIAL COACH -->
   <div id="tutorialCoach" class="tutorial-coach hidden"></div>
 
-  <script src="game_data.js?v=5.5"></script>
-  <script src="engine.js?v=5.5"></script>
-  <script src="whitebox_weights.js?v=5.5"></script>
-  <script src="ai_commander.js?v=5.5"></script>
-  <script src="tutorial.js?v=5.5"></script>
-  <script src="ui.js?v=5.5"></script>
+  <script src="vendor/peerjs.min.js?v=6.0"></script>
+  <script src="game_data.js?v=6.0"></script>
+  <script src="engine.js?v=6.0"></script>
+  <script src="whitebox_weights.js?v=6.0"></script>
+  <script src="ai_commander.js?v=6.0"></script>
+  <script src="online_room.js?v=6.0"></script>
+  <script src="tutorial.js?v=6.0"></script>
+  <script src="ui.js?v=6.0"></script>
 </body>
 </html>

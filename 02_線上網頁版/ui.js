@@ -15,8 +15,34 @@
   const HEXES = DATA.hexes;
   const ENG = window.IntelEngine;
   const AI = window.IntelAI;
+  const NET = window.IntelOnline;
   const TUT = window.IntelTutorial;
   const H = window.INTEL_HELPERS;
+
+  function dispatchPlayerCmd(action, args = []) {
+    const st = ENG && ENG.state;
+    if (st && st.mode === "online" && NET && NET.isGuest()) {
+      return NET.sendCommand(action, args);
+    }
+    if (ENG && typeof ENG[action] === "function") {
+      return ENG[action](...args);
+    }
+    return { ok: false, msg: "找不到對應指令。" };
+  }
+
+  function copyTextToClipboard(text, okMsg = "已複製至剪貼簿！") {
+    if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard
+        .writeText(text)
+        .then(() => showBanner(okMsg, false, 3000))
+        .catch(() => {
+          window.prompt("請手動複製下方文字：", text);
+        });
+    } else {
+      window.prompt("請手動複製下方文字：", text);
+    }
+  }
 
   const COUNTER_STYLES = {
     red: {
@@ -151,8 +177,12 @@
     relocateScoutFrom: null,
     lobbyOpen: true,
     lobbyScenario: 1,
-    lobbyMode: "solitaire_red", // solitaire_red | solitaire_kmt | hotseat | spectator | fast
-    spectatorView: "god", // 'god' | 'red' | 'kmt'
+    lobbyMode: "solitaire_red", // solitaire_red | solitaire_kmt | online_pvp | online_watch | spectator | fast
+    spectatorView: "god", // 'god' | 'red' | 'kmt' | 'blind'
+    onlineHostSide: "red",
+    onlineAllowSpecGod: false,
+    onlineBroadcastSpecGod: true,
+    onlineModalKind: null, // null | 'pvp' | 'watch' | 'manage'
     specCollapsed: false,
     specPlaying: false,
     specTimer: null,
@@ -213,11 +243,12 @@
   // Determine whose fog-of-war perspective is currently rendered on screen!
   function getCurrentViewer(st) {
     if (!st) return "red";
-    if (st.mode === "spectator" || st.mode === "fast") {
-      return UI.spectatorView; // 'god' | 'red' | 'kmt'
+    if (st.mode === "remote_spectator") {
+      if (st.remoteViewerRole !== "god") return "blind";
+      return UI.spectatorView || "god";
     }
-    if (st.mode === "hotseat") {
-      return st.hotseatViewer || st.initiative;
+    if (st.mode === "spectator" || st.mode === "fast") {
+      return UI.spectatorView; // 'god' | 'red' | 'kmt' | 'blind'
     }
     return st.playerSide || "red";
   }
@@ -225,6 +256,7 @@
   function canSeeCounterTruth(st, counter) {
     if (!st || !counter) return false;
     const viewer = getCurrentViewer(st);
+    if (viewer === "blind") return false;
     if (viewer === "god") return true;
     return counter.side === viewer;
   }
@@ -233,14 +265,27 @@
     if (!st || !unit) return false;
     if (unit.revealed) return true;
     const viewer = getCurrentViewer(st);
+    if (viewer === "blind") return false;
     if (viewer === "god") return true;
     return unit.side === viewer;
   }
 
   function isHumanTurn(st) {
     if (!st || st.ended) return false;
-    if (st.mode === "spectator" || st.mode === "fast") return false;
-    if (st.mode === "hotseat") return !st.hotseatCurtain;
+    if (st.mode === "spectator" || st.mode === "fast" || st.mode === "remote_spectator") return false;
+    if (st.mode === "online") {
+      // 房主建房後須待對手連線成功方可開戰
+      if (NET && NET.isHost() && NET.roomKind === "pvp" && !NET.getSummary().guestConnected) return false;
+      if (NET && NET.isGuest() && NET.status !== "connected") return false;
+      if (st.pendingBlankReturn) return st.pendingBlankReturn.ownerSide === st.playerSide;
+      if (st.pendingInitiative) {
+        const p = st.pendingInitiative;
+        const decider = p.kind === "VforI" ? (p.activeSide === "red" ? "kmt" : "red") : p.deciderSide;
+        return decider === st.playerSide;
+      }
+      if (st.battle) return true;
+      return st.initiative === st.playerSide;
+    }
     // solitaire
     if (st.pendingBlankReturn) {
       return st.pendingBlankReturn.ownerSide === st.playerSide;
@@ -509,6 +554,7 @@
   function closeModal() {
     clearBattleAnimTimers();
     UI.battleModalKey = "";
+    UI.onlineModalKind = null;
     const card = $("modalCard");
     if (card) {
       card.className = "modal-card";
@@ -531,9 +577,10 @@
     const modeOptions = [
       { id: "solitaire_red", label: "🔴 扮演紅軍（對電腦）", mobileLabel: "🔴 扮演紅軍" },
       { id: "solitaire_kmt", label: "🔵 扮演國軍（對電腦）", mobileLabel: "🔵 扮演國軍" },
-      { id: "hotseat", label: "👥 雙人同機對決（遮牌）", mobileLabel: "👥 雙人同機" },
-      { id: "spectator", label: "👁 觀戰解說（電腦對決）", mobileLabel: "👁 觀戰電腦對決" },
-      { id: "fast", label: "⚡ 快速模擬（1／30／50／100 局）", mobileLabel: "⚡ 快速模擬（百局）" },
+      { id: "online_pvp", label: "🌐 不同機連線對戰", mobileLabel: "🌐 連線對戰" },
+      { id: "online_watch", label: "📡 不同機遠端觀戰", mobileLabel: "📡 遠端觀戰" },
+      { id: "spectator", label: "👁 本機電腦觀戰", mobileLabel: "👁 本機觀戰" },
+      { id: "fast", label: "⚡ 快速模擬（1／30／50／100 局）", mobileLabel: "⚡ 快速模擬" },
     ];
 
     const scCardsHtml = DATA.scenarios
@@ -615,7 +662,289 @@
         renderHomeLobby();
       };
     }
-    $("lobbyStartBtn").onclick = () => launchMatch(UI.lobbyScenario, UI.lobbyMode, UI.lobbyScenario === 0);
+    $("lobbyStartBtn").onclick = () => {
+      if (UI.lobbyMode === "online_pvp") {
+        openOnlinePvpModal(UI.lobbyScenario);
+      } else if (UI.lobbyMode === "online_watch") {
+        openOnlineWatchModal(UI.lobbyScenario);
+      } else {
+        launchMatch(UI.lobbyScenario, UI.lobbyMode, UI.lobbyScenario === 0);
+      }
+    };
+  }
+
+  // ==================== ONLINE ROOM & REMOTE SPECTATOR MODALS ====================
+
+  function resetUiStateForMatch() {
+    stopAllTimers();
+    UI.actionMode = null;
+    UI.relocateScoutFrom = null;
+    UI.lobbyOpen = false;
+    UI.advisorCacheKey = "";
+    UI.advisorCacheResult = null;
+    UI.rosterColorFilter = null;
+    UI.lastMoveAnimSeq = 0;
+    UI.lastCombatAnimSeq = 0;
+    UI.lastInitAnimSeq = 0;
+    UI.activeTrailKind = null;
+    UI.activeTrailSeq = 0;
+    UI.activeTrailExpireTs = 0;
+    clearTimeout(UI.trailClearTimer);
+    UI.mapMoveFx = null;
+    UI.mapCombatFx = null;
+    UI.battleModalKey = "";
+    UI.battleLastPlayedFireSeq = 0;
+    UI.battleLastPlayedManSeq = 0;
+    UI.battleFinishedSummarySeq = 0;
+    UI.battleClosingSummary = null;
+  }
+
+  function launchHostRoomMatch(scNum, roomKind, hostSide, allowSpecGod) {
+    resetUiStateForMatch();
+    UI.advisorEnabled = false;
+    syncAdvisorToggleButtons();
+    TUT.stop();
+
+    const mode = roomKind === "broadcast" ? "spectator" : "online";
+    const playerSide = roomKind === "broadcast" ? "red" : hostSide;
+    if (roomKind === "broadcast") UI.spectatorView = "god";
+    ENG.loadScenario(scNum, { mode, playerSide });
+    const st = ENG.state;
+    const myFirst = st.units.find((u) => u.side === st.initiative && !u.eliminated);
+    UI.selectedUnitId = myFirst ? myFirst.id : null;
+    UI.selectedHexId = st.scenario.structured.focusHex || (myFirst ? myFirst.hex : "1708");
+    renderHomeLobby();
+    setTimeout(() => focusHex(UI.selectedHexId), 40);
+
+    NET.createRoom({
+      roomKind,
+      hostSide,
+      allowSpectatorGodView: Boolean(allowSpecGod),
+    });
+    openRoomManageModal();
+  }
+
+  function openOnlinePvpModal(scNum = UI.lobbyScenario, prefillCode = "") {
+    const sc = DATA.scenarios.find((s) => s.num === Number(scNum)) || DATA.scenarios[1];
+    const netSum = NET ? NET.getSummary() : null;
+    const statusBox =
+      netSum && netSum.statusText && netSum.role !== "none"
+        ? `<div class="room-status-box${netSum.status === "error" ? " is-error" : netSum.status !== "connected" ? " is-waiting" : ""}">${netSum.statusText}</div>`
+        : "";
+
+    UI.onlineModalKind = "pvp";
+    openModal(`
+      <div class="modal-hdr">
+        <h2>🌐 不同機開房對戰（跨裝置雙人連線）</h2>
+        <button class="btn-outline" id="mClose">關閉</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+        <p style="margin:0;color:var(--muted);font-size:13.5px;">免帳號免伺服器，雙方各持手機或電腦即時對弈！由房主端擔任權威裁判，傳輸資料嚴格過濾敵方問號底牌，真正實現零洩密情報迷霧戰。</p>
+        ${statusBox}
+        <div class="room-section">
+          <h3>🏠 方式一：建立對戰房間（擔任房主）</h3>
+          <div style="font-size:13px;color:var(--ink);">已選劇本：<b>${sc.code} ${sc.title}</b>（${sc.scaleTag}）</div>
+          <div class="room-side-row">
+            <button type="button" class="room-side-btn${UI.onlineHostSide === "red" ? " active-red" : ""}" id="btnPickHostRed">🔴 房主執紅軍</button>
+            <button type="button" class="room-side-btn${UI.onlineHostSide === "kmt" ? " active-kmt" : ""}" id="btnPickHostKmt">🔵 房主執國軍</button>
+          </div>
+          <label class="room-check-row">
+            <input type="checkbox" id="chkAllowSpecGod" ${UI.onlineAllowSpecGod ? "checked" : ""} />
+            <span><b>允許不同機觀戰者開啟上帝視角</b><br/><span style="font-size:12px;color:var(--muted);">未勾選（預設）：遠端觀戰採「雙盲迷霧」，看不到雙方隱藏底牌以防旁觀通風報信。</span></span>
+          </label>
+          <button class="btn-crimson" id="btnCreatePvpRoom" style="padding:11px 16px;font-size:15px;">🌐 建立房間並產生 6 碼房號</button>
+        </div>
+
+        <div class="room-section">
+          <h3>⚔ 方式二：輸入 6 碼房號加入對手房間</h3>
+          <div class="room-input-row">
+            <input id="inpJoinPvpCode" class="room-code-input" type="text" inputmode="numeric" maxlength="6" placeholder="輸入 6 位數字房號" value="${prefillCode}" />
+            <button class="btn-brass" id="btnJoinPvpRoom" style="padding:10px 18px;font-size:15px;">⚔ 加入開戰</button>
+          </div>
+        </div>
+      </div>
+    `);
+    $("mClose").onclick = closeModal;
+    $("btnPickHostRed").onclick = () => {
+      UI.onlineHostSide = "red";
+      openOnlinePvpModal(scNum, $("inpJoinPvpCode") ? $("inpJoinPvpCode").value : prefillCode);
+    };
+    $("btnPickHostKmt").onclick = () => {
+      UI.onlineHostSide = "kmt";
+      openOnlinePvpModal(scNum, $("inpJoinPvpCode") ? $("inpJoinPvpCode").value : prefillCode);
+    };
+    $("chkAllowSpecGod").onchange = (e) => {
+      UI.onlineAllowSpecGod = Boolean(e.target.checked);
+    };
+    $("btnCreatePvpRoom").onclick = () => {
+      launchHostRoomMatch(sc.num, "pvp", UI.onlineHostSide, UI.onlineAllowSpecGod);
+    };
+    $("btnJoinPvpRoom").onclick = () => {
+      const code = ($("inpJoinPvpCode") && $("inpJoinPvpCode").value) || "";
+      UI.advisorEnabled = false;
+      syncAdvisorToggleButtons();
+      TUT.stop();
+      NET.joinRoom({ roomCode: code, joinRole: "play" });
+    };
+  }
+
+  function openOnlineWatchModal(scNum = UI.lobbyScenario, prefillCode = "") {
+    const sc = DATA.scenarios.find((s) => s.num === Number(scNum)) || DATA.scenarios[1];
+    const netSum = NET ? NET.getSummary() : null;
+    const statusBox =
+      netSum && netSum.statusText && netSum.role !== "none"
+        ? `<div class="room-status-box${netSum.status === "error" ? " is-error" : netSum.status !== "connected" ? " is-waiting" : ""}">${netSum.statusText}</div>`
+        : "";
+
+    UI.onlineModalKind = "watch";
+    openModal(`
+      <div class="modal-hdr">
+        <h2>📡 不同機遠端觀戰與電腦對決直播房</h2>
+        <button class="btn-outline" id="mClose">關閉</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+        <p style="margin:0;color:var(--muted);font-size:13.5px;">可用第三台（或多台）手機／電腦輸入 6 碼房號即時同步觀看雙人對戰或電腦對決實況！</p>
+        ${statusBox}
+        <div class="room-section">
+          <h3>👁 方式一：輸入 6 碼房號加入遠端觀戰</h3>
+          <div class="room-input-row">
+            <input id="inpJoinWatchCode" class="room-code-input" type="text" inputmode="numeric" maxlength="6" placeholder="輸入 6 位數字房號" value="${prefillCode}" />
+            <button class="btn-brass" id="btnJoinWatchRoom" style="padding:10px 18px;font-size:15px;">📡 進入觀戰</button>
+          </div>
+        </div>
+
+        <div class="room-section">
+          <h3>📺 方式二：開設「電腦對決遠端直播房」（由您操控節奏，親友跨機同步觀戰）</h3>
+          <div style="font-size:13px;color:var(--ink);">已選劇本：<b>${sc.code} ${sc.title}</b>（${sc.scaleTag}）</div>
+          <label class="room-check-row">
+            <input type="checkbox" id="chkBroadcastSpecGod" ${UI.onlineBroadcastSpecGod ? "checked" : ""} />
+            <span><b>開放遠端觀戰切換「上帝透視／紅霧／藍霧／雙盲」視角</b><br/><span style="font-size:12px;color:var(--muted);">預設開啟，適合多人一起研究五代白箱電腦的心理戰走法。</span></span>
+          </label>
+          <button class="btn-crimson" id="btnCreateBroadcastRoom" style="padding:11px 16px;font-size:15px;">📺 建立電腦對決直播房</button>
+        </div>
+      </div>
+    `);
+    $("mClose").onclick = closeModal;
+    $("chkBroadcastSpecGod").onchange = (e) => {
+      UI.onlineBroadcastSpecGod = Boolean(e.target.checked);
+    };
+    $("btnJoinWatchRoom").onclick = () => {
+      const code = ($("inpJoinWatchCode") && $("inpJoinWatchCode").value) || "";
+      UI.advisorEnabled = false;
+      syncAdvisorToggleButtons();
+      TUT.stop();
+      NET.joinRoom({ roomCode: code, joinRole: "watch" });
+    };
+    $("btnCreateBroadcastRoom").onclick = () => {
+      launchHostRoomMatch(sc.num, "broadcast", "red", UI.onlineBroadcastSpecGod);
+    };
+  }
+
+  function openRoomManageModal() {
+    if (!NET || !NET.isActive()) return;
+    const s = NET.getSummary();
+    const isHost = NET.isHost();
+    const isPvp = s.roomKind === "pvp";
+    const playUrl = NET.buildInviteUrl("play");
+    const watchUrl = NET.buildInviteUrl("watch");
+    const roleLabel =
+      s.role === "host_pvp"
+        ? `房主（執${s.hostSide === "red" ? "🔴 紅軍" : "🔵 國軍"}）`
+        : s.role === "host_broadcast"
+        ? "主播（電腦對決直播房）"
+        : s.role === "guest_pvp"
+        ? `客端參戰（執${s.mySide === "red" ? "🔴 紅軍" : "🔵 國軍"}）`
+        : "遠端觀戰席";
+
+    const stCls = s.status === "error" ? " is-error" : s.status !== "connected" ? " is-waiting" : "";
+    UI.onlineModalKind = "manage";
+    openModal(`
+      <div class="modal-hdr">
+        <h2>🌐 跨機房間管理（${isPvp ? "不同機雙人對戰" : "電腦對決直播房"}）</h2>
+        <button class="btn-outline" id="mClose">回到戰場</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="room-code-box">
+          <div>
+            <div style="font-size:12px;color:var(--muted);">六位數連線房號</div>
+            <div class="room-code-digits">${s.roomCode || "------"}</div>
+          </div>
+          <button class="btn-brass" id="btnCopyRoomCode" style="padding:9px 14px;">📋 複製房號</button>
+        </div>
+
+        <div class="room-status-box${stCls}">
+          <div>${s.statusText || "連線就緒"}</div>
+          <div style="font-size:12px;opacity:0.9;margin-top:4px;">
+            您的身分：<b>${roleLabel}</b> ｜ ${
+              isPvp ? `對手狀態：<b>${s.guestConnected ? "🟢 已連線" : "🟡 等候加入中"}</b> ｜ ` : ""
+            }遠端觀戰：<b>${s.spectatorCount} 人</b> ｜ 觀戰視角：<b>${s.allowSpectatorGodView ? "開放上帝與雙霧切換" : "雙盲迷霧防報牌"}</b>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          ${isPvp && isHost ? `<button class="btn-crimson" id="btnCopyPlayLink" style="flex:1 1 180px;padding:10px 12px;">⚔ 複製「對手參戰」連結</button>` : ""}
+          <button class="btn-blue" id="btnCopyWatchLink" style="flex:1 1 180px;padding:10px 12px;">📡 複製「遠端觀戰」連結</button>
+        </div>
+
+        ${
+          isHost
+            ? `<label class="room-check-row">
+                <input type="checkbox" id="chkLiveAllowSpecGod" ${s.allowSpectatorGodView ? "checked" : ""} />
+                <span><b>即時開放遠端觀戰者上帝與雙霧視角切換</b><br/><span style="font-size:12px;color:var(--muted);">隨時可開關；關閉時所有遠端觀戰者即時切回「雙盲迷霧」，從傳輸層不傳送隱藏底牌。</span></span>
+              </label>`
+            : ""
+        }
+
+        <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-top:4px;">
+          ${!isHost ? `<button class="btn-brass" id="btnRoomReconnect">🔄 重新連線原房間</button>` : `<span style="font-size:12px;color:var(--muted);align-self:center;">💡 房主請保持本分頁開啟，對手斷線重開同房號即可自動續盤。</span>`}
+          <button class="btn-outline" id="btnRoomLeave" style="border-color:#e06358;color:#ffb8b0;">🚪 離開房間</button>
+        </div>
+      </div>
+    `);
+    $("mClose").onclick = closeModal;
+    $("btnCopyRoomCode").onclick = () => copyTextToClipboard(s.roomCode, `已複製房號 ${s.roomCode}！`);
+    if ($("btnCopyPlayLink")) {
+      $("btnCopyPlayLink").onclick = () => copyTextToClipboard(playUrl, "已複製「對手參戰連結」，傳給對手點開即可直接入房！");
+    }
+    $("btnCopyWatchLink").onclick = () => copyTextToClipboard(watchUrl, "已複製「遠端觀戰連結」，傳給親友即可多機同步觀戰！");
+    if ($("chkLiveAllowSpecGod")) {
+      $("chkLiveAllowSpecGod").onchange = (e) => {
+        NET.setAllowSpectatorGodView(Boolean(e.target.checked));
+      };
+    }
+    if ($("btnRoomReconnect")) {
+      $("btnRoomReconnect").onclick = () => NET.reconnectClient();
+    }
+    $("btnRoomLeave").onclick = () => {
+      NET.leaveRoom();
+      closeModal();
+      UI.lobbyOpen = true;
+      renderHomeLobby();
+      renderRoomPill();
+    };
+  }
+
+  function renderRoomPill() {
+    const btn = $("btnRoomPill");
+    if (!btn) return;
+    if (!NET || !NET.isActive()) {
+      btn.classList.add("hidden");
+      return;
+    }
+    const s = NET.getSummary();
+    btn.classList.remove("hidden");
+    btn.classList.remove("room-waiting", "room-error");
+    let dot = "🟢";
+    if (s.status === "error") {
+      dot = "🔴";
+      btn.classList.add("room-error");
+    } else if (s.status !== "connected") {
+      dot = "🟡";
+      btn.classList.add("room-waiting");
+    }
+    const roleTag = s.role === "spectator" ? "觀戰" : s.role === "host_broadcast" ? "直播" : "房號";
+    const specTxt = s.spectatorCount > 0 ? `｜👁${s.spectatorCount}` : "";
+    btn.textContent = `${dot} ${roleTag} ${s.roomCode}${specTxt}`;
   }
 
   function openDocsLibraryModal() {
@@ -666,27 +995,8 @@
   }
 
   function launchMatch(scNum, modeKey, startTutorial = false) {
-    stopAllTimers();
-    UI.actionMode = null;
-    UI.relocateScoutFrom = null;
-    UI.lobbyOpen = false;
-    UI.advisorCacheKey = "";
-    UI.advisorCacheResult = null;
-    UI.rosterColorFilter = null;
-    UI.lastMoveAnimSeq = 0;
-    UI.lastCombatAnimSeq = 0;
-    UI.lastInitAnimSeq = 0;
-    UI.activeTrailKind = null;
-    UI.activeTrailSeq = 0;
-    UI.activeTrailExpireTs = 0;
-    clearTimeout(UI.trailClearTimer);
-    UI.mapMoveFx = null;
-    UI.mapCombatFx = null;
-    UI.battleModalKey = "";
-    UI.battleLastPlayedFireSeq = 0;
-    UI.battleLastPlayedManSeq = 0;
-    UI.battleFinishedSummarySeq = 0;
-    UI.battleClosingSummary = null;
+    if (NET && NET.isActive()) NET.leaveRoom();
+    resetUiStateForMatch();
     closeModal();
 
     let mode = "solitaire";
@@ -694,9 +1004,6 @@
     if (modeKey === "solitaire_kmt") {
       mode = "solitaire";
       playerSide = "kmt";
-    } else if (modeKey === "hotseat") {
-      mode = "hotseat";
-      playerSide = "red";
     } else if (modeKey === "spectator") {
       mode = "spectator";
       playerSide = "red";
@@ -716,6 +1023,7 @@
     UI.selectedUnitId = myFirst ? myFirst.id : null;
     UI.selectedHexId = st.scenario.structured.focusHex || (myFirst ? myFirst.hex : "1708");
     renderHomeLobby();
+    renderRoomPill();
     setTimeout(() => focusHex(UI.selectedHexId), 40);
     if (mode === "fast") {
       // 選擇「快速模擬」後直接開啟 1／30／50／100 局批次快速模擬控制台，絕不空停在靜止地圖！
@@ -3059,7 +3367,7 @@
           return;
         }
       }
-      const r = ENG.actionDeployScout(hexId, UI.relocateScoutFrom);
+      const r = dispatchPlayerCmd("actionDeployScout", [hexId, UI.relocateScoutFrom]);
       if (r.ok) {
         UI.actionMode = null;
         UI.relocateScoutFrom = null;
@@ -3089,7 +3397,7 @@
       if (tgt) {
         UI.actionMode = null;
         hideBanner();
-        ENG.actionAirStrike(tgt.id);
+        dispatchPlayerCmd("actionAirStrike", [tgt.id]);
         renderAll();
         return;
       }
@@ -3144,7 +3452,7 @@
     if (UI.actionMode === "air_strike" && u.side === "red" && u.revealed) {
       UI.actionMode = null;
       hideBanner();
-      ENG.actionAirStrike(u.id);
+      dispatchPlayerCmd("actionAirStrike", [u.id]);
       renderAll();
       return;
     }
@@ -3158,7 +3466,7 @@
   function runReconOnCounter(counterId, tableKind) {
     UI.actionMode = null;
     hideBanner();
-    const r = ENG.executeRecon(counterId, tableKind);
+    const r = dispatchPlayerCmd("executeRecon", [counterId, tableKind]);
     if (!r.ok && r.msg) {
       showBanner(r.msg, true);
     } else if (r.ok) {
@@ -3233,7 +3541,7 @@
 
     const viewer = getCurrentViewer(st);
     const canActNow = isHumanTurn(st) && !st.moveDraft && !st.battle && !st.pendingInitiative && !st.ended;
-    const hqSide = viewer === "god" ? st.initiative : viewer;
+    const hqSide = viewer === "god" || viewer === "blind" ? st.initiative : viewer;
     const hqNames = (st.hqLeaders && st.hqLeaders[hqSide]) || [];
     const activeBuffs = [];
     if (st.weather) {
@@ -3363,7 +3671,8 @@
       ? st.units.filter((u) => u.color === UI.rosterColorFilter)
       : st.units.slice();
 
-    const campOrder = st.mode === "solitaire" && st.playerSide === "kmt" ? ["kmt", "red"] : ["red", "kmt"];
+    const isOwnSideMode = st.mode === "solitaire" || st.mode === "online";
+    const campOrder = isOwnSideMode && st.playerSide === "kmt" ? ["kmt", "red"] : ["red", "kmt"];
     const campsHtml = campOrder
       .map((campSide) => {
         const list = filteredUnits
@@ -3376,8 +3685,8 @@
         if (list.length === 0) return "";
         const living = list.filter((u) => !u.eliminated && !u.completed);
         const totalCubes = living.reduce((acc, u) => acc + (u.cubes || 0), 0);
-        const isMyCamp = st.mode === "solitaire" && st.playerSide === campSide;
-        const isEnemyCamp = st.mode === "solitaire" && st.playerSide !== campSide;
+        const isMyCamp = isOwnSideMode && st.playerSide === campSide;
+        const isEnemyCamp = isOwnSideMode && st.playerSide !== campSide;
         const rolePrefix = isMyCamp ? "我方・" : isEnemyCamp ? "敵方・" : "";
         const title =
           campSide === "red"
@@ -3644,7 +3953,7 @@
     });
     el.querySelectorAll(".btn-quick-assault-airbase").forEach((btn) => {
       btn.onclick = () => {
-        ENG.actionEngage(btn.getAttribute("data-a"), btn.getAttribute("data-d"));
+        dispatchPlayerCmd("actionEngage", [btn.getAttribute("data-a"), btn.getAttribute("data-d")]);
         renderAll();
       };
     });
@@ -3701,12 +4010,37 @@
       return;
     }
 
-    // 2. Spectator or Fast Mode Controls
+    // 2. Remote Spectator Mode Strip
+    if (st.mode === "remote_spectator") {
+      const s = NET ? NET.getSummary() : null;
+      dock.classList.add("dock-strip-mode");
+      dock.innerHTML = `
+        <div class="dock-strip">
+          <span style="color:var(--brass-bright);font-weight:800;">📡 跨機遠端觀戰中（房號 ${s ? s.roomCode : "------"}｜${
+            s && s.allowSpectatorGodView ? "開放三視角切換" : "雙盲迷霧模式"
+          }）</span>
+          <button class="btn-brass" id="btnDockRoomMgr">🌐 房間與分享連結</button>
+          <button class="btn-outline" id="btnDockLeaveRoom">🚪 離開觀戰</button>
+        </div>
+      `;
+      $("btnDockRoomMgr").onclick = () => openRoomManageModal();
+      $("btnDockLeaveRoom").onclick = () => {
+        if (NET) NET.leaveRoom();
+        UI.lobbyOpen = true;
+        renderHomeLobby();
+        renderRoomPill();
+      };
+      return;
+    }
+
+    // 2b. Spectator (Local or Broadcast Host) or Fast Mode Controls
     if (st.mode === "spectator" || st.mode === "fast") {
+      const isBroadcast = NET && NET.role === "host_broadcast";
       dock.classList.add("dock-strip-mode");
       dock.innerHTML = `
         <div class="dock-strip">
           ${st.mode === "fast" ? `<button class="btn-crimson" id="btnSpecBatchLab">⚡ 開啟快速模擬面板（1／30／50／100 局）</button>` : ""}
+          ${isBroadcast ? `<button class="btn-blue" id="btnBroadcastMgr">📡 直播房 ${NET.roomCode}（👁${NET.spectatorConns.size}）</button>` : ""}
           <button class="${UI.specPlaying ? "btn-outline" : "btn-crimson"}" id="btnSpecPlay">${UI.specPlaying ? "⏸ 暫停" : "▶ 自動推演"}</button>
           <button class="btn-brass" id="btnSpecStep">⏭ 單步推演</button>
           <button class="btn-outline" id="btnSpecInstant">⏩ 直達終局</button>
@@ -3714,6 +4048,7 @@
         </div>
       `;
       if ($("btnSpecBatchLab")) $("btnSpecBatchLab").onclick = () => openBalanceLabModal(st.scenarioNum);
+      if ($("btnBroadcastMgr")) $("btnBroadcastMgr").onclick = () => openRoomManageModal();
       $("btnSpecPlay").onclick = () => toggleSpecPlay();
       $("btnSpecStep").onclick = () => stepSpecOnce();
       $("btnSpecInstant").onclick = () => runInstantFinish();
@@ -3781,6 +4116,33 @@
         };
       });
       $("btnCommitMove").onclick = () => {
+        if (st.mode === "online" && NET && NET.isGuest()) {
+          const draft = ENG.state && ENG.state.moveDraft;
+          if (!draft) return;
+          const movePlans = [];
+          for (const g of Object.values(draft.groups || {})) {
+            if (!g.path || g.path.length <= 1) continue;
+            const steps = g.path.slice(1);
+            if (g.kind === "unit") {
+              movePlans.push({ tokenId: `U:${g.unitId}`, path: steps });
+            } else {
+              for (const cid of g.memberIds || []) {
+                movePlans.push({ tokenId: cid, path: [...steps] });
+              }
+            }
+          }
+          if (movePlans.length === 0) {
+            showBanner("尚未移動任何已啟動單位！請先點擊相鄰格移動，或按「取消」。", true);
+            return;
+          }
+          const color = draft.color;
+          const declId = draft.declaredUnitId;
+          ENG.cancelMoveDraft();
+          hideBanner();
+          NET.sendCommand("executeMovePlan", [color, declId, movePlans]);
+          renderAll();
+          return;
+        }
         const r = ENG.commitMoveDraft();
         if (!r.ok && r.msg) showBanner(r.msg, true);
         else {
@@ -3797,9 +4159,37 @@
       return;
     }
 
-    // 4. Waiting for AI turn in solitaire
+    // 4. Waiting for Opponent (Online PvP) or AI (Solitaire)
     if (!isHumanTurn(st)) {
       dock.classList.add("dock-strip-mode");
+      if (st.mode === "online" && NET) {
+        const s = NET.getSummary();
+        let waitMsg = "";
+        if (NET.isHost() && !s.guestConnected) {
+          waitMsg = `⏳ 房號 ${s.roomCode}｜等候對手加入房間即可開戰…`;
+        } else if (NET.isGuest() && s.status !== "connected") {
+          waitMsg = `🔴 與房主連線暫斷（房號 ${s.roomCode}），請點選重新連線`;
+        } else if (st.pendingInitiative) {
+          waitMsg = `⏳ 等候對手（${st.playerSide === "red" ? "藍方" : "紅方"}）決策主動權…`;
+        } else if (st.pendingBlankReturn) {
+          waitMsg = `⏳ 等候對手分配歸隊之空白算子…`;
+        } else {
+          waitMsg = `⏳ 主動權在對手（${st.initiative === "red" ? "🔴 紅方" : "🔵 藍方"}）思考行動中…`;
+        }
+        dock.innerHTML = `
+          <div class="dock-strip">
+            <span style="color:var(--brass-bright);font-weight:800;">${waitMsg}</span>
+            ${NET.isHost() && !s.guestConnected ? `<button class="btn-crimson" id="btnDockCopyPlay">⚔ 複製對手參戰連結</button>` : ""}
+            <button class="btn-brass" id="btnDockOnlineMgr">🌐 房間管理（${s.roomCode}）</button>
+          </div>
+        `;
+        if ($("btnDockCopyPlay")) {
+          $("btnDockCopyPlay").onclick = () =>
+            copyTextToClipboard(NET.buildInviteUrl("play"), "已複製「對手參戰連結」，傳給對手即可入房對戰！");
+        }
+        $("btnDockOnlineMgr").onclick = () => openRoomManageModal();
+        return;
+      }
       dock.innerHTML = `
         <div class="dock-strip">
           <span style="color:var(--brass-bright);font-weight:800;">⏳ 等待${st.initiative === "red" ? "紅方" : "藍方"}電腦總參謀執行行動…</span>
@@ -3837,7 +4227,7 @@
         fn: () => {
           UI.actionMode = null;
           if (selU && ENG.canHideOrReplenish(selU.id)) {
-            const r = ENG.actionHideAndFog(selU.id);
+            const r = dispatchPlayerCmd("actionHideAndFog", [selU.id]);
             if (r.ok) TUT.onActionPerformed("hide");
             renderAll();
           } else {
@@ -3887,7 +4277,7 @@
         fn: () => {
           UI.actionMode = null;
           if (engagePairs.length === 1) {
-            ENG.actionEngage(engagePairs[0].attacker.id, engagePairs[0].defender.id);
+            dispatchPlayerCmd("actionEngage", [engagePairs[0].attacker.id, engagePairs[0].defender.id]);
             renderAll();
           } else {
             openEngagePickerModal(engagePairs);
@@ -3959,7 +4349,7 @@
     $("mClose").onclick = closeModal;
     document.querySelectorAll(".btn-do-hide").forEach((b) => {
       b.onclick = () => {
-        const r = ENG.actionHideAndFog(b.getAttribute("data-uid"));
+        const r = dispatchPlayerCmd("actionHideAndFog", [b.getAttribute("data-uid")]);
         closeModal();
         if (r.ok) TUT.onActionPerformed("hide");
         renderAll();
@@ -4046,21 +4436,21 @@
     $("mClose").onclick = closeModal;
     document.querySelectorAll(".btn-do-flip-real").forEach((b) => {
       b.onclick = () => {
-        const r = ENG.actionFlipOwnCounter(b.getAttribute("data-cid"));
+        const r = dispatchPlayerCmd("actionFlipOwnCounter", [b.getAttribute("data-cid")]);
         closeModal();
         if (!r.ok && r.msg) showBanner(r.msg, true);
-        else showBanner(`🃏 【${r.unit.name}】已於 ${H.hexLabel(r.hex)} 主動翻開真身留駐原格（保留主動權）！`);
+        else if (!r.pendingRemote && r.unit) showBanner(`🃏 【${r.unit.name}】已於 ${H.hexLabel(r.hex)} 主動翻開真身留駐原格（保留主動權）！`);
         renderAll();
       };
     });
     document.querySelectorAll(".btn-do-flip-blank").forEach((b) => {
       b.onclick = () => {
         const uid = b.getAttribute("data-uid") || null;
-        const r = ENG.actionFlipOwnCounter(b.getAttribute("data-cid"), uid);
+        const r = dispatchPlayerCmd("actionFlipOwnCounter", [b.getAttribute("data-cid"), uid]);
         closeModal();
         if (!r.ok && r.msg) showBanner(r.msg, true);
-        else if (r.targetUnit) showBanner(`📥 已公開展示為空白並歸入【${r.targetUnit.name}】本隊儲備（${r.reserveNow}/${r.cap}），保留主動權！`);
-        else showBanner(`📥 已公開展示並撤除該枚額外空白疑兵（保留主動權）！`);
+        else if (!r.pendingRemote && r.targetUnit) showBanner(`📥 已公開展示為空白並歸入【${r.targetUnit.name}】本隊儲備（${r.reserveNow}/${r.cap}），保留主動權！`);
+        else if (!r.pendingRemote) showBanner(`📥 已公開展示並撤除該枚額外空白疑兵（保留主動權）！`);
         renderAll();
       };
     });
@@ -4498,28 +4888,28 @@
     $("mClose").onclick = closeModal;
     if ($("btnReorgZhaxi")) {
       $("btnReorgZhaxi").onclick = () => {
-        ENG.actionSpecialReorg(zhaxiU.id, "zhaxi");
+        dispatchPlayerCmd("actionSpecialReorg", [zhaxiU.id, "zhaxi"]);
         closeModal();
         renderAll();
       };
     }
     if ($("btnBurnBaggage09")) {
       $("btnBurnBaggage09").onclick = () => {
-        ENG.actionBurnBaggageSc09();
+        dispatchPlayerCmd("actionBurnBaggageSc09", []);
         closeModal();
         renderAll();
       };
     }
     document.querySelectorAll(".btn-kmt-burn-boat").forEach((b) => {
       b.onclick = () => {
-        ENG.actionKmtBurnBoatsSc11(b.getAttribute("data-uid"), b.getAttribute("data-ek"));
+        dispatchPlayerCmd("actionKmtBurnBoatsSc11", [b.getAttribute("data-uid"), b.getAttribute("data-ek")]);
         closeModal();
         renderAll();
       };
     });
     document.querySelectorAll(".btn-do-reinf").forEach((b) => {
       b.onclick = () => {
-        const r = ENG.actionDeployReinforcement(Number(b.getAttribute("data-idx")));
+        const r = dispatchPlayerCmd("actionDeployReinforcement", [Number(b.getAttribute("data-idx"))]);
         closeModal();
         if (!r.ok && r.msg) showBanner(r.msg, true);
         renderAll();
@@ -4527,7 +4917,7 @@
     });
     document.querySelectorAll(".btn-destroy-bridge").forEach((b) => {
       b.onclick = () => {
-        const r = ENG.actionDestroyBridge(b.getAttribute("data-uid"), b.getAttribute("data-ek"));
+        const r = dispatchPlayerCmd("actionDestroyBridge", [b.getAttribute("data-uid"), b.getAttribute("data-ek")]);
         closeModal();
         if (!r.ok && r.msg) showBanner(r.msg, true);
         renderAll();
@@ -4535,7 +4925,7 @@
     });
     document.querySelectorAll(".btn-repair-bridge").forEach((b) => {
       b.onclick = () => {
-        const r = ENG.actionRepairBridge(b.getAttribute("data-uid"), b.getAttribute("data-ek"));
+        const r = dispatchPlayerCmd("actionRepairBridge", [b.getAttribute("data-uid"), b.getAttribute("data-ek")]);
         closeModal();
         if (!r.ok && r.msg) showBanner(r.msg, true);
         renderAll();
@@ -4543,7 +4933,7 @@
     });
     document.querySelectorAll(".btn-build-pontoon").forEach((b) => {
       b.onclick = () => {
-        const r = ENG.actionBuildPontoon(b.getAttribute("data-uid"), b.getAttribute("data-ek"));
+        const r = dispatchPlayerCmd("actionBuildPontoon", [b.getAttribute("data-uid"), b.getAttribute("data-ek")]);
         closeModal();
         if (!r.ok && r.msg) showBanner(r.msg, true);
         renderAll();
@@ -4551,7 +4941,7 @@
     });
     document.querySelectorAll(".btn-burn-pontoon").forEach((b) => {
       b.onclick = () => {
-        const r = ENG.actionBurnPontoon(b.getAttribute("data-uid"), b.getAttribute("data-ek"));
+        const r = dispatchPlayerCmd("actionBurnPontoon", [b.getAttribute("data-uid"), b.getAttribute("data-ek")]);
         closeModal();
         if (!r.ok && r.msg) showBanner(r.msg, true);
         renderAll();
@@ -4559,7 +4949,7 @@
     });
     document.querySelectorAll(".btn-build-pillbox").forEach((b) => {
       b.onclick = () => {
-        const r = ENG.actionBuildPillbox(b.getAttribute("data-uid"));
+        const r = dispatchPlayerCmd("actionBuildPillbox", [b.getAttribute("data-uid")]);
         closeModal();
         if (!r.ok && r.msg) showBanner(r.msg, true);
         renderAll();
@@ -4567,7 +4957,7 @@
     });
     document.querySelectorAll(".btn-town-recruit").forEach((b) => {
       b.onclick = () => {
-        const r = ENG.actionTownRecruit(b.getAttribute("data-uid"));
+        const r = dispatchPlayerCmd("actionTownRecruit", [b.getAttribute("data-uid")]);
         closeModal();
         if (!r.ok && r.msg) showBanner(r.msg, true);
         renderAll();
@@ -4575,14 +4965,14 @@
     });
     document.querySelectorAll(".btn-do-boat").forEach((b) => {
       b.onclick = () => {
-        ENG.actionSpecialReorg(b.getAttribute("data-uid"), "boats", b.getAttribute("data-ek"));
+        dispatchPlayerCmd("actionSpecialReorg", [b.getAttribute("data-uid"), "boats", b.getAttribute("data-ek")]);
         closeModal();
         renderAll();
       };
     });
     document.querySelectorAll(".btn-chen-boat").forEach((b) => {
       b.onclick = () => {
-        const r = ENG.actionUseLeaderSkill("陳賡", { edgeKey: b.getAttribute("data-ek") });
+        const r = dispatchPlayerCmd("actionUseLeaderSkill", ["陳賡", { edgeKey: b.getAttribute("data-ek") }]);
         closeModal();
         if (!r.ok && r.msg) showBanner(r.msg, true);
         renderAll();
@@ -4590,7 +4980,7 @@
     });
     document.querySelectorAll(".btn-do-split").forEach((b) => {
       b.onclick = () => {
-        const r = ENG.actionSplitUnit(b.getAttribute("data-uid"), Number(b.getAttribute("data-amt")));
+        const r = dispatchPlayerCmd("actionSplitUnit", [b.getAttribute("data-uid"), Number(b.getAttribute("data-amt"))]);
         closeModal();
         if (!r.ok && r.msg) showBanner(r.msg, true);
         renderAll();
@@ -4598,7 +4988,7 @@
     });
     document.querySelectorAll(".btn-do-merge").forEach((b) => {
       b.onclick = () => {
-        const r = ENG.actionMergeUnits(b.getAttribute("data-a"), b.getAttribute("data-b"), 1);
+        const r = dispatchPlayerCmd("actionMergeUnits", [b.getAttribute("data-a"), b.getAttribute("data-b"), 1]);
         closeModal();
         if (!r.ok && r.msg) showBanner(r.msg, true);
         renderAll();
@@ -4651,7 +5041,7 @@
     document.querySelectorAll(".btn-pick-eng").forEach((b) => {
       b.onclick = () => {
         closeModal();
-        ENG.actionEngage(b.getAttribute("data-a"), b.getAttribute("data-d"));
+        dispatchPlayerCmd("actionEngage", [b.getAttribute("data-a"), b.getAttribute("data-d")]);
         renderAll();
       };
     });
@@ -4720,7 +5110,7 @@
       b.onclick = () => {
         const a = ambushTargets[Number(b.getAttribute("data-idx"))];
         closeModal();
-        if (a) ENG.actionGuerrillaAmbush(a.guerrillaId, a.targetKind, a.targetId);
+        if (a) dispatchPlayerCmd("actionGuerrillaAmbush", [a.guerrillaId, a.targetKind, a.targetId]);
         renderAll();
       };
     });
@@ -4765,7 +5155,7 @@
     $("mClose").onclick = closeModal;
     document.querySelectorAll(".btn-do-obj").forEach((b) => {
       b.onclick = () => {
-        const r = ENG.actionDeclareObjective(b.getAttribute("data-uid"), b.getAttribute("data-type"));
+        const r = dispatchPlayerCmd("actionDeclareObjective", [b.getAttribute("data-uid"), b.getAttribute("data-type")]);
         closeModal();
         if (r.ok) TUT.onActionPerformed("objective");
         renderAll();
@@ -4777,27 +5167,7 @@
 
   function syncBlockingModals(st) {
     if (!st || UI.lobbyOpen) return;
-
-    // Hotseat privacy curtain
-    const curEl = $("hotseatCurtain");
-    if (st.mode === "hotseat" && st.hotseatCurtain && !st.ended) {
-      curEl.classList.remove("hidden");
-      const nextZh = st.hotseatViewer === "red" ? "紅方指揮官" : "藍方指揮官";
-      curEl.innerHTML = `
-        <div class="curtain-card">
-          <h2>🔒 換手保密遮幕</h2>
-          <p>主動權已移交給 <strong>${nextZh}</strong>。<br/>請確認前一位玩家已移開視線，再點擊下方按鈕揭開我方問號透視標記！</p>
-          <button class="btn-brass" id="btnUnlockCurtain" style="padding:12px 26px;font-size:16px;">✔ 我是${nextZh}，接手指揮</button>
-        </div>
-      `;
-      $("btnUnlockCurtain").onclick = () => {
-        ENG.dismissHotseatCurtain();
-        renderAll();
-      };
-      return;
-    } else {
-      curEl.classList.add("hidden");
-    }
+    if (UI.onlineModalKind) return;
 
     // Capture newly finished battle summary so closing fatal fire animation ALWAYS plays inside Battle Modal!
     if (
@@ -4816,8 +5186,8 @@
       return;
     }
 
-    // Active Battle Modal (opens automatically in Solitaire, Hotseat, AND Spectator modes!)
-    if (st.battle && st.mode !== "fast" && (isHumanTurn(st) || st.mode === "spectator")) {
+    // Active Battle Modal (opens automatically in Solitaire, Online PvP, Local Spectator, AND Remote Spectator modes!)
+    if (st.battle && st.mode !== "fast" && (isHumanTurn(st) || st.mode === "spectator" || st.mode === "remote_spectator")) {
       renderBattleModal(st, null);
       return;
     }
@@ -4861,19 +5231,8 @@
   }
 
   function getHumanAdvisorSide(st) {
-    if (!st || st.ended || st.mode === "spectator" || st.mode === "fast") return null;
-    if (st.mode === "hotseat") {
-      if (st.hotseatCurtain) return null;
-      if (st.pendingBlankReturn) return st.pendingBlankReturn.ownerSide;
-      if (st.pendingInitiative) {
-        return st.pendingInitiative.kind === "VforI"
-          ? st.pendingInitiative.activeSide === "red"
-            ? "kmt"
-            : "red"
-          : st.pendingInitiative.deciderSide;
-      }
-      if (st.battle) return st.battle.phase === "fire" ? "red" : st.hotseatViewer || st.initiative;
-      return st.initiative;
+    if (!st || st.ended || st.mode === "spectator" || st.mode === "fast" || st.mode === "online" || st.mode === "remote_spectator") {
+      return null;
     }
     return st.playerSide || "red";
   }
@@ -5120,11 +5479,16 @@
     document.querySelectorAll(".btn-pick-blank-ret").forEach((b) => {
       b.onclick = () => {
         closeModal();
-        ENG.resolveBlankReturn(b.getAttribute("data-uid"));
+        dispatchPlayerCmd("resolveBlankReturn", [b.getAttribute("data-uid")]);
         renderAll();
       };
     });
-    mountModalAdvisor(st, p.ownerSide, { closeModalFirst: true });
+    if (st.mode === "solitaire") {
+      mountModalAdvisor(st, p.ownerSide, { closeModalFirst: true });
+    } else {
+      const w = $("modalAdvisorWrap");
+      if (w) w.style.display = "none";
+    }
   }
 
   function renderBattleModal(st, summaryOverride = null) {
@@ -5160,6 +5524,23 @@
     const fireAnim = b.lastFireAnim || null;
     const manAnim = !isFinished && b.lastManeuverAnim ? b.lastManeuverAnim : null;
     const isSpec = st.mode === "spectator";
+    const isRemoteSpec = st.mode === "remote_spectator";
+    const isOnlinePvp = st.mode === "online";
+    const myHumanSide = st.playerSide || "red";
+    const oppHumanSide = myHumanSide === "red" ? "kmt" : "red";
+
+    // Extract live online readiness status (works identically on Host via onlineChoices & Guest via onlineStatus!)
+    const getOnlinePhaseReady = (ph, sideKey) => {
+      if (b.onlineChoices && b.onlineChoices[ph]) return Boolean(b.onlineChoices[ph][sideKey]);
+      if (b.onlineStatus) {
+        const key = ph === "fire" ? "fireReady" : ph === "maneuver" ? "maneuverReady" : "breakawayReady";
+        return Boolean(b.onlineStatus[key] && b.onlineStatus[key][sideKey]);
+      }
+      return false;
+    };
+    const myOnlineReady = isOnlinePvp && !isFinished ? getOnlinePhaseReady(b.phase, myHumanSide) : false;
+    const oppOnlineReady = isOnlinePvp && !isFinished ? getOnlinePhaseReady(b.phase, oppHumanSide) : false;
+
     const modalKey = [
       isFinished ? "FIN" : "LIVE",
       b.battleId || 0,
@@ -5169,7 +5550,7 @@
       manAnim ? manAnim.seq : 0,
       b.redEchelons.map((e) => `${e.id}:${e.cubes}:${e.zone}:${e.targetId || ""}`).join(","),
       b.kmtEchelons.map((e) => `${e.id}:${e.cubes}:${e.zone}:${e.targetId || ""}`).join(","),
-      isSpec ? (UI.specPlaying ? "sp1" : "sp0") : "hum",
+      isSpec ? (UI.specPlaying ? "sp1" : "sp0") : isRemoteSpec ? "rspec" : isOnlinePvp ? `ol:${myOnlineReady ? 1 : 0}:${oppOnlineReady ? 1 : 0}` : "hum",
       UI.advisorEnabled ? "adv1" : "adv0",
     ].join("|");
 
@@ -5186,8 +5567,7 @@
     const redCritPen = (b.criticalBreakPen && b.criticalBreakPen.red) || 0;
     const kmtCritPen = (b.criticalBreakPen && b.criticalBreakPen.kmt) || 0;
 
-    const myHumanSide = st.mode === "hotseat" ? st.initiative : st.playerSide;
-    const canRetargetEnemy = !isFinished && !isSpec && b.phase === "fire";
+    const canRetargetEnemy = !isFinished && !isSpec && !isRemoteSpec && b.phase === "fire" && !myOnlineReady;
     const enemySideForHuman = myHumanSide === "red" ? "kmt" : "red";
     const myEchsForHuman = myHumanSide === "red" ? b.redEchelons : b.kmtEchelons;
     const focusedEnemyIds = new Set(myEchsForHuman.filter((e) => e.cubes > 0 && e.targetId).map((e) => e.targetId));
@@ -5315,7 +5695,15 @@
       ? `🧭 第 ${b.round} 輪・機動調位`
       : `💨 第 ${b.round} 輪・脫離檢定`;
 
-    // Controls section (Finished Replay vs Spectator vs Human)
+    // Controls section (Finished Replay vs Remote Spectator vs Local Spectator vs Online PvP vs Human Solitaire)
+    const onlineBannerHtml = isOnlinePvp
+      ? myOnlineReady
+        ? `<div class="battle-online-banner both-wait">✅ 您方（${myHumanSide === "red" ? "紅軍" : "國軍"}）已提交本階段指令，等候對手確認中…</div>`
+        : oppOnlineReady
+        ? `<div class="battle-online-banner">⚡ 對手（${oppHumanSide === "red" ? "紅軍" : "國軍"}）已就緒！請立即點選您方本階段指令。</div>`
+        : `<div class="battle-online-banner">🌐 跨機同步野戰：雙方各自提交本階段指令後由房主即時同步結算！</div>`
+      : "";
+
     let ctrlHtml = "";
     if (isFinished) {
       ctrlHtml = `
@@ -5328,6 +5716,11 @@
         }</button>
         ${fireAnim && fireAnim.events && fireAnim.events.length ? `<button class="btn-outline" id="btnBattleReplayAnim" style="padding:11px 16px;">🎬 重播致命一輪攻擊動畫</button>` : ""}
       `;
+    } else if (isRemoteSpec) {
+      ctrlHtml = `
+        <span style="color:var(--brass-bright);font-weight:800;font-size:13.5px;">📡 跨機遠端實況觀戰中（${phaseLabel}・同步接收最新交火動畫）</span>
+        ${fireAnim && fireAnim.events && fireAnim.events.length ? `<button class="btn-outline" id="btnBattleReplayAnim" style="padding:9px 14px;">🎬 重播上輪攻擊動畫</button>` : ""}
+      `;
     } else if (isSpec) {
       ctrlHtml = `
         <span style="color:var(--brass-bright);font-weight:800;font-size:13.5px;">👁 觀戰電腦野戰推演中（${phaseLabel}）</span>
@@ -5335,26 +5728,34 @@
         <button class="btn-outline" id="btnSpecBattleToggle" style="padding:9px 16px;">${UI.specPlaying ? "⏸ 暫停自動推演" : "▶ 繼續自動推演"}</button>
         ${fireAnim && fireAnim.events && fireAnim.events.length ? `<button class="btn-outline" id="btnBattleReplayAnim" style="padding:9px 14px;">🎬 重播上輪攻擊動畫</button>` : ""}
       `;
-    } else if (b.phase === "fire") {
-      const canCloseAssault = ENG.canRedCloseAssault(b);
+    } else if (isOnlinePvp && myOnlineReady) {
       ctrlHtml = `
-        <button class="btn-crimson" id="btnBattleFire" style="padding:12px 20px;font-size:15px;">🔥 執行第 ${b.round} 輪梯隊齊射交火</button>
+        ${onlineBannerHtml}
+        ${fireAnim && fireAnim.events && fireAnim.events.length ? `<button class="btn-outline" id="btnBattleReplayAnim" style="padding:9px 14px;">🎬 重播上輪攻擊動畫</button>` : ""}
+      `;
+    } else if (b.phase === "fire") {
+      const canCloseAssault = ENG.canRedCloseAssault(b) && (!isOnlinePvp || myHumanSide === "red");
+      ctrlHtml = `
+        ${onlineBannerHtml}
+        <button class="btn-crimson" id="btnBattleFire" style="padding:12px 20px;font-size:15px;">🔥 ${isOnlinePvp ? `就緒：執行第 ${b.round} 輪齊射` : `執行第 ${b.round} 輪梯隊齊射交火`}</button>
         ${
           canCloseAssault
-            ? `<button class="btn-brass" id="btnBattleFireAssault" style="padding:12px 18px;font-size:15px;">💣 齊射 ＋ 紅軍近戰穿插手榴彈突擊（無視掩護！）</button>`
+            ? `<button class="btn-brass" id="btnBattleFireAssault" style="padding:12px 18px;font-size:15px;">💣 ${isOnlinePvp ? "就緒：" : ""}齊射 ＋ 紅軍近戰穿插手榴彈突擊（無視掩護！）</button>`
             : ""
         }
         ${fireAnim && fireAnim.events && fireAnim.events.length ? `<button class="btn-outline" id="btnBattleReplayAnim" style="padding:10px 14px;">🎬 重播上輪攻擊動畫</button>` : ""}
       `;
     } else if (b.phase === "maneuver") {
       const myIsGarr = myHumanSide === "kmt" && kmtU.isGarrison;
-      ctrlHtml = myIsGarr
-        ? `
+      ctrlHtml =
+        onlineBannerHtml +
+        (myIsGarr
+          ? `
         <div style="width:100%;text-align:center;font-size:12.5px;color:var(--brass-bright);margin-bottom:4px;">🛡 【${kmtU.name}】固守機場城防，不可前後機動</div>
         <button class="btn-brass" id="btnManHold" style="padding:10px 14px;">⏹ 固守城防（維持原區火力）</button>
         <button class="btn-outline" id="btnManHoldCover" style="padding:10px 14px;">🛡 強化城防掩護（敵火 −1）</button>
       `
-        : `
+          : `
         <div style="width:100%;text-align:center;font-size:12.5px;color:var(--brass-bright);margin-bottom:4px;">機動順序：慢速方（${
           b.slowerSide === "red" ? "紅軍" : "藍軍"
         }）先動・快速方後動｜換區可解除敵方「🎯標定射界 ＋1」</div>
@@ -5362,17 +5763,19 @@
         <button class="btn-brass" id="btnManHold" style="padding:10px 14px;">⏹ 維持原區對峙</button>
         <button class="btn-blue" id="btnManFar" style="padding:10px 14px;">⬇ 拉開遠區射擊</button>
         <button class="btn-outline" id="btnManHoldCover" style="padding:10px 14px;">🛡 原區施放山地掩護（敵火 −1）</button>
-      `;
+      `);
     } else {
       const myU = myHumanSide === "red" ? redU : kmtU;
       const critPen = (b.criticalBreakPen && b.criticalBreakPen[myHumanSide]) || 0;
-      ctrlHtml = myU.isGarrison
-        ? `<button class="btn-crimson" id="btnBrkContinue" style="padding:10px 18px;">🛡 警備團死守機場・進入下一輪交火</button>`
-        : `
+      ctrlHtml =
+        onlineBannerHtml +
+        (myU.isGarrison
+          ? `<button class="btn-crimson" id="btnBrkContinue" style="padding:10px 18px;">🛡 警備團死守機場・進入下一輪交火</button>`
+          : `
         <button class="btn-crimson" id="btnBrkContinue" style="padding:10px 14px;">⚔ 繼續下一輪激戰</button>
         <button class="btn-outline" id="btnBrkRoll" style="padding:10px 14px;">💨 擲脫離骰（達 9 撤離${critPen ? `・重創 −${critPen}` : ""}）</button>
         ${myU.evasive > 0 ? `<button class="btn-brass" id="btnBrkEvade" style="padding:10px 14px;">🛡 消耗 1 迴避撤出遠區梯隊／脫戰</button>` : ""}
-      `;
+      `);
     }
 
     const defaultBannerMsg = fireAnim
@@ -5475,7 +5878,7 @@
         cardEl.onclick = () => {
           const tgtId = cardEl.getAttribute("data-retarget-ech");
           for (const me of myEchsForHuman) {
-            if (me.cubes > 0) ENG.setBattleEchelonTarget(me.id, tgtId);
+            if (me.cubes > 0) dispatchPlayerCmd("setBattleEchelonTarget", [me.id, tgtId]);
           }
           renderAll();
         };
@@ -5496,7 +5899,7 @@
       return;
     }
 
-    if (isSpec) {
+    if (isSpec || isRemoteSpec) {
       const advW = $("modalAdvisorWrap");
       if (advW) advW.style.display = "none";
       if ($("btnSpecBattleStep")) $("btnSpecBattleStep").onclick = () => stepSpecOnce();
@@ -5504,83 +5907,123 @@
       return;
     }
 
+    const sendOnlineBattle = (phase, payload) => {
+      if (NET && NET.isGuest()) {
+        NET.sendCommand("submitOnlineBattleChoice", [phase, payload]);
+      } else {
+        ENG.submitOnlineBattleChoice(myHumanSide, phase, payload);
+      }
+      renderAll();
+    };
+
     if ($("btnBattleFire")) {
       $("btnBattleFire").onclick = () => {
-        ENG.resolveBattleFireRound(false);
-        renderAll();
+        if (isOnlinePvp) sendOnlineBattle("fire", { closeAssault: false });
+        else {
+          ENG.resolveBattleFireRound(false);
+          renderAll();
+        }
       };
     }
     if ($("btnBattleFireAssault")) {
       $("btnBattleFireAssault").onclick = () => {
-        ENG.resolveBattleFireRound(true);
-        renderAll();
+        if (isOnlinePvp) sendOnlineBattle("fire", { closeAssault: true });
+        else {
+          ENG.resolveBattleFireRound(true);
+          renderAll();
+        }
       };
     }
     if ($("btnManClose") || $("btnManHold")) {
       if ($("btnManClose")) {
         $("btnManClose").onclick = () => {
-          ENG.resolveBattleManeuver(myHumanSide === "red" ? 1 : 0, myHumanSide === "kmt" ? 1 : -1);
-          renderAll();
+          if (isOnlinePvp) sendOnlineBattle("maneuver", { delta: 1, cover: false });
+          else {
+            ENG.resolveBattleManeuver(myHumanSide === "red" ? 1 : 0, myHumanSide === "kmt" ? 1 : -1);
+            renderAll();
+          }
         };
       }
       if ($("btnManHold")) {
         $("btnManHold").onclick = () => {
-          ENG.resolveBattleManeuver(0, 0);
-          renderAll();
+          if (isOnlinePvp) sendOnlineBattle("maneuver", { delta: 0, cover: false });
+          else {
+            ENG.resolveBattleManeuver(0, 0);
+            renderAll();
+          }
         };
       }
       if ($("btnManFar")) {
         $("btnManFar").onclick = () => {
-          ENG.resolveBattleManeuver(myHumanSide === "red" ? -1 : 1, myHumanSide === "kmt" ? -1 : 0);
-          renderAll();
+          if (isOnlinePvp) sendOnlineBattle("maneuver", { delta: -1, cover: false });
+          else {
+            ENG.resolveBattleManeuver(myHumanSide === "red" ? -1 : 1, myHumanSide === "kmt" ? -1 : 0);
+            renderAll();
+          }
         };
       }
       if ($("btnManHoldCover")) {
         $("btnManHoldCover").onclick = () => {
-          ENG.resolveBattleManeuver(0, 0, myHumanSide === "red" ? { redCover: true } : { kmtCover: true });
-          renderAll();
+          if (isOnlinePvp) sendOnlineBattle("maneuver", { delta: 0, cover: true });
+          else {
+            ENG.resolveBattleManeuver(0, 0, myHumanSide === "red" ? { redCover: true } : { kmtCover: true });
+            renderAll();
+          }
         };
       }
     }
     if ($("btnBrkContinue")) {
       $("btnBrkContinue").onclick = () => {
-        ENG.resolveBattleBreakaway(null, false);
-        renderAll();
+        if (isOnlinePvp) sendOnlineBattle("breakaway", { attempt: false, spendEvasive: false });
+        else {
+          ENG.resolveBattleBreakaway(null, false);
+          renderAll();
+        }
       };
       if ($("btnBrkRoll")) {
         $("btnBrkRoll").onclick = () => {
-          ENG.resolveBattleBreakaway(myHumanSide, false);
-          renderAll();
+          if (isOnlinePvp) sendOnlineBattle("breakaway", { attempt: true, spendEvasive: false });
+          else {
+            ENG.resolveBattleBreakaway(myHumanSide, false);
+            renderAll();
+          }
         };
       }
       if ($("btnBrkEvade")) {
         $("btnBrkEvade").onclick = () => {
-          ENG.resolveBattleBreakaway(myHumanSide, true);
-          renderAll();
+          if (isOnlinePvp) sendOnlineBattle("breakaway", { attempt: true, spendEvasive: true });
+          else {
+            ENG.resolveBattleBreakaway(myHumanSide, true);
+            renderAll();
+          }
         };
       }
     }
-    const advBattleSide = st.mode === "hotseat" ? (b.phase === "fire" ? "red" : st.initiative) : st.playerSide;
-    mountModalAdvisor(st, advBattleSide, {
-      onAdoptBattle: (op) => {
-        const btnMap = {
-          fire_ca: "btnBattleFireAssault",
-          fire_std: "btnBattleFire",
-          man_close: "btnManClose",
-          man_hold: "btnManHold",
-          man_cover: "btnManHoldCover",
-          man_far: "btnManFar",
-          brk_cont: "btnBrkContinue",
-          brk_roll: "btnBrkRoll",
-          brk_evade: "btnBrkEvade",
-        };
-        const targetBtn = $(btnMap[op.battleAct]);
-        if (targetBtn) {
-          showBanner(`🎖 已採納【${op.fullName}】野戰建議：${op.groupLabel}！`);
-          targetBtn.click();
-        }
-      },
-    });
+    if (isOnlinePvp) {
+      const advW = $("modalAdvisorWrap");
+      if (advW) advW.style.display = "none";
+    } else {
+      mountModalAdvisor(st, st.playerSide, {
+        onAdoptBattle: (op) => {
+          const btnMap = {
+            fire_ca: "btnBattleFireAssault",
+            fire_std: "btnBattleFire",
+            man_close: "btnManClose",
+            man_hold: "btnManHold",
+            man_cover: "btnManHoldCover",
+            man_far: "btnManFar",
+            brk_cont: "btnBrkContinue",
+            brk_roll: "btnBrkRoll",
+            brk_evade: "btnBrkEvade",
+          };
+          const targetBtn = $(btnMap[op.battleAct]);
+          if (targetBtn) {
+            showBanner(`🎖 已採納【${op.fullName}】野戰建議：${op.groupLabel}！`);
+            targetBtn.click();
+          }
+        },
+      });
+    }
   }
 
   // ==================== BATTLE BOARD ATTACK ANIMATION ENGINE ====================
@@ -5887,17 +6330,17 @@
       `);
       $("btnDoVforI").onclick = () => {
         closeModal();
-        ENG.resolveVforI();
+        dispatchPlayerCmd("resolveVforI", [{}]);
         renderAll();
       };
       if ($("btnDoVforIEv")) {
         $("btnDoVforIEv").onclick = () => {
           closeModal();
-          ENG.resolveVforI({ spendEvasive: true });
+          dispatchPlayerCmd("resolveVforI", [{ spendEvasive: true }]);
           renderAll();
         };
       }
-      if (st.mode === "hotseat" || inactiveSide === st.playerSide) {
+      if (st.mode === "solitaire" && inactiveSide === st.playerSide) {
         mountModalAdvisor(st, inactiveSide, { closeModalFirst: true });
       } else {
         const w = $("modalAdvisorWrap");
@@ -5932,36 +6375,41 @@
       `);
       $("btnDoSIRoll").onclick = () => {
         closeModal();
-        ENG.resolveSI(true);
+        dispatchPlayerCmd("resolveSI", [true]);
         renderAll();
       };
       if ($("btnDoSIRollEv")) {
         $("btnDoSIRollEv").onclick = () => {
           closeModal();
-          ENG.resolveSI(true, null, { spendEvasive: true });
+          dispatchPlayerCmd("resolveSI", [true, null, { spendEvasive: true }]);
           renderAll();
         };
       }
       $("btnDoSIDecline").onclick = () => {
         closeModal();
-        ENG.resolveSI(false);
+        dispatchPlayerCmd("resolveSI", [false]);
         renderAll();
       };
       if ($("btnDoSILin")) {
         $("btnDoSILin").onclick = () => {
           closeModal();
-          ENG.resolveSI(true, null, { useLinBiao: true });
+          dispatchPlayerCmd("resolveSI", [true, null, { useLinBiao: true }]);
           renderAll();
         };
       }
       if ($("btnDoSIDie6")) {
         $("btnDoSIDie6").onclick = () => {
           closeModal();
-          ENG.resolveSI(true, null, { useDieTo6: true });
+          dispatchPlayerCmd("resolveSI", [true, null, { useDieTo6: true }]);
           renderAll();
         };
       }
-      mountModalAdvisor(st, p.deciderSide, { closeModalFirst: true });
+      if (st.mode === "solitaire") {
+        mountModalAdvisor(st, p.deciderSide, { closeModalFirst: true });
+      } else {
+        const w = $("modalAdvisorWrap");
+        if (w) w.style.display = "none";
+      }
     }
   }
 
@@ -5999,10 +6447,10 @@
       $("mClose").onclick = closeModal;
       document.querySelectorAll(".btn-pick-intel-hex").forEach((b) => {
         b.onclick = () => {
-          const r = ENG.actionUseLeaderSkill(leaderName, { targetHex: b.getAttribute("data-hx") });
+          const r = dispatchPlayerCmd("actionUseLeaderSkill", [leaderName, { targetHex: b.getAttribute("data-hx") }]);
           closeModal();
           if (!r.ok && r.msg) showBanner(r.msg, true);
-          else showBanner(`★ ${ld.name}【${ld.skillName}】發動成功（保留主動權）！`);
+          else if (!r.pendingRemote) showBanner(`★ ${ld.name}【${ld.skillName}】發動成功（保留主動權）！`);
           if (isMobile()) setMobileTab("map");
           renderAll();
         };
@@ -6010,10 +6458,10 @@
       return;
     }
 
-    const r = ENG.actionUseLeaderSkill(leaderName);
+    const r = dispatchPlayerCmd("actionUseLeaderSkill", [leaderName]);
     if (!r.ok && r.msg) {
       showBanner(r.msg, true);
-    } else {
+    } else if (!r.pendingRemote) {
       showBanner(`★ ${ld.name}【${ld.skillName}】發動成功！`);
       if (isMobile()) setMobileTab("map");
     }
@@ -6096,7 +6544,13 @@
     openModal(`
       <div class="modal-hdr"><h2>📋 《赤水情報戰》版本更新說明</h2><button class="btn-outline" id="mClose">關閉</button></div>
       <div class="modal-body">
-        <h3 style="color:var(--brass-bright);margin-top:0;">第二版修訂十三（全劇本零作弊「主動阻勝與終局警覺引擎」・全五代大腦與參謀團全面會防對手奪勝）</h3>
+        <h3 style="color:var(--brass-bright);margin-top:0;">第二版修訂十四（取消同機遮牌模式・全新上線「不同機開房對戰」與「不同機遠端觀戰」雙模跨機系統）</h3>
+        <ul>
+          <li><strong>全新「🌐 不同機開房對戰」（免帳號、點對點直連、嚴格零洩密）</strong>：移除原本需共用螢幕的同機換手遮牌模式；改由房主選定劇本與紅／藍陣營即時產生 <b>6 碼房號與一鍵邀請連結</b>，對手在自己的手機或電腦輸入房號或點擊連結即可入房開打！由房主端擔任唯一權威裁判，傳輸層徹底剝離敵方問號底牌與隱藏座標，並支援三區山地野戰雙方同步暗置提交與斷線原房重連。</li>
+          <li><strong>全新「📡 不同機遠端觀戰」與「電腦對決直播房」</strong>：第三台（或多台）手機／電腦可輸入 6 碼房號或點觀戰連結同步旁觀雙人對戰或電腦對決！雙人對戰房預設採<b>「雙盲迷霧觀戰」</b>（從傳輸層不傳送雙方隱藏底牌，徹底杜絕旁觀報牌）；房主亦可隨時於房間管理面板一鍵開關「開放上帝／紅霧／藍霧三視角切換」。</li>
+          <li><strong>首頁大廳模式列三乘二清爽重排</strong>：手機與桌機同步升級為六顆等寬模式鈕（扮演紅軍、扮演國軍、連線對戰、遠端觀戰、本機觀戰、快速模擬），維持一頁五張劇本卡之清晰閱覽視野。</li>
+        </ul>
+        <h3 style="color:var(--brass-bright);">第二版修訂十三（全劇本零作弊「主動阻勝與終局警覺引擎」・全五代大腦與參謀團全面會防對手奪勝）</h3>
         <ul>
           <li><strong>嚴格零作弊全劇本阻勝偵測</strong>：全面解析全部十二場劇本的七大勝利條款（指定抵達、要點集結木塊、多點控制、癱瘓機場、全面破霧、斬殺指定縱隊、最高統帥存活與積分門檻），僅憑公開戰場情報即時判斷對手逼近勝利之危急程度。</li>
           <li><strong>五路實戰阻勝直覺（如同老練人類棋手）</strong>：修補五代電腦過去過濾掉「敵目標格翻牌」之盲區，當對手踏上我方未設防之勝利目標格時，電腦與參謀團將立即執行<b>主動翻牌卡點阻勝、明牌急行搶點、圍殲／空襲／伏擊盤踞目標格之敵軍、焚船斷渡與斷橋封路</b>，並嚴禁擅離唯一卡點守軍！</li>
@@ -6767,7 +7221,8 @@
   function renderSpectatorHud(st) {
     const el = $("spectatorHud");
     if (!el || !st) return;
-    if (st.mode !== "spectator" && st.mode !== "fast") {
+    const isRemote = st.mode === "remote_spectator";
+    if (st.mode !== "spectator" && st.mode !== "fast" && !isRemote) {
       el.classList.add("hidden");
       return;
     }
@@ -6775,15 +7230,39 @@
     el.classList.toggle("spec-collapsed", Boolean(UI.specCollapsed));
     const c = st.lastCommentary;
     const lastDiceLog = st.logs.find((l) => l.diceHtml);
-    el.innerHTML = `
-      <div class="spec-hdr">
-        <span style="font-weight:800;color:var(--brass-bright);">👁 觀戰視角</span>
-        <div class="spec-view-btns">
+    const allowGod = !isRemote || st.remoteViewerRole === "god";
+    const sNet = NET && NET.isActive() ? NET.getSummary() : null;
+    const hdrTitle = isRemote
+      ? `📡 遠端觀戰（房號 ${sNet ? sNet.roomCode : "------"}）`
+      : sNet && sNet.role === "host_broadcast"
+      ? `📺 電腦直播房 ${sNet.roomCode}（👁${sNet.spectatorCount}）`
+      : "👁 觀戰視角";
+
+    const viewBtnsHtml = allowGod
+      ? `
           <button class="spec-view-btn${UI.spectatorView === "god" ? " active" : ""}" data-sv="god">上帝</button>
           <button class="spec-view-btn${UI.spectatorView === "red" ? " active" : ""}" data-sv="red">紅霧</button>
           <button class="spec-view-btn${UI.spectatorView === "kmt" ? " active" : ""}" data-sv="kmt">藍霧</button>
+          <button class="spec-view-btn${UI.spectatorView === "blind" ? " active" : ""}" data-sv="blind">雙盲</button>
           <button class="spec-view-btn" id="btnSpecCollapse">${UI.specCollapsed ? "展開 ▼" : "收合 ▲"}</button>
-        </div>
+        `
+      : `
+          <span class="unit-badge badge-hidden">🌫 雙盲迷霧</span>
+          <button class="spec-view-btn" id="btnSpecCollapse">${UI.specCollapsed ? "展開 ▼" : "收合 ▲"}</button>
+        `;
+
+    const idleLine = isRemote
+      ? sNet && sNet.roomKind === "broadcast"
+        ? "已連線至電腦對決直播房，畫面將隨主播推演即時同步更新！"
+        : allowGod
+        ? "已連線至跨機對戰房（房主已開放上帝與雙霧視角切換），同步觀看雙方實況！"
+        : "已連線至跨機對戰房（雙盲迷霧模式，雙方未翻開問號嚴格保密以防報牌）。"
+      : "點擊下方「單步推演」或「自動推演」觀看零作弊雙腦心理情報戰！";
+
+    el.innerHTML = `
+      <div class="spec-hdr">
+        <span style="font-weight:800;color:var(--brass-bright);">${hdrTitle}</span>
+        <div class="spec-view-btns">${viewBtnsHtml}</div>
       </div>
       <div class="spec-body">
         ${
@@ -6792,7 +7271,7 @@
                 c.tacticTag ? `<span class="unit-badge badge-hidden" style="margin-right:6px;">🎭 ${c.tacticTag}</span>` : ""
               }<b>【${c.side === "red" ? "🔴 紅方" : "🔵 藍方"}・${c.doctrine}｜${c.actionName}】</b>${c.choiceText}</p>
                <p style="color:var(--muted);"><b>戰術意圖：</b>${c.purposeText}</p>`
-            : `<p>點擊下方「單步推演」或「自動推演」觀看零作弊雙腦心理情報戰！</p>`
+            : `<p>${idleLine}</p>`
         }
         ${lastDiceLog ? `<div style="margin-top:6px;">最近擲骰：${lastDiceLog.diceHtml}</div>` : ""}
       </div>
@@ -7039,6 +7518,7 @@
     }
 
     renderTopHud(st);
+    renderRoomPill();
     renderLeftRoster(st);
     syncActiveTrailWindow(st);
     renderBoardSvg(st);
@@ -7061,9 +7541,16 @@
       UI.lobbyOpen = true;
       renderHomeLobby();
     };
+    if ($("btnRoomPill")) {
+      $("btnRoomPill").onclick = () => openRoomManageModal();
+    }
     $("btnStartTutorial").onclick = $("btnMobileTutorial").onclick = () => launchMatch(0, "solitaire_red", true);
     $("btnOpenRules").onclick = $("btnMobileRules").onclick = () => openRulesModal();
     $("btnToggleAdvisor").onclick = $("btnMobileAdvisor").onclick = () => {
+      if (ENG.state && (ENG.state.mode === "online" || ENG.state.mode === "remote_spectator")) {
+        showBanner("跨機連線對戰與遠端觀戰維持純粹真人情報博弈，不開放電腦參謀團。", true, 3200);
+        return;
+      }
       UI.advisorEnabled = !UI.advisorEnabled;
       UI.advisorCollapsed = false;
       invalidateAdvisorCache();
@@ -7075,6 +7562,23 @@
     $("btnDebrief").onclick = () => openDebriefModal();
     $("btnRestartScenario").onclick = () => {
       if (!ENG.state) return;
+      if (NET && (NET.isGuest() || NET.isRemoteSpectator())) {
+        showBanner("跨機房間僅限房主重新開局。", true, 2800);
+        return;
+      }
+      if (NET && NET.isHost()) {
+        const sc = ENG.state.scenarioNum;
+        resetUiStateForMatch();
+        closeModal();
+        ENG.loadScenario(sc, {
+          mode: NET.roomKind === "broadcast" ? "spectator" : "online",
+          playerSide: NET.roomKind === "broadcast" ? "red" : NET.hostSide,
+        });
+        const focusH = (ENG.state.scenario && ENG.state.scenario.structured && ENG.state.scenario.structured.focusHex) || "1708";
+        setTimeout(() => focusHex(focusH), 40);
+        showBanner("已於原跨機房間重新開局，對手與觀戰者畫面已自動同步！");
+        return;
+      }
       const sc = ENG.state.scenarioNum;
       const mk =
         ENG.state.mode === "solitaire"
@@ -7112,9 +7616,54 @@
     bindGlobalButtons();
     ENG.onChange(() => renderAll());
 
+    if (NET) {
+      NET.onNotice = (msg, isErr) => showBanner(msg, Boolean(isErr), 3800);
+      NET.onChange((summary) => {
+        renderRoomPill();
+        if ((summary.role === "guest_pvp" || summary.role === "spectator") && summary.status === "connected") {
+          if (UI.lobbyOpen || UI.onlineModalKind === "pvp" || UI.onlineModalKind === "watch") {
+            UI.lobbyOpen = false;
+            renderHomeLobby();
+            closeModal();
+            if (ENG.state && ENG.state.scenario && ENG.state.scenario.structured) {
+              UI.selectedHexId = ENG.state.scenario.structured.focusHex || "1708";
+              renderAll();
+              setTimeout(() => focusHex(UI.selectedHexId), 60);
+            }
+          }
+        }
+        if (UI.onlineModalKind === "manage") {
+          openRoomManageModal();
+        } else if (UI.onlineModalKind === "pvp" && summary.status === "error") {
+          openOnlinePvpModal(UI.lobbyScenario, summary.roomCode || "");
+        } else if (UI.onlineModalKind === "watch" && summary.status === "error") {
+          openOnlineWatchModal(UI.lobbyScenario, summary.roomCode || "");
+        }
+        if (ENG.state && !UI.lobbyOpen) {
+          renderActionDock(ENG.state);
+          renderSpectatorHud(ENG.state);
+        }
+      });
+    }
+
     const params = new URLSearchParams(window.location.search);
+    const roomParam = (params.get("room") || "").replace(/[^0-9]/g, "").slice(0, 6);
+    const roleParam = params.get("role") === "watch" ? "watch" : "play";
+
     preloadAllAssets(() => {
-      if (params.get("tutorial") === "1") {
+      if (roomParam.length === 6 && NET) {
+        ENG.loadScenario(1, { mode: "solitaire", playerSide: "red" });
+        UI.lobbyOpen = true;
+        renderHomeLobby();
+        if (roleParam === "watch") {
+          UI.lobbyMode = "online_watch";
+          openOnlineWatchModal(1, roomParam);
+        } else {
+          UI.lobbyMode = "online_pvp";
+          openOnlinePvpModal(1, roomParam);
+        }
+        NET.joinRoom({ roomCode: roomParam, joinRole: roleParam });
+      } else if (params.get("tutorial") === "1") {
         launchMatch(0, "solitaire_red", true);
       } else if (params.get("sc")) {
         const scNum = Number(params.get("sc")) || 1;
